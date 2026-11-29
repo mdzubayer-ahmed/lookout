@@ -464,10 +464,9 @@ void main() {
       final s = Stopwatch()..start();
       await expectLater(
         ExtractionService.runKillable<int>(() {
-          var x = 0;
-          while (true) {
-            x++;
-          }
+          final clock = Stopwatch()..start();
+          while (clock.elapsed.inMinutes < 5) {}
+          return 0;
         }, const Duration(milliseconds: 300)),
         throwsA(isA<TimeoutException>()),
       );
