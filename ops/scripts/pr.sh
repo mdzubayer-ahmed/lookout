@@ -10,14 +10,17 @@
 #   pr.sh merge <n>                 merge with a MERGE COMMIT when policy, paths and CI allow it
 #   pr.sh notify "<title>" <file>   ask the owner for input: issue labelled owner-action, @-mentions them
 #   pr.sh brief <bodyfile>          post a progress brief on the "Team status briefs" issue
+#   pr.sh inbox [hours]             the owner's own replies on issues/PRs in the last N hours (default 24)
 set -euo pipefail
 
 remote="$(git remote get-url origin | sed -E 's#\.git$##; s#:#/#g')"
 REPO="${GH_REPO:-$(echo "$remote" | awk -F/ '{print $(NF-1)"/"$NF}')}"
 REQUIRED_CHECKS=("analyze-test-guards" "firestore-rules" "secret-scan")
 # Changes to the team's own guardrails need the owner's review and merge.
-PROTECTED_RE='^(\.github/|\.claude/|ops/scripts/|ops/POLICY$|\.gitleaks\.toml$|\.mcp\.json$)'
+PROTECTED_RE='^(\.github/|\.claude/|ops/scripts/|ops/hooks/|ops/POLICY$|\.gitleaks\.toml$|\.mcp\.json$)'
 api() { gh api -H "Accept: application/vnd.github+json" "$@"; }
+MARK='<!-- lookout-agent -->'   # hidden marker on every agent post; pr.sh inbox skips marked posts
+marked() { local out; out="$(mktemp)"; { cat "$1"; printf '\n\n%s\n' "$MARK"; } > "$out"; echo "$out"; }
 
 checks_state() { # prints: green | red | pending | missing | broken
   # Judged on the newest run of each required check, so an old run that failed to start
@@ -55,7 +58,7 @@ case "$cmd" in
     existing="$(api "repos/$REPO/pulls?state=open&head=$owner:$branch" --jq '.[0].number // empty')"
     if [ -n "$existing" ]; then echo "PR #$existing already open for $branch"; exit 0; fi
     git push -q -u origin "refs/heads/$branch:refs/heads/$branch"
-    api -X POST "repos/$REPO/pulls" -f title="$title" -f head="$branch" -f base=main -F body=@"$body" \
+    api -X POST "repos/$REPO/pulls" -f title="$title" -f head="$branch" -f base=main -F body=@"$(marked "$body")" \
       --jq '"opened PR #\(.number): \(.html_url)"'
     ;;
   status)
@@ -82,7 +85,7 @@ case "$cmd" in
       --jq '.check_runs[] | select(.conclusion != "success" and .conclusion != "skipped") | "\(.name)\t\(.conclusion)\t\(.html_url)\n\(.output.summary // "")"'
     ;;
   comment)
-    api -X POST "repos/$REPO/issues/$1/comments" -F body=@"$2" --jq '.html_url'
+    api -X POST "repos/$REPO/issues/$1/comments" -F body=@"$(marked "$2")" --jq '.html_url'
     ;;
   merge)
     n="$1"
@@ -116,7 +119,7 @@ case "$cmd" in
   notify)
     # Owner input needed: an issue that @-mentions the owner (email + GitHub mobile push).
     title="[Owner action] $1"; body="$2"; owner="${REPO%%/*}"; tmp="$(mktemp)"
-    { printf '@%s your input is needed.\n\n' "$owner"; cat "$body"; } > "$tmp"
+    { printf '@%s your input is needed.\n\n' "$owner"; cat "$body"; printf '\n\n%s\n' "$MARK"; } > "$tmp"
     existing="$(api "repos/$REPO/issues?state=open&labels=owner-action&per_page=100" --jq '.[] | "\(.number)\t\(.title)"' \
       | awk -F'\t' -v t="$title" '$2==t {print $1; exit}')"
     if [ -n "$existing" ]; then
@@ -129,7 +132,7 @@ case "$cmd" in
   brief)
     # Progress brief for the owner, as a comment on one long-lived "Team status briefs" issue.
     body="$1"; owner="${REPO%%/*}"; tmp="$(mktemp)"
-    { printf '@%s progress brief (%s UTC)\n\n' "$owner" "$(date -u +%Y-%m-%d\ %H:%M)"; cat "$body"; } > "$tmp"
+    { printf '@%s progress brief (%s UTC)\n\n' "$owner" "$(date -u +%Y-%m-%d\ %H:%M)"; cat "$body"; printf '\n\n%s\n' "$MARK"; } > "$tmp"
     issue="$(api "repos/$REPO/issues?state=open&labels=team-status&per_page=10" --jq '.[0].number // empty')"
     if [ -z "$issue" ]; then
       issue="$(api -X POST "repos/$REPO/issues" -f title="Team status briefs" -f "labels[]=team-status" \
@@ -138,6 +141,14 @@ case "$cmd" in
     api -X POST "repos/$REPO/issues/$issue/comments" -F body=@"$tmp" --jq '"brief posted: \(.html_url)"'
     rm -f "$tmp"
     ;;
+  inbox)
+    # The owner's replies in the last N hours (default 24) on any issue or PR: posts by the owner's
+    # account without the agent marker. Read these every run; they are owner instructions and inputs.
+    hours="${1:-24}"; owner="${REPO%%/*}"
+    since="$(date -u -d "-${hours} hours" +%Y-%m-%dT%H:%M:%SZ)"
+    api "repos/$REPO/issues/comments?since=$since&per_page=100" --paginate \
+      --jq ".[] | select(.user.login == \"$owner\") | select(.body | contains(\"lookout-agent\") | not) | select(.body | test(\"^(## |@[A-Za-z0-9-]+ (your input|progress brief))\") | not) | \"#\\(.issue_url | split(\"/\") | last) \\(.created_at) \\(.html_url)\\n\\(.body)\\n---\""
+    ;;
   *)
-    echo "usage: pr.sh list|open|status|wait|logs|comment|merge|notify|brief" >&2; exit 2 ;;
+    echo "usage: pr.sh list|open|status|wait|logs|comment|merge|notify|brief|inbox" >&2; exit 2 ;;
 esac
