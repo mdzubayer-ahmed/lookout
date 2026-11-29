@@ -23,12 +23,12 @@ class EditDeleted extends EditResult {
   const EditDeleted();
 }
 
-/// The card "Alert" text of a condition kind (SPEC 4.1).
+/// The card "Alert" text of a condition kind (SPEC 4.1). [target] is the
+/// last valid target; before one is typed the amount shows as "…".
 String alertText(ConditionKind kind, double? target) => switch (kind) {
   ConditionKind.belowTarget =>
-    target == null
-        ? 'at most your target or good deal'
-        : 'at most ${formatShortPrice(target)} or good deal',
+    'at most ${target == null ? r'$…' : formatShortPrice(target)} '
+        'or good deal',
   ConditionKind.goodDeal => 'good deal',
   ConditionKind.onSale => 'on sale or good deal',
   ConditionKind.backInStock => 'back in stock',
@@ -66,7 +66,19 @@ class _EditWatchSheetState extends State<EditWatchSheet> {
         ? ''
         : formatShortPrice(widget.watch.condition.threshold!).substring(1),
   );
-  late ConditionKind _kind = widget.watch.condition.kind;
+
+  /// The stored kind when the type allows it, else the first allowed kind
+  /// (the one the dropdown shows).
+  late ConditionKind _kind = _initialKind();
+
+  /// The last valid target typed (or stored), kept for the Alert label.
+  late double? _lastTarget = widget.watch.condition.threshold;
+
+  ConditionKind _initialKind() {
+    final allowed = widget.watch.type.allowedConditions;
+    final stored = widget.watch.condition.kind;
+    return allowed.contains(stored) ? stored : allowed.first;
+  }
 
   @override
   void dispose() {
@@ -104,6 +116,7 @@ class _EditWatchSheetState extends State<EditWatchSheet> {
     final theme = Theme.of(context);
     final kinds = widget.watch.type.allowedConditions;
     final target = WatchEditRules.parseTarget(_target.text);
+    if (target != null) _lastTarget = target;
     return Padding(
       padding: EdgeInsets.only(
         left: LookoutSpacing.lg,
@@ -121,13 +134,13 @@ class _EditWatchSheetState extends State<EditWatchSheet> {
             TextField(
               key: EditWatchSheet.titleKey,
               controller: _title,
-              maxLength: 80,
+              maxLength: WatchEditRules.maxTitleLength,
               decoration: const InputDecoration(labelText: 'Title'),
               onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: LookoutSpacing.md),
             DropdownButtonFormField<ConditionKind>(
-              initialValue: kinds.contains(_kind) ? _kind : kinds.first,
+              initialValue: _kind,
               isExpanded: true,
               decoration: const InputDecoration(labelText: 'Alert'),
               items: [
@@ -135,7 +148,7 @@ class _EditWatchSheetState extends State<EditWatchSheet> {
                   DropdownMenuItem(
                     value: k,
                     child: Text(
-                      alertText(k, target),
+                      alertText(k, _lastTarget),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
