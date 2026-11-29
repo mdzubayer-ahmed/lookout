@@ -15,7 +15,7 @@ slice 11. Tick a slice only when its done-check passes and `bash ops/scripts/gat
 - Done: `dart run scripts/gen_tokens.dart`, `flutter analyze`, `flutter test` pass; emulator opens on the
   Watches placeholder with the nav bar.
 
-**[ ] Slice 1 · T03 `feature/sign-in`**
+**[x] Slice 1 · T03 `feature/sign-in`**
 - Screen 1; auth gate in `lib/routing/auth_gate.dart`; Sign out button on the Settings placeholder.
 - View model: `SignInViewModel` (email, password, busy, error; `signIn`, `createAccount`, `resetPassword`).
 - Repository: `AuthRepository` `authStateChanges()`, `currentUser`, `signIn(email, password)`,
@@ -123,6 +123,13 @@ slice 11. Tick a slice only when its done-check passes and `bash ops/scripts/gat
 - Test: `firestore_mappers_test` (map <-> model round trips, server timestamps, nulls); all others on fakes.
 - Done: the app runs on the owner's project; Firestore console shows a new watch and its check; `lib/ui`
   has no Firebase import.
+- Security notes from the T03 review (must hold in the Firebase AuthRepository):
+  map `user-not-found`, `wrong-password`, `invalid-credential`, `invalid-email` to `wrongCredentials`;
+  `sendPasswordReset` swallows `user-not-found`; never log or show raw Firebase messages; the auth gate
+  waits for the first `authStateChanges` event before redirecting (no Sign in flash on cold start,
+  notification deep links kept); every user-scoped provider is keyed on the uid so user B never sees
+  user A's cached data (test: sign out, sign in as another user, nothing left over); the fake auth
+  repository is never used in a release build. A test per error mapping.
 
 **[ ] Slice 11 · T13 `feature/rules`** (deploy needs H7)
 - `firestore.rules` from section 3, deny by default; `test/rules/` emulator tests (section 4); CI job.

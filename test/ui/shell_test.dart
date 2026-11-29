@@ -2,13 +2,25 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lookout/app.dart';
+import 'package:lookout/data/repositories/fake_auth_repository.dart';
+import 'package:lookout/data/repositories/repository_providers.dart';
 
 Finder appBarTitle(String title) =>
     find.descendant(of: find.byType(AppBar), matching: find.text(title));
 
 void main() {
   Future<void> pumpApp(WidgetTester tester) async {
-    await tester.pumpWidget(const ProviderScope(child: LookoutApp()));
+    // The shell is only reachable signed in.
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(
+            FakeAuthRepository(signedInEmail: 'ana@mun.ca'),
+          ),
+        ],
+        child: const LookoutApp(),
+      ),
+    );
     await tester.pumpAndSettle();
   }
 
