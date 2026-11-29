@@ -8,6 +8,8 @@
 #   pr.sh logs <n>                  failed check runs with URLs
 #   pr.sh comment <n> <bodyfile>    add a comment (reviewer verdicts)
 #   pr.sh merge <n>                 merge with a MERGE COMMIT when policy, paths and CI allow it
+#   pr.sh notify "<title>" <file>   ask the owner for input: issue labelled owner-action, @-mentions them
+#   pr.sh brief <bodyfile>          post a progress brief on the "Team status briefs" issue
 set -euo pipefail
 
 remote="$(git remote get-url origin | sed -E 's#\.git$##; s#:#/#g')"
@@ -102,6 +104,31 @@ case "$cmd" in
     api -X PUT "repos/$REPO/pulls/$n/merge" -f merge_method=merge -f sha="$sha" \
       -f commit_title="Merge pull request #$n from $branch" --jq '"merged: \(.merged) \(.sha)"'
     ;;
+  notify)
+    # Owner input needed: an issue that @-mentions the owner (email + GitHub mobile push).
+    title="[Owner action] $1"; body="$2"; owner="${REPO%%/*}"; tmp="$(mktemp)"
+    { printf '@%s your input is needed.\n\n' "$owner"; cat "$body"; } > "$tmp"
+    existing="$(api "repos/$REPO/issues?state=open&labels=owner-action&per_page=100" --jq '.[] | "\(.number)\t\(.title)"' \
+      | awk -F'\t' -v t="$title" '$2==t {print $1; exit}')"
+    if [ -n "$existing" ]; then
+      api -X POST "repos/$REPO/issues/$existing/comments" -F body=@"$tmp" --jq '"reminded on issue: \(.html_url)"'
+    else
+      api -X POST "repos/$REPO/issues" -f title="$title" -F body=@"$tmp" -f "labels[]=owner-action" --jq '"opened issue: \(.html_url)"'
+    fi
+    rm -f "$tmp"
+    ;;
+  brief)
+    # Progress brief for the owner, as a comment on one long-lived "Team status briefs" issue.
+    body="$1"; owner="${REPO%%/*}"; tmp="$(mktemp)"
+    { printf '@%s progress brief (%s UTC)\n\n' "$owner" "$(date -u +%Y-%m-%d\ %H:%M)"; cat "$body"; } > "$tmp"
+    issue="$(api "repos/$REPO/issues?state=open&labels=team-status&per_page=10" --jq '.[0].number // empty')"
+    if [ -z "$issue" ]; then
+      issue="$(api -X POST "repos/$REPO/issues" -f title="Team status briefs" -f "labels[]=team-status" \
+        -f body="Progress briefs from the Lookout agent team. Owner actions are separate issues labelled owner-action." --jq '.number')"
+    fi
+    api -X POST "repos/$REPO/issues/$issue/comments" -F body=@"$tmp" --jq '"brief posted: \(.html_url)"'
+    rm -f "$tmp"
+    ;;
   *)
-    echo "usage: pr.sh list|open|status|wait|logs|comment|merge" >&2; exit 2 ;;
+    echo "usage: pr.sh list|open|status|wait|logs|comment|merge|notify|brief" >&2; exit 2 ;;
 esac
