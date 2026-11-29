@@ -65,3 +65,4 @@ test/rules/node_modules/
 *.keystore
 *.jks
 key.properties
+.ops-usage.json
