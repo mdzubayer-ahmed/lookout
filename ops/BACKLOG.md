@@ -13,7 +13,7 @@ state is in `ops/state:STATE.md`.
 | T03 | feature/sign-in | done | T02 | flutter-developer |
 | T04 | feature/watches | done | T03 | flutter-developer, ui-ux-specialist |
 | T05 | feature/deal-score | done | T04 | flutter-developer, qa-test-engineer |
-| T06 | feature/watch-engine | todo | T04 | flutter-developer, security-specialist |
+| T06 | feature/watch-engine | done | T04 | flutter-developer, security-specialist |
 | T07 | feature/new-watch-ai | todo | T06 | on-device-ai-engineer, flutter-developer |
 | T08 | feature/on-device-llm | todo | T07 | on-device-ai-engineer, performance-engineer |
 | T09 | feature/daily-checks | todo | T05, T06 | flutter-developer, performance-engineer |
@@ -72,6 +72,13 @@ tier stubbed by a fake); New watch screen (wireframe 3) with editable watch card
 with progress, `fill_watch_card` tool, validator + one retry, idle close, re-find-value by candidate
 index; model status exposed for Settings; latency logged; on-device eval steps for the owner;
 performance-engineer and security-specialist APPROVE.
+
+**T06 follow-ups** (from sprint S01 reviews; pick up in the named task): T09 asks for the Android 13+
+notification permission on the first "Yes, save watch" (SPEC 2.4); T09 runs page reads only through
+`ExtractionService.analyzeReadAsync` (killable isolate); T07/T14 add a page name to `Candidate` so Confirm
+value shows the product or event name from the page instead of the watch title (SPEC 2.4); T14: the
+sibling-position text locator still shifts if a same-tag sibling is inserted before the watched element,
+and the nesting guard is not a full tree builder (pages <= 32 KB parse inline).
 
 **T09 daily-checks.** WorkManager periodic task (~24 h, network constraint), top-level dispatcher,
 WatchCheckRunner with time budget, idempotent check ids, AlertPolicy (condition met, good deal, back in

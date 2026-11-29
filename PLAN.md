@@ -46,7 +46,7 @@ slice 11. Tick a slice only when its done-check passes and `bash ops/scripts/gat
 - Done: Sony card "$129.99 · Good deal"; details "Why: lowest price in 41 days and 23% below the 60-day
   median."; Deals shows Sony only.
 
-**[ ] Slice 4 · T06 `feature/watch-engine`**
+**[x] Slice 4 · T06 `feature/watch-engine`** (follow-ups listed under T06 in ops/BACKLOG.md)
 - Screen 4 (all three modes). Services: `PageFetchService` (SSRF guard, caps), `ExtractionService`
   (JSON-LD, microdata, meta, visible-text currency -> numbered candidates with locator).
   `lib/domain/price_text.dart` (parse, `appearsInPage`).
