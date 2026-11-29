@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lookout/data/repositories/board_providers.dart';
@@ -265,6 +267,76 @@ void main() {
     test('a target removed meanwhile says so', () async {
       final (_, vm) = await open(_TargetGoneRepository(fakes.repo));
       expect(await vm.addMyCheck(SampleBoards.jazzId), BoardCopy.targetRemoved);
+    });
+  });
+
+  group('Add my check timing', () {
+    // Regression for B-T10-2: the day was frozen at the last rebuild.
+    test('works again after the UTC day rolls over', () async {
+      fakes.now = DateTime.utc(2026, 11, 29, 23, 59); // 20:29 St. John's
+      final (c, vm) = await open(fakes.repo);
+      expect(await vm.addMyCheck(SampleBoards.jazzId), isNull);
+      await settle();
+      expect(stateOf(c).target(SampleBoards.jazzId)!.checkedToday, isTrue);
+
+      fakes.now = DateTime.utc(2026, 11, 30, 0, 1); // new UTC day
+      expect(await vm.addMyCheck(SampleBoards.jazzId), isNull);
+    });
+
+    test('the "seen by k today" lines refresh at the next UTC midnight',
+        () async {
+      fakes.now = DateTime.utc(2026, 11, 29, 23, 59, 59, 500);
+      final (c, _) = await open(fakes.repo);
+      expect(
+        stateOf(c).target(SampleBoards.jazzId)!.line,
+        r'From $79 · seen by 3 today',
+      );
+      fakes.now = DateTime.utc(2026, 11, 30, 0, 0, 1);
+      await Future<void>.delayed(const Duration(milliseconds: 1700));
+      expect(
+        stateOf(c).target(SampleBoards.jazzId)!.line,
+        BoardCopy.noChecksToday,
+      );
+    });
+
+    test('the same UTC day is still refused with the Checked today text',
+        () async {
+      final (_, vm) = await open(fakes.repo);
+      expect(await vm.addMyCheck(SampleBoards.jazzId), isNull);
+      await settle();
+      expect(await vm.addMyCheck(SampleBoards.jazzId), BoardCopy.checkedToday);
+    });
+
+    // Regression for B-T10-3: a double tap ran the reader twice.
+    test('a double tap reads once and reports no error', () async {
+      var reads = 0;
+      final gate = Completer<void>();
+      final c = ProviderContainer(
+        overrides: [
+          ...fakes.overrides(),
+          boardValueReaderProvider.overrideWithValue((t, checks) async {
+            reads++;
+            await gate.future;
+            return (value: 70.0, inStock: true);
+          }),
+        ],
+      );
+      addTearDown(c.dispose);
+      c.listen(boardDetailsViewModelProvider(bid), (_, _) {});
+      await settle();
+      final vm = c.read(boardDetailsViewModelProvider(bid).notifier);
+      final key = (boardId: bid, targetId: SampleBoards.jazzId);
+      c.listen(boardCheckInProgressProvider(key), (_, _) {});
+
+      final first = vm.addMyCheck(SampleBoards.jazzId);
+      final second = vm.addMyCheck(SampleBoards.jazzId);
+      expect(c.read(boardCheckInProgressProvider(key)), isTrue);
+      gate.complete();
+      final results = await Future.wait([first, second]);
+
+      expect(reads, 1);
+      expect(results, [null, null]);
+      expect(c.read(boardCheckInProgressProvider(key)), isFalse);
     });
   });
 }

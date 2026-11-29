@@ -27,6 +27,9 @@ class TargetHistorySheet extends ConsumerWidget {
     final vm = ref.read(boardDetailsViewModelProvider(boardId).notifier);
     final summary = state.target(targetId);
     if (summary == null) return const SizedBox.shrink();
+    final adding = ref.watch(
+      boardCheckInProgressProvider((boardId: boardId, targetId: targetId)),
+    );
     final theme = Theme.of(context);
     final now = ref.read(clockProvider)();
     final messenger = ScaffoldMessenger.of(context);
@@ -112,7 +115,7 @@ class TargetHistorySheet extends ConsumerWidget {
               ),
             const SizedBox(height: LookoutSpacing.lg),
             FilledButton(
-              onPressed: summary.checkedToday
+              onPressed: summary.checkedToday || adding
                   ? null
                   : () async => fail(await vm.addMyCheck(targetId)),
               child: Text(

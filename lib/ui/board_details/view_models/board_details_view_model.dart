@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/repositories/board_providers.dart';
@@ -48,6 +50,21 @@ final boardChecksProvider = StreamProvider.autoDispose
             since: now.subtract(boardChecksWindow),
           );
     });
+
+/// True while "Add my check" runs for one target (the button is disabled).
+class CheckInProgress extends Notifier<bool> {
+  CheckInProgress(this.key);
+
+  final BoardTargetKey key;
+
+  @override
+  bool build() => false;
+
+  void set(bool running) => state = running;
+}
+
+final boardCheckInProgressProvider = NotifierProvider.autoDispose
+    .family<CheckInProgress, bool, BoardTargetKey>(CheckInProgress.new);
 
 /// The chart of daily values (median of the members' values per day). Only
 /// the screen-reader summary differs from the watch chart.
@@ -189,6 +206,14 @@ class BoardDetailsViewModel extends Notifier<BoardDetailsState> {
       return const BoardDetailsState(phase: BoardDetailsPhase.loading);
     }
     final now = ref.watch(clockProvider)();
+    // "Today" and "seen by k today" are relative to the UTC day: rebuild just
+    // after the next UTC midnight so they roll over with the board open.
+    final nextDay = BoardCheck.dayOf(now).add(const Duration(days: 1));
+    final rollover = Timer(
+      nextDay.difference(now) + const Duration(seconds: 1),
+      ref.invalidateSelf,
+    );
+    ref.onDispose(rollover.cancel);
     final names = {for (final m in memberList) m.uid: m.name};
     final summaries = [
       for (final t in targets.value!)
@@ -358,23 +383,44 @@ class BoardDetailsViewModel extends Notifier<BoardDetailsState> {
     return _run(() => _repo.deleteCheck(boardId, targetId, checkId));
   }
 
-  /// My check for today: once per UTC day (id `<uid>_<yyyy-MM-dd>`).
+  final _running = <String>{};
+
+  /// My check for today: once per UTC day (id `<uid>_<yyyy-MM-dd>`). The day
+  /// comes from the clock now, not from the last rebuild; the repository has
+  /// the final say on duplicates. A second call for the same target while one
+  /// runs does nothing.
   Future<String?> addMyCheck(String targetId) async {
     final summary = state.target(targetId);
     if (summary == null) return CommonCopy.noConnection;
-    if (summary.checkedToday) return BoardCopy.checkedToday;
-    return _run(() async {
-      final reading = await ref.read(boardValueReaderProvider)(
-        summary.target,
-        summary.checks,
+    if (!_running.add(targetId)) return null;
+    final progress = boardCheckInProgressProvider((
+      boardId: boardId,
+      targetId: targetId,
+    ));
+    ref.read(progress.notifier).set(true);
+    try {
+      final uid = ref.read(currentUidProvider);
+      final today = BoardCheck.dayOf(ref.read(clockProvider)());
+      final done = summary.checks.any(
+        (c) => c.uid == uid && BoardCheck.dayOf(c.checkedAt) == today,
       );
-      await _repo.addMyCheck(
-        boardId,
-        targetId,
-        value: reading.value,
-        inStock: reading.inStock,
-      );
-    });
+      if (done) return BoardCopy.checkedToday;
+      return await _run(() async {
+        final reading = await ref.read(boardValueReaderProvider)(
+          summary.target,
+          summary.checks,
+        );
+        await _repo.addMyCheck(
+          boardId,
+          targetId,
+          value: reading.value,
+          inStock: reading.inStock,
+        );
+      });
+    } finally {
+      _running.remove(targetId);
+      if (ref.mounted) ref.read(progress.notifier).set(false);
+    }
   }
 
   /// Retry after a load error: reload every provider this board reads (they
