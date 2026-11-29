@@ -86,7 +86,18 @@ case "$cmd" in
     fi
     sha="$(head_sha "$n")"
     state="$(checks_state "$sha")"
-    if [ "$state" != "green" ]; then echo "refusing to merge: CI is $state"; exit 1; fi
+    ci_required="$(git show origin/main:ops/POLICY 2>/dev/null | tr -d '\r' | sed -n 's/^ci_required=//p')"
+    if [ "$state" != "green" ]; then
+      # Fallback the owner can enable in ops/POLICY when GitHub Actions cannot start at all.
+      if [ "${ci_required:-true}" = "false" ] && { [ "$state" = "broken" ] || [ "$state" = "missing" ]; }; then
+        if [ "$(git rev-parse HEAD)" != "$sha" ]; then echo "refusing: check out the PR head $sha first, so the local gate tests exactly what merges"; exit 1; fi
+        if [ -n "$(git status --porcelain)" ]; then echo "refusing: the working tree is not clean"; exit 1; fi
+        echo "CI is $state and ci_required=false: running the full local gate on $sha"
+        bash ops/scripts/gate.sh || { echo "refusing to merge: local gate failed"; exit 1; }
+      else
+        echo "refusing to merge: CI is $state"; exit 1
+      fi
+    fi
     branch="$(api "repos/$REPO/pulls/$n" --jq '.head.ref')"
     api -X PUT "repos/$REPO/pulls/$n/merge" -f merge_method=merge -f sha="$sha" \
       -f commit_title="Merge pull request #$n from $branch" --jq '"merged: \(.merged) \(.sha)"'

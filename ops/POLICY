@@ -1,1 +1,2 @@
 merge_policy=auto
+ci_required=true
