@@ -1,0 +1,64 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lookout/domain/price_text.dart';
+
+void main() {
+  group('PriceText.parse', () {
+    test('plain and grouped dollars', () {
+      expect(PriceText.parse(r'$129.99'), (value: 129.99, currency: 'CAD'));
+      expect(PriceText.parse(r'$1,299.99'), (value: 1299.99, currency: 'CAD'));
+      expect(PriceText.parse(r'CA$1,299.00'), (value: 1299.0, currency: 'CAD'));
+    });
+
+    test('prefix variants', () {
+      expect(PriceText.parse(r'CA$129'), (value: 129.0, currency: 'CAD'));
+      expect(PriceText.parse(r'C$ 79'), (value: 79.0, currency: 'CAD'));
+      expect(PriceText.parse(r'US$5.50'), (value: 5.5, currency: 'USD'));
+      expect(PriceText.parse('€ 20'), (value: 20.0, currency: 'EUR'));
+    });
+
+    test('suffix variants with decimal comma', () {
+      expect(PriceText.parse(r'129,99 $'), (value: 129.99, currency: 'CAD'));
+      expect(PriceText.parse('1.299,99 €'), (value: 1299.99, currency: 'EUR'));
+      expect(PriceText.parse('79 CAD'), (value: 79.0, currency: 'CAD'));
+    });
+
+    test('rejects zero, huge and non-prices', () {
+      expect(PriceText.parse(r'$0'), isNull);
+      expect(PriceText.parse(r'$100000'), isNull);
+      expect(PriceText.parse(r'$100,000.00'), isNull);
+      expect(PriceText.parse('no price here 2026'), isNull);
+      expect(PriceText.parse(''), isNull);
+    });
+  });
+
+  group('PriceText.findAll', () {
+    test('keeps reading order', () {
+      const text = r'Was $179.99 now $129.99, or 140,00 $ in store';
+      expect(PriceText.findAll(text).map((p) => p.value), [
+        179.99,
+        129.99,
+        140.0,
+      ]);
+    });
+
+    test('a number next to a dollar sign is not read twice', () {
+      expect(PriceText.findAll(r'$10 $20').map((p) => p.value), [10.0, 20.0]);
+    });
+  });
+
+  group('PriceText.appearsInPage', () {
+    const page = r'Sony WH-1000XM5 now $129.99 (was $179.99). Ships free.';
+
+    test('true only for a value written in the text, to the cent', () {
+      expect(PriceText.appearsInPage(129.99, page), isTrue);
+      expect(PriceText.appearsInPage(179.99, page), isTrue);
+      expect(PriceText.appearsInPage(129.98, page), isFalse);
+      expect(PriceText.appearsInPage(130, page), isFalse);
+      expect(PriceText.appearsInPage(1.0, 'abc'), isFalse);
+    });
+
+    test('a bare number without a currency does not count', () {
+      expect(PriceText.appearsInPage(129.99, 'Item 129.99 units'), isFalse);
+    });
+  });
+}
