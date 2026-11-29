@@ -53,6 +53,12 @@ class BoardsScreen extends ConsumerWidget {
         MediaQuery.textScalerOf(context).scale(1) > 1.15 ||
         MediaQuery.sizeOf(context).width < 360;
 
+    final footnote = Text(
+      BoardCopy.footnote,
+      style: theme.textTheme.bodySmall?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+    );
     final join = OutlinedButton(
       key: joinKey,
       onPressed: () => _join(context, ref),
@@ -92,9 +98,15 @@ class BoardsScreen extends ConsumerWidget {
                   actionLabel: BoardCopy.retry,
                   onAction: vm.retry,
                 ),
-                BoardsPhase.ready when state.cards.isEmpty => const EmptyState(
-                  icon: Icons.groups_outlined,
-                  text: BoardCopy.empty,
+                BoardsPhase.ready when state.cards.isEmpty => Column(
+                  children: [
+                    const EmptyState(
+                      icon: Icons.groups_outlined,
+                      text: BoardCopy.empty,
+                    ),
+                    const SizedBox(height: LookoutSpacing.sm),
+                    footnote,
+                  ],
                 ),
                 BoardsPhase.ready => Column(
                   children: [
@@ -111,12 +123,7 @@ class BoardsScreen extends ConsumerWidget {
                         ),
                       ),
                     const SizedBox(height: LookoutSpacing.sm),
-                    Text(
-                      BoardCopy.footnote,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
+                    footnote,
                   ],
                 ),
               },

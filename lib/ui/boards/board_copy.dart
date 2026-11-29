@@ -57,6 +57,11 @@ abstract final class BoardCopy {
   static const notAllowed = 'Only the owner can do that.';
   static const ownerCannotLeave = 'The owner cannot leave the board.';
   static const targetRemoved = 'This target was removed.';
+  static const back = 'Back';
+  static const shareJoinCode = 'Share join code';
+  static String joinCodeSemantics(String code) =>
+      'Join code ${code.replaceAll('-', '').split('').join(', ')}';
+  static String deleteCheckBy(String name) => 'Delete check by $name';
   static const fewDays = 'The chart appears after the second day.';
   static const delete = 'Delete';
   static const deleteCheckConfirm = 'Delete this check?';

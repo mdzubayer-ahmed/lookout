@@ -54,7 +54,7 @@ class BoardDetailsScreen extends ConsumerWidget {
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          tooltip: 'Back',
+          tooltip: BoardCopy.back,
           onPressed: () => _back(context),
         ),
         title: Text(
@@ -193,8 +193,7 @@ class _JoinCodeBanner extends StatelessWidget {
           Expanded(
             child: Semantics(
               container: true,
-              label:
-                  'Join code ${code.replaceAll('-', '').split('').join(', ')}',
+              label: BoardCopy.joinCodeSemantics(code),
               excludeSemantics: true,
               child: Text(
                 '${BoardCopy.joinCodePrefix}$code',
@@ -203,7 +202,7 @@ class _JoinCodeBanner extends StatelessWidget {
             ),
           ),
           Semantics(
-            label: 'Share join code',
+            label: BoardCopy.shareJoinCode,
             button: true,
             excludeSemantics: true,
             child: TextButton.icon(

@@ -57,6 +57,7 @@ void main() {
   ) async {
     await pumpBoards(tester, empty: true);
     expect(find.text(BoardCopy.empty), findsOneWidget);
+    expect(find.text(BoardCopy.footnote), findsOneWidget);
     expect(find.text('Join with code'), findsOneWidget);
     expect(find.text('+ Create board'), findsOneWidget);
   });

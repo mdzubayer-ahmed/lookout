@@ -94,7 +94,7 @@ class TargetHistorySheet extends ConsumerWidget {
                     if (state.isOwner)
                       IconButton(
                         icon: const Icon(Icons.delete_outline),
-                        tooltip: 'Delete check by ${row.name}',
+                        tooltip: BoardCopy.deleteCheckBy(row.name),
                         constraints: const BoxConstraints.tightFor(
                           width: LookoutSpacing.touchTarget,
                           height: LookoutSpacing.touchTarget,
