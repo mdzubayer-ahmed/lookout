@@ -26,6 +26,9 @@ GoRouter createRouter({String initialLocation = Routes.watches}) {
   return GoRouter(
     navigatorKey: rootKey,
     initialLocation: initialLocation,
+    // SPEC screen 6: unknown deep links and the bare root open Watches.
+    redirect: (context, state) => state.uri.path == '/' ? Routes.watches : null,
+    errorBuilder: (context, state) => const WatchesScreen(),
     routes: [
       GoRoute(
         path: Routes.signIn,

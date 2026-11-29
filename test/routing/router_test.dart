@@ -53,4 +53,15 @@ void main() {
     expect(appBarTitle('Sign in'), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
   });
+
+  testWidgets('the bare root redirects to Watches', (tester) async {
+    await pumpAt(tester, '/');
+    expect(appBarTitle('Watches'), findsOneWidget);
+    expect(router.routeInformationProvider.value.uri.path, Routes.watches);
+  });
+
+  testWidgets('an unknown deep link shows Watches', (tester) async {
+    await pumpAt(tester, '/no-such-screen');
+    expect(appBarTitle('Watches'), findsOneWidget);
+  });
 }
