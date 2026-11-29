@@ -144,6 +144,24 @@ void main() {
       expect(checks.all.last.value, 589.0);
     });
 
+    test('updateLocator with a page candidate clears the old value', () async {
+      // Winter tires had a price and a stock flag before.
+      expect(
+        (await watches.watchOne(SampleData.tiresId).first)!.lastValue,
+        isNotNull,
+      );
+      await watches.updateLocator(
+        SampleData.tiresId,
+        SourceKind.locator,
+        const Locator(path: 'html>body>p'),
+      );
+      final w = (await watches.watchOne(SampleData.tiresId).first)!;
+      expect(w.lastValue, isNull);
+      expect(w.lastInStock, isNull);
+      expect(checks.all.last.value, isNull);
+      expect(checks.all.last.inStock, isNull);
+    });
+
     test('failures throw WatchRepositoryException', () async {
       watches.failing = true;
       await expectLater(

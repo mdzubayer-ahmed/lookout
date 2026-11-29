@@ -19,9 +19,6 @@ class FakeSourceRepository implements SourceRepository {
   /// When set, [candidates] fails with this reason.
   SourceFailure? failure;
 
-  /// What [read] answers; null reads the watch's last value.
-  SourceRead? readResult;
-
   /// The URLs asked for, for tests.
   final requested = <String>[];
 
@@ -78,7 +75,6 @@ class FakeSourceRepository implements SourceRepository {
   @override
   Future<SourceRead> read(Watch watch) async {
     if (latency > Duration.zero) await Future<void>.delayed(latency);
-    return readResult ??
-        ValueRead(value: watch.lastValue, inStock: watch.lastInStock);
+    return ValueRead(value: watch.lastValue, inStock: watch.lastInStock);
   }
 }

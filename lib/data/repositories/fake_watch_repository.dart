@@ -132,8 +132,10 @@ class FakeWatchRepository implements WatchRepository {
       status: WatchStatus.active,
       statusBeforePause: () => null,
       lastCheckedAt: now,
-      lastValue: value,
-      lastInStock: inStock,
+      // The new reading replaces the old one, even when it is null (a stock
+      // or page candidate has no price).
+      lastValue: () => value,
+      lastInStock: () => inStock,
     );
     await _checkRepository.add(
       Check(

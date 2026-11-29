@@ -56,7 +56,8 @@ class Watch {
         v <= t;
   }
 
-  /// [statusBeforePause] is a thunk so it can be set back to null.
+  /// [statusBeforePause], [lastValue] and [lastInStock] are thunks so they
+  /// can be set back to null.
   Watch copyWith({
     String? title,
     Condition? condition,
@@ -65,8 +66,8 @@ class Watch {
     SourceKind? sourceKind,
     Locator? locator,
     DateTime? lastCheckedAt,
-    double? lastValue,
-    bool? lastInStock,
+    double? Function()? lastValue,
+    bool? Function()? lastInStock,
   }) => Watch(
     id: id,
     type: type,
@@ -78,8 +79,8 @@ class Watch {
     status: status ?? this.status,
     createdAt: createdAt,
     lastCheckedAt: lastCheckedAt ?? this.lastCheckedAt,
-    lastValue: lastValue ?? this.lastValue,
-    lastInStock: lastInStock ?? this.lastInStock,
+    lastValue: lastValue == null ? this.lastValue : lastValue(),
+    lastInStock: lastInStock == null ? this.lastInStock : lastInStock(),
     lastChangedAt: lastChangedAt,
     statusBeforePause: statusBeforePause == null
         ? this.statusBeforePause
