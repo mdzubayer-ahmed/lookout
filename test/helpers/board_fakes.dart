@@ -1,0 +1,30 @@
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:lookout/data/repositories/board_providers.dart';
+import 'package:lookout/data/repositories/fake_board_repository.dart';
+import 'package:lookout/data/repositories/fake_auth_repository.dart';
+import 'package:lookout/data/repositories/repository_providers.dart';
+import 'package:lookout/data/services/share_service.dart';
+
+/// Seeded boards for the signed-in user (uid [uid]) plus the overrides that
+/// install them. [asUser] gives a second user of the same boards.
+class BoardFakes {
+  BoardFakes({DateTime? now, this.uid = 'me'})
+    : now = now ?? DateTime.utc(2026, 11, 29, 12) {
+    repo = FakeBoardRepository.seeded(uid: uid, clock: () => this.now);
+  }
+
+  final String uid;
+  DateTime now;
+  late final FakeBoardRepository repo;
+  final share = FakeShareService();
+  final auth = FakeAuthRepository(signedInEmail: 'ana@mun.ca');
+
+  /// Overrides for the signed-in user [uid]. A second user passes
+  /// [as] (their own repository over the same data).
+  List<Override> overrides({FakeBoardRepository? as}) => [
+    authRepositoryProvider.overrideWithValue(auth),
+    clockProvider.overrideWithValue(() => now),
+    boardRepositoryProvider.overrideWithValue(as ?? repo),
+    shareServiceProvider.overrideWithValue(share),
+  ];
+}
