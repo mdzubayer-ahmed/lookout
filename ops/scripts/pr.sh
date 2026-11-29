@@ -20,15 +20,24 @@ PROTECTED_RE='^(\.github/|\.claude/|ops/scripts/|ops/POLICY$|\.gitleaks\.toml$|\
 api() { gh api -H "Accept: application/vnd.github+json" "$@"; }
 
 checks_state() { # prints: green | red | pending | missing | broken
-  local sha="$1" runs suites name
-  suites="$(api "repos/$REPO/commits/$sha/check-suites" --jq '.check_suites[] | select(.app.slug=="github-actions") | .conclusion // "null"')"
-  if echo "$suites" | grep -q "startup_failure"; then echo broken; return; fi
-  runs="$(api "repos/$REPO/commits/$sha/check-runs?per_page=100" --jq '.check_runs[] | "\(.name)|\(.status)|\(.conclusion)"')"
+  # Judged on the newest run of each required check, so an old run that failed to start
+  # (startup_failure cannot be re-run) does not hide a newer green run on the same commit.
+  local sha="$1" runs latest suites name line
+  runs="$(api "repos/$REPO/commits/$sha/check-runs?per_page=100" \
+    --jq '.check_runs | sort_by(.started_at) | reverse | .[] | "\(.name)|\(.status)|\(.conclusion)"')"
+  latest=""
   for name in "${REQUIRED_CHECKS[@]}"; do
-    if ! echo "$runs" | grep -q "^$name|"; then echo missing; return; fi
+    line="$(echo "$runs" | grep -m1 "^$name|" || true)"
+    if [ -z "$line" ]; then
+      suites="$(api "repos/$REPO/commits/$sha/check-suites" --jq '.check_suites[] | select(.app.slug=="github-actions") | .conclusion // "null"')"
+      if echo "$suites" | grep -q "startup_failure"; then echo broken; else echo missing; fi
+      return
+    fi
+    latest+="$line"$'\n'
   done
-  if echo "$runs" | grep -qvE "\|completed\|"; then echo pending; return; fi
-  if echo "$runs" | grep -qvE "\|completed\|(success|skipped|neutral)$"; then echo red; return; fi
+  latest="${latest%$'\n'}"
+  if echo "$latest" | grep -qvE "\|completed\|"; then echo pending; return; fi
+  if echo "$latest" | grep -qvE "\|completed\|(success|skipped|neutral)$"; then echo red; return; fi
   echo green
 }
 
