@@ -79,6 +79,18 @@ done, everything left is blocked on the owner, or the session is clearly running
 If the run is cut off by a usage limit before this step, the lock expires on its own and the next run
 reads the branch history to recover. That is why every step pushes as it goes.
 
+## Talking to the owner (never skip)
+- **Owner input needed** (an H-task in docs/HUMAN_TASKS.md becomes the blocker, a PR needs the owner's
+  merge, a decision, an emulator try-it gate): write a body file with (1) what you are trying to do,
+  (2) exactly what the owner must do, as numbered steps with links and commands, (3) what is blocked
+  until then and what you will do meanwhile. Then run `bash ops/scripts/pr.sh notify "<short title>"
+  <bodyfile>` (an issue that @-mentions the owner, so they get email and a GitHub mobile push), call the
+  PushNotification tool if this session has it, and add the item to STATE.md. Same title again = a
+  reminder comment, not a new issue. Close nothing yourself; the owner closes the issue when done.
+- **Progress brief**: at the end of every run that merged a PR or finished a task, and at least every 6
+  hours of runs, post `bash ops/scripts/pr.sh brief <bodyfile>` with: done since the last brief (PR
+  links), in progress, next 3 steps, open owner items, and risks to the Dec 7 deadline. Max 15 lines.
+
 ## Hard rules
 - After the code deadline (2026-12-08T03:29Z = Mon Dec 7, 11:59 p.m. Newfoundland time) never push,
   open or merge anything. Release-candidate work stops at the end of Sun Dec 6.

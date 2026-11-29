@@ -28,7 +28,10 @@ Do this, in order:
 6. Commit small meaningful units and push after each one; run `bash ops/scripts/lock.sh heartbeat` after
    each push. A usage limit can stop this session at any moment, and the next hourly run continues from
    what is pushed.
-7. Before ending, always do the runbook's hand-off: update `.ops-state/STATE.md`, append a line to
+7. Whenever the owner's input is needed, notify them exactly as the runbook's "Talking to the owner"
+   section says (GitHub issue via `pr.sh notify` plus PushNotification if available), and post progress
+   briefs with `pr.sh brief`. Never skip these.
+8. Before ending, always do the runbook's hand-off: update `.ops-state/STATE.md`, append a line to
    `.ops-state/RUNLOG.md`, and run `bash ops/scripts/lock.sh release`.
 Never deploy Firebase rules, create Firebase projects, enter credentials, force-push, delete branches, or
 send app data to any cloud AI service. Never write the owner's AI write-up or video narration. If you are
