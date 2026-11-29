@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lookout/data/services/extraction_service.dart';
+import 'package:lookout/data/services/html_nesting_guard.dart';
 import 'package:lookout/domain/models/candidate.dart';
 import 'package:lookout/domain/models/enums.dart';
 import 'package:lookout/domain/models/locator.dart';
@@ -407,5 +409,110 @@ void main() {
         expect(read.valueInPage, isTrue);
       },
     );
+  });
+
+  group('nesting guard and killable analysis', () {
+    void bounded(String name, String html) {
+      test(name, () {
+        final s = Stopwatch()..start();
+        expect(() => service.analyze(html, WatchType.price), returnsNormally);
+        expect(() => service.visibleText(html), returnsNormally);
+        expect(s.elapsedMilliseconds, lessThan(3000));
+      });
+    }
+
+    bounded(
+      'fake close tags in comments do not hide nesting',
+      '<div><!--</div>-->' * 20000,
+    );
+    bounded(
+      'fake close tags in attributes do not hide nesting',
+      '<div title="</div>">' * 20000,
+    );
+    bounded(
+      'a comment closed by --!> does not hide nesting',
+      '<!-- x --!><div>' * 20000,
+    );
+    bounded('<dl> x 50000', '<dl>' * 50000);
+    bounded('<figure> x 50000', '<figure>' * 50000);
+    bounded('<x> x 200000', '<x>' * 200000);
+    bounded(
+      'svg title does not hide nesting',
+      '<svg><title>${'<div>' * 50000}',
+    );
+    bounded(
+      'end tags blocked by a table cell do not hide nesting',
+      '${'<div>' * 200}<table><tr><td></div>' * 300,
+    );
+    bounded('<span><div></span> x 30000', '<span><div></span>' * 30000);
+
+    test('the guard keeps normal pages whole and cuts only deep ones', () {
+      const page =
+          '<html><head><title><div></title></head><body><ul><li>a<li>b</ul>'
+          '<p>x<p>y<!-- <div> --><script>"<div>"</script></body></html>';
+      expect(HtmlNestingGuard.cut(page), page);
+      final deep = '<div>' * 300;
+      expect(HtmlNestingGuard.cut(deep, maxDepth: 256).length, 256 * 5);
+      // Unclosed list items and cells are not nesting.
+      final rows = '<table>${'<tr><td>a<td>b' * 2000}</table>';
+      expect(HtmlNestingGuard.cut(rows), rows);
+      final items = '<ul>${'<li>x' * 2000}</ul>';
+      expect(HtmlNestingGuard.cut(items), items);
+    });
+
+    test('a slow analysis is killed and becomes a failure', () async {
+      final s = Stopwatch()..start();
+      await expectLater(
+        ExtractionService.runKillable<int>(() {
+          var x = 0;
+          while (true) {
+            x++;
+          }
+        }, const Duration(milliseconds: 300)),
+        throwsA(isA<TimeoutException>()),
+      );
+      expect(s.elapsedMilliseconds, lessThan(3000));
+      expect(
+        await ExtractionService.runKillable<int>(
+          () => 42,
+          const Duration(seconds: 5),
+        ),
+        42,
+      );
+      await expectLater(
+        ExtractionService.runKillable<int>(
+          () => throw StateError('x'),
+          const Duration(seconds: 5),
+        ),
+        throwsA(isA<StateError>()),
+      );
+    });
+
+    test(
+      'pages over the threshold are analysed in the killable isolate',
+      () async {
+        final html = '<p>Now \$129.99</p>${'<p>filler text</p>' * 3000}';
+        expect(html.length, greaterThan(ExtractionService.isolateThreshold));
+        final r = await service.analyzeAsync(html, WatchType.price);
+        expect(r.candidates.single.value, 129.99);
+      },
+    );
+
+    test('invisible format characters are stripped from context', () {
+      final bad = [
+        0x061C,
+        0x2060,
+        0x2064,
+        0xFEFF,
+        0x00AD,
+        0x180E,
+        0xE0041,
+        0xE007F,
+      ].map(String.fromCharCode).join();
+      final c = service
+          .extract('<p>Now$bad \$7.00 here</p>', WatchType.price)
+          .single;
+      expect(c.context, 'Now \$7.00 here');
+    });
   });
 }

@@ -10,6 +10,7 @@ import '../../domain/models/candidate.dart';
 import '../../domain/models/enums.dart';
 import '../../domain/models/locator.dart';
 import '../../domain/price_text.dart';
+import 'html_nesting_guard.dart';
 
 /// Candidates of one page, already checked against the visible text.
 class PageAnalysis {
@@ -55,8 +56,8 @@ class ExtractionService {
   static const _maxLdScripts = 20;
   static const _skipTags = {'script', 'style', 'noscript', 'template'};
 
-  /// Pages bigger than this are analysed in a background isolate.
-  static const isolateThreshold = 200 * 1024;
+  /// Pages bigger than this are analysed in a killable background isolate.
+  static const isolateThreshold = 32 * 1024;
 
   /// Tag names allowed in a locator path; anything else is written as "x" so
   /// page-chosen names never reach a saved locator (SEC-7).
@@ -210,35 +211,21 @@ class ExtractionService {
 
   static final RegExp _ws = RegExp(r'\s+');
   static final RegExp _invisible = RegExp(
-    r'[\u202A-\u202E\u2066-\u2069\u200B-\u200F\u0000-\u0008\u000B\u000C'
+    r'[\u202A-\u202E\u2066-\u2069\u200B-\u200F\u061C\u2060-\u2064\uFEFF'
+    r'\u00AD\u180E\u{E0000}-\u{E007F}\u0000-\u0008\u000B\u000C'
     r'\u000E-\u001F\u007F]',
+    unicode: true,
   );
   static final RegExp _currencyCode = RegExp(r'^[A-Za-z]{3}$');
   static final RegExp _segment = RegExp(r'^([a-z0-9]{1,12}):([0-9]{1,5})$');
 
-  static const _maxParseDepth = 512;
-  static final RegExp _nestingTag = RegExp(
-    r'<(/?)(?:div|span|section|article|main|aside|nav|header|footer|font|b|i|'
-    r'em|strong|a|center|blockquote|form|ul|ol|table)\b',
-    caseSensitive: false,
-  );
+  static const _maxParseDepth = 256;
 
-  /// Parses [html]. The HTML parser takes time quadratic in nesting depth (20k
-  /// nested divs cost 13 s), so a page is cut where its nesting passes
-  /// [_maxParseDepth]; real pages are far shallower (SEC-2).
-  static Document _parse(String html) {
-    var depth = 0;
-    for (final m in _nestingTag.allMatches(html)) {
-      if (m.group(1)!.isEmpty) {
-        if (++depth > _maxParseDepth) {
-          return html_parser.parse(html.substring(0, m.start));
-        }
-      } else if (depth > 0) {
-        depth--;
-      }
-    }
-    return html_parser.parse(html);
-  }
+  /// Parses [html]. The HTML parser takes time quadratic in nesting depth and
+  /// its selectors recurse, so the page is first cut where nesting passes
+  /// [_maxParseDepth] (see [HtmlNestingGuard]; SEC-2).
+  static Document _parse(String html) =>
+      html_parser.parse(HtmlNestingGuard.cut(html, maxDepth: _maxParseDepth));
 
   /// Candidates for [type], best source first, numbered from 1. Values are
   /// not yet checked against the page text: see [analyze].
@@ -278,8 +265,46 @@ class ExtractionService {
     Duration timeout = const Duration(seconds: 20),
   }) async {
     if (html.length <= isolateThreshold) return analyze(html, type);
-    return Isolate.run(() => const ExtractionService().analyze(html, type))
-        .timeout(timeout);
+    return runKillable(
+      () => const ExtractionService().analyze(html, type),
+      timeout,
+    );
+  }
+
+  /// Runs [job] in a new isolate and returns its result. On timeout, error
+  /// or early exit the isolate is killed at once and this throws
+  /// ([TimeoutException] or [StateError]): runaway work never keeps a core.
+  /// [job] may capture only sendable values (strings, enums, numbers).
+  static Future<T> runKillable<T>(T Function() job, Duration timeout) async {
+    final port = ReceivePort();
+    final done = Completer<T>();
+    port.listen((Object? m) {
+      if (done.isCompleted) return;
+      if (m is List && m.length == 2 && m[0] == _okTag) {
+        done.complete(m[1] as T);
+      } else {
+        done.completeError(StateError('analysis failed'));
+      }
+    });
+    Isolate? isolate;
+    try {
+      isolate = await Isolate.spawn<(SendPort, T Function())>(
+        _entry<T>,
+        (port.sendPort, job),
+        onError: port.sendPort,
+        onExit: port.sendPort,
+      );
+      return await done.future.timeout(timeout);
+    } finally {
+      isolate?.kill(priority: Isolate.immediate);
+      port.close();
+    }
+  }
+
+  static const _okTag = '__lookout_ok__';
+
+  static void _entry<T>((SendPort, T Function()) args) {
+    args.$1.send([_okTag, args.$2()]);
   }
 
   /// Parses [html] once and re-reads a saved locator; see [ReadAnalysis].
@@ -297,9 +322,7 @@ class ExtractionService {
     final v = found?.value;
     var inPage = false;
     if (v != null) {
-      inPage = kind == SourceKind.locator
-          ? true
-          : PriceText.centsIn(_pageText(doc)).contains(PriceText.toCents(v));
+      inPage = PriceText.centsIn(_pageText(doc)).contains(PriceText.toCents(v));
     }
     return ReadAnalysis(found: found, valueInPage: inPage);
   }
@@ -315,9 +338,10 @@ class ExtractionService {
     if (html.length <= isolateThreshold) {
       return analyzeRead(html, type, kind, locator);
     }
-    return Isolate.run(
+    return runKillable(
       () => const ExtractionService().analyzeRead(html, type, kind, locator),
-    ).timeout(timeout);
+      timeout,
+    );
   }
 
   List<Candidate> _candidatesFrom(Document doc, WatchType type) {
