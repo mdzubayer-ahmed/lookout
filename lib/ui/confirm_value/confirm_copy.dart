@@ -1,6 +1,7 @@
 import '../../domain/models/enums.dart';
 import '../../domain/models/source_read.dart';
 import '../core/common_copy.dart';
+import '../core/watch_presentation.dart';
 
 /// User-facing text of Confirm value (SPEC 2.4). The wording of the page
 /// error reasons and of the board hint is not in SPEC: owner decisions.
@@ -17,6 +18,18 @@ abstract final class ConfirmCopy {
   static const addTarget = 'Yes, add target';
   static const pickAnother = 'Pick another value';
   static const watchSaved = 'Watch saved';
+  static const inStock = 'In stock';
+  static const outOfStock = 'Out of stock';
+
+  static String wasPrice(double value) => 'Was ${formatPrice(value)}';
+
+  /// Screen reader label of the highlight card: the parts, in reading order.
+  static String highlighted(Iterable<String> parts) =>
+      'Highlighted value: ${parts.join(', ')}';
+
+  /// Screen reader label of one row of the Pick another value sheet.
+  static String option(int number, String value, String? context) =>
+      'Option $number: $value${context == null ? '' : ', $context'}';
 
   static const notHttps = 'It is not an https page.';
   static const blocked = 'That address is blocked.';

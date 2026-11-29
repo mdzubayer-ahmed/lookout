@@ -56,7 +56,11 @@ class _ConfirmValueScreenState extends ConsumerState<ConfirmValueScreen> {
     final index = await showModalBottomSheet<int>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       showDragHandle: true,
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+      ),
       builder: (_) => _CandidateSheet(
         candidates: state.candidates,
         selected: state.selected,
@@ -91,7 +95,7 @@ class _ConfirmValueScreenState extends ConsumerState<ConfirmValueScreen> {
       ConfirmPhase.loading => const _Loading(),
       ConfirmPhase.failed => _Failed(
         text: state.errorText,
-        onRetry: vm.load,
+        onRetry: state.canRetry ? vm.load : null,
         onBack: _back,
       ),
       ConfirmPhase.noCandidates => _NoValues(onBack: _back),
@@ -151,7 +155,7 @@ class _Failed extends StatelessWidget {
   });
 
   final String? text;
-  final VoidCallback onRetry;
+  final VoidCallback? onRetry;
   final VoidCallback onBack;
 
   @override
@@ -187,12 +191,14 @@ class _Failed extends StatelessWidget {
           ),
         ),
         const SizedBox(height: LookoutSpacing.xl),
-        FilledButton(
-          key: ConfirmValueScreen.retryKey,
-          onPressed: onRetry,
-          child: const Text(ConfirmCopy.tryAgain),
-        ),
-        const SizedBox(height: LookoutSpacing.sm),
+        if (onRetry != null) ...[
+          FilledButton(
+            key: ConfirmValueScreen.retryKey,
+            onPressed: onRetry,
+            child: const Text(ConfirmCopy.tryAgain),
+          ),
+          const SizedBox(height: LookoutSpacing.sm),
+        ],
         OutlinedButton(
           key: ConfirmValueScreen.backKey,
           onPressed: onBack,
@@ -228,7 +234,9 @@ String _valueText(Candidate c) {
   final v = c.value;
   if (v != null) return formatPrice(v);
   final stock = c.inStock;
-  if (stock != null) return stock ? 'In stock' : 'Out of stock';
+  if (stock != null) {
+    return stock ? ConfirmCopy.inStock : ConfirmCopy.outOfStock;
+  }
   return c.context;
 }
 
@@ -278,7 +286,12 @@ class _Ready extends StatelessWidget {
             style: TextStyle(color: p.onHighlight),
             child: Semantics(
               container: true,
-              label: 'Highlighted value: ${_valueText(c)}',
+              label: ConfirmCopy.highlighted([
+                if (state.title.isNotEmpty) state.title,
+                _valueText(c),
+                if (was != null) ConfirmCopy.wasPrice(was),
+                ?detail,
+              ]),
               excludeSemantics: true,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -291,7 +304,7 @@ class _Ready extends StatelessWidget {
                       color: p.onHighlight,
                     ),
                   ),
-                  if (was != null) Text('Was ${formatPrice(was)}'),
+                  if (was != null) Text(ConfirmCopy.wasPrice(was)),
                   if (detail != null) Text(detail),
                 ],
               ),
@@ -304,18 +317,22 @@ class _Ready extends StatelessWidget {
           style: theme.textTheme.bodyMedium,
         ),
         const SizedBox(height: LookoutSpacing.xs),
-        Row(
-          children: [
-            Icon(Icons.check_circle, color: p.success),
-            const SizedBox(width: LookoutSpacing.sm),
-            Expanded(
-              child: Text(
-                ConfirmCopy.appearsInPage,
-                style: theme.textTheme.bodyMedium?.copyWith(color: p.success),
+        // Only a number the page really writes (SPEC 2.4).
+        if (c.value != null)
+          Row(
+            children: [
+              ExcludeSemantics(
+                child: Icon(Icons.check_circle, color: p.success),
               ),
-            ),
-          ],
-        ),
+              const SizedBox(width: LookoutSpacing.sm),
+              Expanded(
+                child: Text(
+                  ConfirmCopy.appearsInPage,
+                  style: theme.textTheme.bodyMedium?.copyWith(color: p.success),
+                ),
+              ),
+            ],
+          ),
         if (state.errorText != null) ...[
           const SizedBox(height: LookoutSpacing.md),
           Semantics(
@@ -414,8 +431,13 @@ class _OptionRow extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label:
-          'Option ${index + 1}: $value${showContext ? ', ${c.context}' : ''}',
+      // excludeSemantics drops the InkWell's own tap action, so say it here.
+      onTap: () => Navigator.of(context).pop(index),
+      label: ConfirmCopy.option(
+        index + 1,
+        value,
+        showContext ? c.context : null,
+      ),
       excludeSemantics: true,
       child: InkWell(
         key: ConfirmValueScreen.optionKey(index),

@@ -6,7 +6,9 @@ import 'package:go_router/go_router.dart';
 import 'package:lookout/data/repositories/fake_source_repository.dart';
 import 'package:lookout/data/repositories/sample_data.dart';
 import 'package:lookout/data/repositories/source_providers.dart';
+import 'package:lookout/domain/models/candidate.dart';
 import 'package:lookout/domain/models/condition.dart';
+import 'package:lookout/domain/models/locator.dart';
 import 'package:lookout/domain/models/enums.dart';
 import 'package:lookout/domain/models/source_read.dart';
 import 'package:lookout/domain/models/watch_draft.dart';
@@ -50,6 +52,7 @@ void main() {
     bool withDraft = true,
     double textScale = 1.0,
     bool settle = true,
+    bool dark = false,
   }) async {
     final router = GoRouter(
       initialLocation: '/watches',
@@ -82,7 +85,7 @@ void main() {
       ProviderScope(
         overrides: overrides(),
         child: MaterialApp.router(
-          theme: AppTheme.light,
+          theme: dark ? AppTheme.dark : AppTheme.light,
           routerConfig: router,
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context)
@@ -155,6 +158,101 @@ void main() {
     expect(find.byKey(ConfirmValueScreen.optionKey(2)), findsNothing);
     expect(find.text(r'$139.00'), findsOneWidget);
     expect(find.text(r'Was $179.99'), findsNothing);
+  });
+
+  testWidgets('the highlight card reads title, value, was price and detail', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await pump(tester);
+    expect(
+      find.bySemanticsLabel(
+        ConfirmCopy.highlighted([
+          'Sony WH-1000XM5',
+          r'$129.99',
+          r'Was $179.99',
+          'In stock · Ships to NL',
+        ]),
+      ),
+      findsOneWidget,
+    );
+    handle.dispose();
+  });
+
+  testWidgets('the sheet marks the selected option', (tester) async {
+    final handle = tester.ensureSemantics();
+    await pump(tester);
+    await tester.tap(find.byKey(ConfirmValueScreen.pickKey));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(find.byKey(ConfirmValueScreen.optionKey(0))),
+      matchesSemantics(
+        label: ConfirmCopy.option(
+          1,
+          r'$129.99',
+          FakeSourceRepository.sony.first.context,
+        ),
+        isButton: true,
+        isSelected: true,
+        hasSelectedState: true,
+        hasTapAction: true,
+      ),
+    );
+    expect(
+      tester.getSemantics(find.byKey(ConfirmValueScreen.optionKey(1))),
+      matchesSemantics(
+        label: ConfirmCopy.option(2, r'$179.99', 'Was \$179.99'),
+        isButton: true,
+        hasSelectedState: true,
+        hasTapAction: true,
+      ),
+    );
+    expect(find.byIcon(Icons.check), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('renders in the dark theme', (tester) async {
+    await pump(tester, dark: true);
+    expect(find.text(r'$129.99'), findsOneWidget);
+    await tester.tap(find.byKey(ConfirmValueScreen.pickKey));
+    await tester.pumpAndSettle();
+    expect(find.byKey(ConfirmValueScreen.optionKey(0)), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a stock candidate does not claim a number is in the page', (
+    tester,
+  ) async {
+    source.pages['https://shop.example/sony'] = const [
+      Candidate(
+        number: 1,
+        value: null,
+        currency: 'CAD',
+        inStock: false,
+        sourceKind: SourceKind.jsonld,
+        locator: Locator(path: 'jsonld/0/offers/availability'),
+        context: 'Sold out',
+      ),
+    ];
+    await pump(tester);
+    expect(find.text(ConfirmCopy.outOfStock), findsOneWidget);
+    expect(find.text(ConfirmCopy.appearsInPage), findsNothing);
+  });
+
+  testWidgets('board mode offers Back only, no Try again', (tester) async {
+    await pump(tester, query: '?board=b1', withDraft: false);
+    expect(find.text(ConfirmCopy.boardsLater), findsOneWidget);
+    expect(find.byKey(ConfirmValueScreen.retryKey), findsNothing);
+    expect(find.byKey(ConfirmValueScreen.backKey), findsOneWidget);
+  });
+
+  testWidgets('nothing to confirm offers Back only, no Try again', (
+    tester,
+  ) async {
+    await pump(tester, withDraft: false);
+    expect(find.text(ConfirmCopy.nothingToConfirm), findsOneWidget);
+    expect(find.byKey(ConfirmValueScreen.retryKey), findsNothing);
+    expect(find.byKey(ConfirmValueScreen.backKey), findsOneWidget);
   });
 
   testWidgets('page error shows the reason and Try again reloads', (
