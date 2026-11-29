@@ -1,3 +1,22 @@
-# lookout
+# Lookout
 
-A new Flutter project.
+Lookout watches the web for you. Tell it in plain words what you are waiting for, and a small language
+model **running on your phone** turns it into a watch. It checks once a day and alerts you only when the
+condition is met or the price is a real deal, with the reason. COMP 4768 (Fall 2026) course project.
+
+- Proposal: [docs/proposal/PROPOSAL.md](docs/proposal/PROPOSAL.md)
+- Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · decisions in [docs/adr](docs/adr)
+- Roadmap: [docs/ROADMAP.md](docs/ROADMAP.md) · board: [ops/BACKLOG.md](ops/BACKLOG.md)
+- Rules for coding agents: [AGENTS.md](AGENTS.md)
+
+## Run
+```
+flutter pub get
+flutter run -d emulator-5554
+```
+
+## Test
+```
+bash ops/scripts/gate.sh     # analyze + tests + architecture guard + secret scan (same as CI)
+flutter test
+```

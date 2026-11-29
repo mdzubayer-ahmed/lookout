@@ -1,0 +1,83 @@
+# Lookout architecture
+
+Course MVVM (L10/L11) with Riverpod and go_router. Layers only call downward:
+`ui (views -> view models)` -> `data/repositories` -> `data/services` -> platform (Firebase, HTTP, LLM,
+WorkManager, notifications). Pure logic lives in `lib/domain/` and has no Flutter or Firebase imports.
+
+```
+lib/
+  main.dart                      app entry, ProviderScope, Firebase init, WorkManager init
+  routing/                       router.dart (go_router), auth_gate.dart, routes.dart
+  domain/
+    models/                      Watch, WatchDraft, Check, Condition, Source, Board, Target, Member, DealScore
+    deal_score.dart              median / percentile / lowest / reason text (pure, unit-tested)
+    intent_parser.dart           Tier-0 deterministic request parser (pure, unit-tested)
+    price_text.dart              currency parsing + "number appears in page" verification
+    alert_policy.dart            condition met? quiet hours? repeat suppression? board 2-member rule
+  data/
+    repositories/                abstract + fake + firebase/real implementation per repository
+      auth_repository.dart, watch_repository.dart, check_repository.dart, board_repository.dart,
+      settings_repository.dart, ai_repository.dart, source_repository.dart
+    services/                    thin wrappers, the only place with platform imports
+      auth_service.dart, firestore_service.dart          (firebase_*)
+      page_fetch_service.dart                            (http + SSRF guard + size/time caps)
+      extraction_service.dart                            (JSON-LD / microdata / meta / text candidates)
+      ticketmaster_service.dart                          (Discovery API, key from secure storage)
+      llm_service.dart                                   (flutter_edge_ai: install, load, tool call, close)
+      background_service.dart                            (workmanager registration + dispatcher)
+      notification_service.dart                          (flutter_local_notifications)
+      secure_store_service.dart                          (flutter_secure_storage)
+  ui/
+    core/                        theme (tokens from design/DESIGN.md), shared widgets, formatters
+    sign_in/  watches/  new_watch/  confirm_value/  watch_details/  boards/  board_details/  settings/
+      view_models/   widgets/
+```
+
+## Core flows
+**1. Plain-language watch (core 1).** `NewWatchViewModel.create(text, link)` -> `AiRepository.draftWatch`.
+The repository runs the cascade from ADR-0001: Tier 0 `IntentParser` fills what it can deterministically;
+only missing or ambiguous fields go to the on-device model through a single `fill_watch_card` tool call;
+`WatchDraftValidator` rejects anything out of schema. The user edits the card, then Next.
+
+**2. Confirm value / watch engine (core 2).** `SourceRepository.resolve(draft)` picks an adapter:
+Ticketmaster API (if a key is saved) -> schema.org JSON-LD/microdata -> learned locator. `PageFetchService`
+downloads the page (https only, blocks private/loopback IPs, 10 s timeout, 2 MB cap, no cookies).
+`ExtractionService` returns numbered **candidates** (value, currency, label, where found, context snippet).
+The top candidate is highlighted on Confirm value; "Pick another value" lists the rest. A value is saved
+only if its exact text appears in the page. The chosen candidate's locator (JSON-LD path, or text anchor +
+DOM path) is stored on the watch. When a later check cannot find the value, the model re-picks among fresh
+candidates using the old title/value; if confidence is low the watch becomes **Needs attention** and the
+user confirms again.
+
+**3. Daily checks and alerts (core 3).** `BackgroundService` registers one periodic WorkManager task
+(~24 h, network required, battery not low). The top-level dispatcher initialises Firebase and runs
+`WatchCheckRunner` with a time budget: fetch -> extract by locator -> verify -> write check -> evaluate
+`AlertPolicy` -> notify. The background path never loads the LLM (memory and time budget); a lost value
+becomes Needs attention instead. Notification payloads deep-link with go_router (`/watches/:id`,
+`/boards/:id`). "Check now" runs the same runner in the foreground.
+
+**4. Deal score (core 4).** `DealScore.from(checks, today)` computes median, today's percentile, lowest,
+days since a lower price. Good deal = percentile <= 20 and value <= 0.9 x median, with at least 7 checks.
+Reason text is a template filled only from these numbers ("lowest in 41 days, 23% below the 60-day
+median"). Scores are computed, never stored.
+
+**5. Shared boards (core 5).** Owner creates a board and a join code doc (`joinCodes/{code}` -> boardId).
+Members join with the code, add their own daily check (`checks/{uid}_{yyyy-MM-dd}`), and a board alert
+fires only when checks from at least two different members on the same day meet the condition.
+
+## State and navigation
+- One view model per screen (Notifier/AsyncNotifier). Views never touch repositories.
+- Providers for repositories live in `data/repositories/repository_providers.dart`; tests override them
+  with fakes.
+- Auth gate widget picks Sign in vs the shell; shell route with bottom nav (Watches, Boards, Settings).
+
+## Background isolate rules
+- `@pragma('vm:entry-point')` top-level dispatcher; re-create a `ProviderContainer` inside the isolate.
+- No UI imports in the background path. Each run is idempotent (check id includes the date).
+
+## Testing strategy
+- Pure domain: deal score, intent parser, price verification, alert policy (fast unit tests).
+- View models with fake repositories (unit) and key screens (widget tests).
+- AI cascade: a fixture set of 50+ requests with expected cards (`test/ai/fixtures.json`); Tier 0 runs in
+  CI; the on-device tiers run in an on-device eval on the emulator/phone.
+- Rules: `@firebase/rules-unit-testing` in `test/rules/`, one allowed and one denied test per access cell.
