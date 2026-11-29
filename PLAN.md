@@ -38,7 +38,7 @@ slice 11. Tick a slice only when its done-check passes and `bash ops/scripts/gat
 - Done: emulator shows the four wireframe cards; Sony details shows the chart with "median $169" and
   "target $150"; Pause toggles to Resume.
 
-**[ ] Slice 3 · T05 `feature/deal-score`**
+**[x] Slice 3 · T05 `feature/deal-score`**
 - `lib/domain/deal_score.dart`: `DealScore.from(checks, now)` -> n, N, median, percentile, lowest, D, P,
   `isGoodDeal`, `why()`, `notificationReason()` exactly as SPEC.md 4.3. Wired into chips, Deals filter
   and "Why".

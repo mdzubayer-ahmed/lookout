@@ -12,7 +12,7 @@ state is in `ops/state:STATE.md`.
 | T02 | feature/skeleton | done | T01 | flutter-developer, ui-ux-specialist |
 | T03 | feature/sign-in | done | T02 | flutter-developer |
 | T04 | feature/watches | done | T03 | flutter-developer, ui-ux-specialist |
-| T05 | feature/deal-score | todo | T04 | flutter-developer, qa-test-engineer |
+| T05 | feature/deal-score | done | T04 | flutter-developer, qa-test-engineer |
 | T06 | feature/watch-engine | todo | T04 | flutter-developer, security-specialist |
 | T07 | feature/new-watch-ai | todo | T06 | on-device-ai-engineer, flutter-developer |
 | T08 | feature/on-device-llm | todo | T07 | on-device-ai-engineer, performance-engineer |

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lookout/data/repositories/sample_data.dart';
 import 'package:lookout/domain/models/enums.dart';
 import 'package:lookout/ui/core/watch_presentation.dart';
+import 'package:lookout/ui/core/check_providers.dart';
 import 'package:lookout/ui/watch_details/view_models/watch_details_view_model.dart';
 
 import '../../helpers/watch_fakes.dart';
@@ -20,7 +21,7 @@ void main() {
   Future<WatchDetailsState> load(String id) async {
     container.listen(watchDetailsViewModelProvider(id), (_, _) {});
     await container.read(watchByIdProvider(id).future);
-    await container.read(windowChecksProvider(id).future);
+    await container.read(watchChecksProvider(id).future);
     return container.read(watchDetailsViewModelProvider(id));
   }
 
@@ -31,7 +32,7 @@ void main() {
         (_, _) {},
       );
       await container.read(watchByIdProvider(id).future);
-      await container.read(windowChecksProvider(id).future);
+      await container.read(watchChecksProvider(id).future);
       final state = container.read(watchDetailsViewModelProvider(id));
       sub.close();
       // Let autoDispose drop the providers.
@@ -152,13 +153,16 @@ void main() {
     expect(state.phase, DetailsPhase.ready);
     expect(state.title, 'Sony WH-1000XM5');
     expect(state.bigValue, r'$129.99');
-    expect(state.status?.text, WatchCopy.targetMet);
+    expect(state.status?.text, WatchCopy.goodDeal);
     expect(state.chart!.points, hasLength(46));
     expect(state.chart!.medianLabel, r'median $169');
     expect(state.chart!.targetLabel, r'target $150');
     expect(state.lastCheck, 'Last check: today 8:12 a.m.');
     expect(state.source, 'Source: product data · 46 checks');
-    expect(state.why, r'Why: at or below your $150 target.');
+    expect(
+      state.why,
+      'Why: lowest price in 41 days and 23% below the 60-day median.',
+    );
     expect(
       state.chart!.summary,
       r'Price history, 46 checks. Now $129.99, median $169, target $150.',
@@ -207,7 +211,7 @@ void main() {
     );
     expect(state.title, 'Sony headphones');
     expect(state.chart!.targetLabel, r'target $120');
-    expect(state.status, isNull);
+    expect(state.status?.text, WatchCopy.goodDeal);
 
     await container
         .read(watchDetailsViewModelProvider(SampleData.sonyId).notifier)

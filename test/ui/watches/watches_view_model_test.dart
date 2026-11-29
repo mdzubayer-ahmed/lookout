@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lookout/data/repositories/sample_data.dart';
+import 'package:lookout/domain/models/check.dart';
 import 'package:lookout/ui/core/watch_presentation.dart';
+import 'package:lookout/ui/core/check_providers.dart';
 import 'package:lookout/ui/watch_details/view_models/watch_details_view_model.dart';
 import 'package:lookout/ui/watches/view_models/watches_view_model.dart';
 
@@ -28,7 +32,7 @@ void main() {
   Future<void> details(String id) async {
     container.listen(watchDetailsViewModelProvider(id), (_, _) {});
     await container.read(watchByIdProvider(id).future);
-    await container.read(windowChecksProvider(id).future);
+    await container.read(watchChecksProvider(id).future);
   }
 
   WatchesViewModel vm() => container.read(watchesViewModelProvider.notifier);
@@ -41,7 +45,7 @@ void main() {
     expect(state.filter, WatchFilter.all);
     expect(state.cards, hasLength(4));
     expect(state.cards.map((c) => (c.title, c.statusLine)), [
-      ('Sony WH-1000XM5', r'$129.99 · Target met'),
+      ('Sony WH-1000XM5', r'$129.99 · Good deal'),
       ('Jazz night tickets', r'From $79 · On sale'),
       ('MUN exam schedule page', 'No change · 6 h ago'),
       ('Winter tires 205/55R16', 'Needs attention'),
@@ -49,7 +53,7 @@ void main() {
     expect(state.cards.last.needsAttention, isTrue);
     expect(
       state.cards.first.semanticsLabel,
-      r'Sony WH-1000XM5, $129.99, Target met. Opens details.',
+      r'Sony WH-1000XM5, $129.99, Good deal. Opens details.',
     );
   });
 
@@ -60,11 +64,31 @@ void main() {
     expect(state.cards.map((c) => c.title), ['Winter tires 205/55R16']);
   });
 
-  test('Deals shows the watch whose target is met now', () async {
+  test('Deals shows the good deal (Sony) only', () async {
     await settled();
     vm().select(WatchFilter.deals);
     final state = container.read(watchesViewModelProvider);
     expect(state.cards.map((c) => c.id), [SampleData.sonyId]);
+  });
+
+  test('while checks load, a card keeps its score-free status', () async {
+    final loading = ProviderContainer(
+      overrides: [
+        ...fakes.overrides,
+        watchChecksProvider(SampleData.sonyId)
+            .overrideWith((ref) => StreamController<List<Check>>().stream),
+      ],
+    );
+    addTearDown(loading.dispose);
+    loading.listen(watchesViewModelProvider, (_, _) {});
+    await loading.read(watchListProvider.future);
+    await Future<void>.delayed(Duration.zero);
+    final sony = loading
+        .read(watchesViewModelProvider)
+        .cards
+        .firstWhere((c) => c.id == SampleData.sonyId);
+    // No score yet: the target-met status, never a stale Good deal.
+    expect(sony.statusLine, r'$129.99 · Target met');
   });
 
   test('pause shows "Paused" on the card, resume restores it', () async {
@@ -94,7 +118,7 @@ void main() {
         .resume();
     vm().select(WatchFilter.all);
     state = await settled();
-    expect(state.cards.first.statusLine, r'$129.99 · Target met');
+    expect(state.cards.first.statusLine, r'$129.99 · Good deal');
   });
 
   test('delete removes the watch and its checks', () async {
