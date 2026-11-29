@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../data/repositories/repository_providers.dart';
 import '../ui/board_details/widgets/board_details_screen.dart';
 import '../ui/boards/widgets/boards_screen.dart';
 import '../ui/confirm_value/widgets/confirm_value_screen.dart';
@@ -11,23 +12,36 @@ import '../ui/settings/widgets/settings_screen.dart';
 import '../ui/sign_in/widgets/sign_in_screen.dart';
 import '../ui/watch_details/widgets/watch_details_screen.dart';
 import '../ui/watches/widgets/watches_screen.dart';
+import 'auth_gate.dart';
 import 'routes.dart';
 
 /// The app router. Screens 2, 7 and 9 live in the bottom-nav shell; screens
 /// 3, 4, 5 and 8 are pushed on the root navigator so they cover the nav bar.
+/// Signed-out users only ever see Sign in ([AuthGate]).
 final routerProvider = Provider<GoRouter>((ref) {
-  final router = createRouter();
-  ref.onDispose(router.dispose);
+  final gate = AuthGate(ref.watch(authRepositoryProvider));
+  final router = createRouter(gate: gate);
+  ref.onDispose(() {
+    router.dispose();
+    gate.dispose();
+  });
   return router;
 });
 
-GoRouter createRouter({String initialLocation = Routes.watches}) {
+/// Builds the route table. [gate] decides where signed-out and signed-in
+/// users may go; the caller owns it and disposes it after the router.
+GoRouter createRouter({
+  required AuthGate gate,
+  String initialLocation = Routes.watches,
+}) {
   final rootKey = GlobalKey<NavigatorState>(debugLabel: 'root');
   return GoRouter(
     navigatorKey: rootKey,
     initialLocation: initialLocation,
-    // SPEC screen 6: unknown deep links and the bare root open Watches.
-    redirect: (context, state) => state.uri.path == '/' ? Routes.watches : null,
+    refreshListenable: gate,
+    // SPEC screen 6: unknown deep links and the bare root open Watches
+    // (signed in); signed out, everything opens Sign in first.
+    redirect: (context, state) => gate.redirect(state),
     errorBuilder: (context, state) => const WatchesScreen(),
     routes: [
       GoRoute(

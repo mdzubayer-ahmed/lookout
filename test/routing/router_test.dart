@@ -1,16 +1,35 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lookout/data/repositories/fake_auth_repository.dart';
+import 'package:lookout/data/repositories/repository_providers.dart';
+import 'package:lookout/routing/auth_gate.dart';
 import 'package:lookout/routing/router.dart';
 import 'package:lookout/routing/routes.dart';
 
 void main() {
   late GoRouter router;
 
-  Future<void> pumpAt(WidgetTester tester, String location) async {
-    router = createRouter(initialLocation: location);
+  // Route-table tests run signed in; auth_gate_test covers signed out.
+  Future<void> pumpAt(
+    WidgetTester tester,
+    String location, {
+    bool signedIn = true,
+  }) async {
+    final auth = FakeAuthRepository(
+      signedInEmail: signedIn ? 'ana@mun.ca' : null,
+    );
+    final gate = AuthGate(auth);
+    addTearDown(gate.dispose);
+    router = createRouter(gate: gate, initialLocation: location);
     addTearDown(router.dispose);
-    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [authRepositoryProvider.overrideWithValue(auth)],
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
     await tester.pumpAndSettle();
   }
 
@@ -48,10 +67,18 @@ void main() {
     expect(find.byType(NavigationBar), findsNothing);
   });
 
-  testWidgets('/sign-in opens Sign in without the nav bar', (tester) async {
-    await pumpAt(tester, Routes.signIn);
-    expect(appBarTitle('Sign in'), findsOneWidget);
+  testWidgets('/sign-in opens Sign in without the nav bar when signed out', (
+    tester,
+  ) async {
+    await pumpAt(tester, Routes.signIn, signedIn: false);
+    expect(find.text('Lookout'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Sign in'), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
+  });
+
+  testWidgets('/sign-in opens Watches when already signed in', (tester) async {
+    await pumpAt(tester, Routes.signIn);
+    expect(appBarTitle('Watches'), findsOneWidget);
   });
 
   testWidgets('the bare root redirects to Watches', (tester) async {
