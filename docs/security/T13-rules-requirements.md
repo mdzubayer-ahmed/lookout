@@ -18,22 +18,36 @@ board repository). Tick each item when its rule and test exist.
   - Delete: owner only, or not allowed in v1.
 - [ ] **c. `joinCodes/{code}`.**
   - `get` for any signed-in user; never `list`.
-  - Create only if the doc does not exist, the board `bid` has
-    `ownerId == request.auth.uid`, and the code equals that board's `joinCode`.
+  - Create only if the doc does not exist and, with
+    `getAfter(/databases/$(database)/documents/boards/$(bid))`,
+    `.data.ownerId == request.auth.uid` and `.data.joinCode == code`
+    (`bid` comes from the new doc; the board is created in the same batch).
   - No update. Delete only by the board owner.
 - [ ] **d. `members/{uid}`.**
   - Create: `uid == request.auth.uid`; `role == 'member'`; the code resolves to
     `bid` and equals the board's `joinCode`; `joinedAt == request.time`;
-    `name` 1-30 plus a character regex (no controls, no U+200B-U+200F,
-    U+202A-U+202E, U+2066-U+2069, U+FEFF; see `lib/domain/display_name.dart`);
+    `name` passes the shared name check (see "Names and titles" below);
     `keys().hasOnly(['uid','name','role','code','joinedAt'])`.
   - Nobody creates a role `owner` member except in the board create batch.
   - Update: no role change; only the member themself, only `name`.
   - Delete: self when not owner, or the board owner when the target is not
     owner. The owner doc is never deleted.
   - Read: members only.
-  - Name uniqueness (case-folded) per board cannot be enforced in rules; the
-    repository checks it in a transaction (T12) and the fake already refuses it.
+  - Name uniqueness uses a reservation doc (a joiner cannot read `members`
+    before joining, so a transaction cannot check it):
+    `boards/{bid}/names/{key}`, where `key` is the normalised name
+    (`DisplayName.key`: NFKD, marks and forbidden characters dropped,
+    lower-case). It is created in the same batch as the member doc and is
+    create-only; its `uid == request.auth.uid`. The member create requires
+    `existsAfter(.../boards/$(bid)/names/$(key))` with that doc's `uid`
+    equal to the member uid. The owner's name doc is created in the board
+    create batch. The name doc is deleted on leave (by the member) and on
+    removal (by the owner) in the same batch as the member doc. A member
+    name change deletes the old key and creates the new one in one batch.
+    Rules cannot compute NFKD, so the client sends `key` and rules only
+    check that it is lower-case, within the size bound and not equal to
+    another existing name doc; the T12 repository computes it with
+    `DisplayName.key`.
 - [ ] **e. `targets/{tid}`.**
   - Read: members.
   - Create/update: owner only; `type` in `[price, tickets, stock]`; `title` 1-80;
@@ -52,6 +66,15 @@ board repository). Tick each item when its rule and test exist.
   - A check is only valid under its own board's target (the fake repository now
     refuses cross-board reads, removals and deletes; rules must do the same
     through the path).
+- [ ] **Names and titles.** Every name or title field (board `name`, member
+  `name` on create AND update, target `title`) uses the same RE2 character
+  class as `DisplayName` (reject, in `matches()`, any of: `\p{Cc}`, `\p{Cf}`,
+  `\p{Cs}`, `\p{Co}`, `\p{Cn}`, U+034F, U+115F, U+1160, U+2800, U+3164,
+  U+FE00-FE0F, U+FFA0, U+E0100-E01EF). Size bounds in rules count code points
+  and are `size() <= 120` (member), `<= 240` (board), with the 1-30 / 1-60 /
+  1-80 grapheme caps enforced on the client only. The value must equal its
+  trimmed form with no double spaces (`name == name.trim()` and
+  `!name.matches('.*  .*')`).
 - [ ] **g. Counts** are computed (member and target counts), never client counters.
 - [ ] **h. Rules tests** for:
   - non-member reading guessed check ids
@@ -65,6 +88,8 @@ board repository). Tick each item when its rule and test exist.
   - a removed member writing
   - the owner deleting their own member doc
   - `list` on `joinCodes`
+  - a second member with the same case-folded name is refused (name doc exists)
+  - names with invisible, control, filler or combining-mark-only content refused on create and update, for boards, members and target titles
 
 ## T12 repository notes
 
