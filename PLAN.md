@@ -94,11 +94,13 @@ slice 11. Tick a slice only when its done-check passes and `bash ops/scripts/gat
   through screens 3-4 with `?board=`. `lib/domain/board_alert_policy.dart`; runner covers board targets.
 - View models: `BoardsViewModel` (`join(code, name)`, `create(name, myName)`), `BoardDetailsViewModel`
   (`isOwner`, targets with today's summary; `removeMember`, `leave`, `removeTarget`, `deleteCheck`,
-  `addMyCheck`).
+  `addMyCheck`; `evaluateAlerts()` on open).
 - Repository: `BoardRepository` `myBoards()`, `createBoard(name, myName)`, `joinWithCode(code, myName)`,
   `leave(bid)`, `board(bid)`, `members(bid)`, `removeMember(bid, uid)`, `targets(bid)`,
   `addTarget(bid, draft, candidate)`, `removeTarget(bid, tid)`, `checks(bid, tid, since)`,
   `addMyCheck(bid, tid, value, inStock)`, `deleteCheck(bid, tid, checkId)`, `counts(bid)`.
+- `BoardAlertRunner` (with the check runner): for each target, evaluates today and the previous UTC day
+  and alerts once per target-day; dedupe keys through `SettingsRepository.lastAlertAt/markAlerted`.
 - Tests: `board_alert_policy_test`, `boards_view_model_test`, `board_details_view_model_test`.
 - Done: emulator shows the three wireframe boards; Concerts matches wireframe 8; a second fake user joins
   with K7P-29Q and sees no owner-only actions.
@@ -218,7 +220,7 @@ exact key set and types from section 2. **Signed-out: deny on every cell. Any pa
 | members · get | allow (any record of the board) | allow (any record of the board) | allow only `members/{me}` (reads "not a member") | deny |
 | members · list | allow | allow | deny | deny |
 | members · collection-group list | allow only where `uid == me` | same | same | deny |
-| members · create | allow own record only in the board batch: id `== me`, `role == 'owner'`, `getAfter(board).ownerId == me`, `code == board.joinCode` | deny (record exists; other uids denied) | allow own record only: id `== me == uid`, `role == 'member'`, name 1-30, `joinedAt == request.time`, `get(joinCodes/code).boardId == bid` | deny |
+| members · create | deny (own record already exists; other uids denied) | deny (record exists; other uids denied) | allow own record only (id `== me == uid`, name 1-30, `joinedAt == request.time`), either (a) join: `role == 'member'`, `get(joinCodes/code).boardId == bid`; or (b) creator in the board batch: `role == 'owner'`, `!exists(boards/bid)`, `getAfter(boards/bid).ownerId == me`, `code == getAfter(boards/bid).joinCode` | deny |
 | members · update | deny | deny | deny | deny |
 | members · delete | allow any record except their own | allow own record only (leave) | deny | deny |
 | joinCodes · get | allow | allow | allow (one code by id) | deny |
@@ -237,7 +239,11 @@ exact key set and types from section 2. **Signed-out: deny on every cell. Any pa
 | board checks · update | deny (create-only) | deny | deny | deny |
 | board checks · delete | allow any check (bad checks) | deny (own too) | deny | deny |
 
-Notes: the date check slices the id and compares `timestamp.date(y, m, d)` with `request.time.date()`, so a
+Notes for the T13 rules author: rules see the state before the batch, so in the board-creation batch the
+creator is still an "other signed-in user" (no board, no member record yet). The owner's member record
+create is therefore case (b) of that column and must read the board with `getAfter()`, never `get()`;
+the same holds for the boards and joinCodes creates, which only pass together in one batch.
+The date check slices the id and compares `timestamp.date(y, m, d)` with `request.time.date()`, so a
 backdated or future id fails and a second check the same day fails (it would be an update). Removing a
 target deletes its checks first in batches of up to 500.
 
@@ -262,7 +268,7 @@ met by slice 1-2 alone.
 | `test/data/ai_repository_test.dart` | 6 | cascade order, one retry, refind index bounds |
 | `test/domain/alert_policy_test.dart` | 7 | each condition kind, transitions, quiet hours across midnight, repeat-after |
 | `test/data/watch_check_runner_test.dart` | 7 | value lost -> needsAttention, paused skipped, 20 h skip, check saved only if in page |
-| `test/domain/board_alert_policy_test.dart` | 8 | 1 member no alert; 2 members same day alert; same member twice no; 2 members different days no; onSale first day only |
+| `test/domain/board_alert_policy_test.dart` | 8 | 1 member no alert; 2 members same day alert; same member twice no; 2 members different days no; onSale first day only; member who checked first gets the alert on their next run (previous UTC day) or on opening Board details; member with no own check gets it; same target-day alerted once across runs and on reopening; day d-2 never alerted |
 | `test/ui/boards/boards_view_model_test.dart` | 8 | join valid / wrong / already member; create shows code |
 | `test/ui/board_details/board_details_view_model_test.dart` | 8 | owner-only actions hidden for members; leave; remove member |
 | `test/ui/settings/settings_view_model_test.dart` | 9 | defaults; key never in state |

@@ -211,7 +211,7 @@ Inputs: the watch's checks with a value; v = the latest value; now.
 - One periodic WorkManager task, about every 24 h, requires network and battery not low, runs with the app
   closed. It checks every watch that is not paused and was not checked in the last 20 hours (a Needs
   attention watch whose value is read again becomes active), then every board target the user has not
-  checked today. It stops starting new checks after 8 minutes.
+  checked today, then re-evaluates board alerts (4.6). It stops starting new checks after 8 minutes.
 - The background run never loads the model; a lost value makes the watch Needs attention (F5).
 - Check now (Watch details) and Add my check (board target) run the same steps for one item.
 
@@ -223,7 +223,8 @@ Inputs: the watch's checks with a value; v = the latest value; now.
 - Quiet hours (default 10 p.m. to 8 a.m., may cross midnight): an alert raised inside them is delivered at
   their end.
 - The needs-attention notice is sent once each time a watch becomes Needs attention (quiet hours apply).
-- Last-alert times are kept on the phone; alerts and scores are never stored in Firestore.
+- Last-alert times and board alert dedupe keys are kept on the phone; alerts and scores are never stored
+  in Firestore.
 
 ### 4.6 Boards
 - Join code: 6 characters from A-Z and 2-9 without I, L, O, shown XXX-XXX (K7P-29Q); one per board,
@@ -237,8 +238,13 @@ Inputs: the watch's checks with a value; v = the latest value; now.
 - **Board alert**: for a target on day d, checks from at least 2 different members dated d must each meet
   the condition (belowTarget, goodDeal, onSale, backInStock); goodDeal scores against the target's daily
   series (median of each day's member values); onSale/backInStock fire on the first day the rule holds
-  after a day it did not. Each member's phone evaluates it after writing its own check and shows the
-  alert itself ("<target short title> <condition>. Seen by <k> members.").
+  after a day it did not. The alert is shown by every member's phone, also members who checked earlier
+  or never add a check: on every daily run (after its own board checks) and each time Board details
+  opens, the member's runner re-evaluates each target of each of their boards for today and the previous
+  UTC day from all members' checks, and alerts at most once per target-day (dedupe key
+  `board:<bid>:<tid>:<yyyy-MM-dd>`, kept on the phone; Repeat alert after and quiet hours from 4.5 still
+  apply). Days before the previous UTC day are never alerted. Text: "<target short title> <condition>.
+  Seen by <k> members." (k = members whose check on day d meets the condition).
 - Removing a member deletes their member record; their past checks stay unless the owner deletes them.
 
 ### 4.7 Validation
