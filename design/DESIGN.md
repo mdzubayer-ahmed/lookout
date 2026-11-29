@@ -197,16 +197,19 @@ panels, join-code banner); highlight 4 (found-value box). No motifs.
 | State views | `LoadingList`, `EmptyState`, `ErrorBanner` | See "Empty, loading and error". |
 
 ### Empty, loading and error
+All user-facing copy for these states lives in `SPEC.md` section 2 (the "States" line of each screen);
+this file defines only how they look. If a string here and in SPEC.md ever differ, SPEC.md wins.
 - Loading: lists show 3 static skeleton cards (surface-variant); a busy button shows a 20 dp spinner
-  and is disabled. Never a blank screen.
-- Empty: centred 48 icon (text-secondary), subtitle line, one text-secondary line, the screen's action.
-  Watches: "No watches yet" / "Tell Lookout what you are waiting for." / + Ask. Deals: "No deals right
-  now". Needs attention: "All watches are working." Boards: "No boards yet" / "Join codes come from the
-  board owner." Chart under 2 checks: "Not enough checks for a chart yet. Lookout checks about once a day."
-- Error: `ErrorBanner` (error-container, icon, plain words, "Try again") above cached data. Offline:
-  "Offline. Showing saved data." AI: "Lookout could not turn this into a watch. Fill in the card
-  yourself." No value: "No number on this page matched. Pick another value or check the link." Never
-  show exception text, page text or full URLs.
+  and is disabled. Never a blank screen. Working text, when a screen has one, is SPEC copy (New watch,
+  Confirm value).
+- Empty: centred 48 icon (text-secondary), the screen's empty text from SPEC.md in body style, then the
+  screen's action. Watches (All / Deals / Needs attention): SPEC 2 screen 2; Boards: screen 7; Board
+  details no targets (owner / member): screen 8; chart with fewer than 2 checks: screen 5.
+- Error: `ErrorBanner` (error-container, error_outline icon, the SPEC text, then the SPEC button label:
+  "Retry" on list and detail screens, "Try again" / "Back" on Confirm value) above cached data. AI
+  failure: SPEC screen 3; page error and no values found: SPEC screen 4; check failure snackbar: SPEC
+  screen 5; sign-in and join errors: SPEC screens 1 and 7. Never show exception text, page text or full
+  URLs.
 
 ## Icons and images
 Flutter `Icons` (bundled Material Icons, no download), outlined: arrow_back, chevron_right, add,
@@ -275,7 +278,8 @@ pickers.
 ## Resolved by SPEC.md (manager, 2026-11-29)
 - Q1: not-drawn steps are dialogs or bottom sheets on the 9 drawn routes; no new routes.
 - Q2: Edit on Watch details is a bottom sheet (type and link cannot change).
-- Q3: `share_plus` is added in the boards slice (T10) for Share; the Android share target for links is
+- Q3: default `share_plus` (added in the boards slice T10) for Share; still an open owner decision
+  (share sheet vs copy to clipboard), listed in PLAN.md section 5. The Android share target for links is
   added in T07.
 - Q5: chip labels are Good deal, On sale, No change, Needs attention, Paused, Target met, Back in stock,
   Changed. Paused uses the No change style.

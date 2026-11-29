@@ -3,7 +3,8 @@
 Source of truth: the approved proposal (`docs/proposal/COMP4768_Project_Proposal_mzahmed.pdf`; text copy
 `docs/proposal/PROPOSAL.md`; wireframes on PDF page 3). This spec adds no screens or features. Open
 product questions go to "Owner decisions" in `ops/state:STATE.md`, never into this file. Visual tokens and
-components: `design/DESIGN.md`. Build order, data model and access table: `PLAN.md`.
+components: `design/DESIGN.md`. Build order, data model and access table: `PLAN.md`. This file is the
+only source of user-facing copy; DESIGN.md refers to it and never restates strings differently.
 
 ## 1. Purpose and users
 Lookout watches the web for you. A user says in plain words what they are waiting for (a lower price,
@@ -107,7 +108,7 @@ are no other routes.
   Pause/Resume: status paused/active; paused watches are not checked.
 - Needs attention: banner "Lookout could not find the value on the page. Confirm it again." + "Confirm
   value" -> `/watches/new/confirm?watch=<id>`.
-- States: loading; error + Retry; unknown or deleted id "This watch no longer exists." + Back to Watches;
+- States: loading; error "Could not load this watch." + Retry; unknown or deleted id "This watch no longer exists." + Back to Watches;
   fewer than 2 checks "The chart appears after the second check."; Check now spinner; failure snackbar
   "Check failed: <reason>".
 
@@ -128,7 +129,7 @@ are no other routes.
   Create -> `/boards/:id` (new code shown). Tap card -> `/boards/:id`.
 - States: loading; empty "No boards yet. Join with a code from a board owner, or create one."; join
   errors "That code does not match a board." / "You are already on this board." (opens it) / "No
-  connection. Try again."; error + Retry.
+  connection. Try again."; error "Could not load your boards." + Retry.
 
 ### 8 Board details `/boards/:id`
 - Elements: back + board name; "Join code: K7P-29Q" + "Share"; "Targets" list (title + line, e.g. "From
@@ -142,7 +143,8 @@ are no other routes.
   member: "Leave board" (confirm -> Boards). The owner cannot leave.
 - + Add target (owner): `/watches/new?board=<id>` -> Confirm value -> back here.
 - States: loading; no targets (owner "No targets yet. Tap + Add target.", member "The owner has not added
-  targets yet."); not a member "You are not a member of this board." + Back to Boards; error + Retry.
+  targets yet."); not a member "You are not a member of this board." + Back to Boards; error "Could not
+  load this board." + Retry.
 
 ### 9 Settings `/settings`
 - **Alerts**: Quiet hours "10 p.m. to 8 a.m." (tap: start and end time pickers); Repeat alert after
