@@ -102,6 +102,26 @@ void main() {
       expect(await vm.join('K7P-29Q', 'x' * 31), isNull);
     });
 
+    test('an invisible-only name is refused; a dirty one is cleaned', () async {
+      final c = containerFor(fakes);
+      final vm = await vmOf(c);
+      expect(await vm.join('K7P-29Q', '\u200B\u202E'), isNull);
+      expect(c.read(boardsViewModelProvider).joinError, 'Enter your name');
+      expect(await vm.join('K7P-29Q', ' S\u200Bam\n  Lee '), isNotNull);
+      final members = await fakes.repo.members(SampleBoards.concertsId).first;
+      expect(members.map((m) => m.name), contains('Sam Lee'));
+    });
+
+    test('a name already used on the board is refused', () async {
+      final c = containerFor(fakes);
+      final vm = await vmOf(c);
+      expect(await vm.join('K7P-29Q', 'MAYA'), isNull);
+      expect(
+        c.read(boardsViewModelProvider).joinError,
+        'That name is taken on this board.',
+      );
+    });
+
     test('already a member: opens the board with a notice', () async {
       final vm = await vmOf(container);
       final id = await vm.join('K7P-29Q', 'Ana');

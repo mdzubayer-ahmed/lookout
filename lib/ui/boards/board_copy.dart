@@ -21,6 +21,7 @@ abstract final class BoardCopy {
   static const codeHint = 'XXX-XXX';
   static const boardNameLabel = 'Board name';
   static const invalidCode = 'Enter a valid code';
+  static const nameTaken = 'That name is taken on this board.';
   static const nameRequired = 'Enter your name';
   static const boardNameRequired = 'Enter a board name';
   static const cancel = 'Cancel';

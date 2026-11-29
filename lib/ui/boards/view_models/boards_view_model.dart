@@ -1,8 +1,8 @@
-import 'package:characters/characters.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/repositories/board_providers.dart';
 import '../../../data/repositories/board_repository.dart';
+import '../../../domain/display_name.dart';
 import '../../../domain/join_code.dart';
 import '../../../domain/models/board_counts.dart';
 import '../../core/common_copy.dart';
@@ -114,8 +114,8 @@ class BoardsViewModel extends Notifier<BoardsState> {
   Future<String?> join(String code, String name) async {
     final normal = JoinCode.normalize(code);
     if (normal == null) return _joinFailed(BoardCopy.invalidCode);
-    final myName = name.trim();
-    if (myName.isEmpty || myName.characters.length > 30) {
+    final myName = DisplayName.member(name);
+    if (myName == null) {
       return _joinFailed(BoardCopy.nameRequired);
     }
     state = state.copyWith(joinError: () => null);
@@ -131,6 +131,7 @@ class BoardsViewModel extends Notifier<BoardsState> {
       }
       return _joinFailed(switch (e.error) {
         BoardError.codeNotFound => BoardCopy.codeNotFound,
+        BoardError.nameTaken => BoardCopy.nameTaken,
         _ => CommonCopy.noConnection,
       });
     }
@@ -144,15 +145,15 @@ class BoardsViewModel extends Notifier<BoardsState> {
   /// Create a board. Returns its id to open, or null with
   /// [BoardsState.createError] set.
   Future<String?> create(String name, String myName) async {
-    final board = name.trim();
-    final mine = myName.trim();
+    final board = DisplayName.board(name);
+    final mine = DisplayName.member(myName);
     String? error;
-    if (board.isEmpty || board.characters.length > 60) {
+    if (board == null) {
       error = BoardCopy.boardNameRequired;
-    } else if (mine.isEmpty || mine.characters.length > 30) {
+    } else if (mine == null) {
       error = BoardCopy.nameRequired;
     }
-    if (error != null) {
+    if (board == null || mine == null) {
       state = state.copyWith(createError: () => error);
       return null;
     }

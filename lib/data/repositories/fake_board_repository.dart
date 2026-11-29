@@ -1,8 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:characters/characters.dart';
-
+import '../../domain/display_name.dart';
 import '../../domain/join_code.dart';
 import '../../domain/models/board.dart';
 import '../../domain/models/board_check.dart';
@@ -77,8 +76,6 @@ class FakeBoardRepository implements BoardRepository {
   FakeBoardRepository asUser(String otherUid) =>
       FakeBoardRepository(uid: otherUid, data: data, clock: _clock);
 
-  Future<void> dispose() => data.changes.close();
-
   /// Every stored check, for tests.
   List<BoardCheck> get allChecks => List.unmodifiable(data.checks);
 
@@ -132,18 +129,16 @@ class FakeBoardRepository implements BoardRepository {
     return controller.stream;
   }
 
-  static void _checkNames(String name, String myName) {
-    if (name.trim().isEmpty || name.trim().characters.length > 60) {
-      throw ArgumentError.value(name, 'name', 'board names are 1-60 chars');
-    }
-    _checkMyName(myName);
-  }
+  static String _boardName(String name) =>
+      DisplayName.board(name) ??
+      (throw ArgumentError.value(name, 'name', 'board names are 1-60 chars'));
 
-  static void _checkMyName(String myName) {
-    if (myName.trim().isEmpty || myName.trim().characters.length > 30) {
-      throw ArgumentError.value(myName, 'myName', 'names are 1-30 chars');
-    }
-  }
+  static String _memberName(String myName) =>
+      DisplayName.member(myName) ??
+      (throw ArgumentError.value(myName, 'myName', 'names are 1-30 chars'));
+
+  bool _targetInBoard(String boardId, String targetId) =>
+      data.targets.any((t) => t.id == targetId && t.boardId == boardId);
 
   // -- BoardRepository -----------------------------------------------------
 
@@ -157,7 +152,8 @@ class FakeBoardRepository implements BoardRepository {
 
   @override
   Future<Board> createBoard(String name, String myName) async {
-    _checkNames(name, myName);
+    final boardName = _boardName(name);
+    final memberName = _memberName(myName);
     final taken = {for (final b in data.boards) b.joinCode};
     var code = JoinCode.generate(data.random);
     while (taken.contains(code)) {
@@ -166,7 +162,7 @@ class FakeBoardRepository implements BoardRepository {
     final now = _clock();
     final board = Board(
       id: 'b-new-${data.nextId++}',
-      name: name.trim(),
+      name: boardName,
       ownerId: uid,
       joinCode: code,
       createdAt: now,
@@ -175,7 +171,7 @@ class FakeBoardRepository implements BoardRepository {
     data.members[board.id] = [
       Member(
         uid: uid,
-        name: myName.trim(),
+        name: memberName,
         role: MemberRole.owner,
         code: code,
         joinedAt: now,
@@ -187,7 +183,7 @@ class FakeBoardRepository implements BoardRepository {
 
   @override
   Future<Board> joinWithCode(String code, String myName) async {
-    _checkMyName(myName);
+    final memberName = _memberName(myName);
     final normal = JoinCode.normalize(code);
     final matches = [
       for (final b in data.boards)
@@ -203,11 +199,17 @@ class FakeBoardRepository implements BoardRepository {
         boardId: board.id,
       );
     }
+    if (DisplayName.isTaken(
+      memberName,
+      _members(board.id).map((m) => m.name),
+    )) {
+      throw const BoardRepositoryException(BoardError.nameTaken);
+    }
     data.members[board.id] = [
       ..._members(board.id),
       Member(
         uid: uid,
-        name: myName.trim(),
+        name: memberName,
         role: MemberRole.member,
         code: board.joinCode,
         joinedAt: _clock(),
@@ -268,6 +270,9 @@ class FakeBoardRepository implements BoardRepository {
   @override
   Future<void> removeTarget(String boardId, String targetId) async {
     _asOwner(boardId);
+    if (!_targetInBoard(boardId, targetId)) {
+      throw const BoardRepositoryException(BoardError.targetNotFound);
+    }
     data.targets.removeWhere((t) => t.id == targetId && t.boardId == boardId);
     data.checks.removeWhere((c) => c.targetId == targetId);
     data.notify();
@@ -279,7 +284,7 @@ class FakeBoardRepository implements BoardRepository {
     String targetId, {
     required DateTime since,
   }) => _live(
-    () => _isMember(boardId)
+    () => _isMember(boardId) && _targetInBoard(boardId, targetId)
         ? ([
             for (final c in data.checks)
               if (c.targetId == targetId && !c.checkedAt.isBefore(since)) c,
@@ -295,10 +300,10 @@ class FakeBoardRepository implements BoardRepository {
     required bool inStock,
   }) async {
     _asMember(boardId);
-    if (!data.targets.any((t) => t.id == targetId && t.boardId == boardId)) {
+    if (!_targetInBoard(boardId, targetId)) {
       throw const BoardRepositoryException(BoardError.targetNotFound);
     }
-    if (value != null && (value <= 0 || value >= 100000)) {
+    if (value != null && !(value.isFinite && value > 0 && value < 100000)) {
       throw ArgumentError.value(value, 'value', 'must be in (0, 100000)');
     }
     final now = _clock();
@@ -326,6 +331,9 @@ class FakeBoardRepository implements BoardRepository {
     String checkId,
   ) async {
     _asOwner(boardId);
+    if (!_targetInBoard(boardId, targetId)) {
+      throw const BoardRepositoryException(BoardError.targetNotFound);
+    }
     data.checks.removeWhere((c) => c.targetId == targetId && c.id == checkId);
     data.notify();
   }

@@ -222,4 +222,140 @@ void main() {
     );
     expect(await me.counts(SampleBoards.concertsId), (members: 8, targets: 3));
   });
+
+  group('cross-board isolation', () {
+    // Checks and targets of the Winter board, probed through the Concerts
+    // board id.
+    late String winterTarget;
+    setUp(() async {
+      winterTarget = me.data.targets
+          .firstWhere((t) => t.boardId == SampleBoards.winterId)
+          .id;
+      await me.addMyCheck(
+        SampleBoards.winterId,
+        winterTarget,
+        value: 50,
+        inStock: true,
+      );
+    });
+
+    final since = DateTime.utc(2020);
+
+    test('a member of A only cannot read B\'s checks through A', () async {
+      await other.joinWithCode(SampleBoards.concertsCode, 'Zed');
+      expect(
+        await other
+            .checks(SampleBoards.concertsId, winterTarget, since: since)
+            .first,
+        isEmpty,
+      );
+      expect(
+        await other
+            .checks(SampleBoards.winterId, winterTarget, since: since)
+            .first,
+        isEmpty,
+      );
+      expect(
+        await me
+            .checks(SampleBoards.winterId, winterTarget, since: since)
+            .first,
+        isNotEmpty,
+      );
+    });
+
+    test('the owner of A cannot remove B\'s target checks via A', () async {
+      final before = me.allChecks.length;
+      expect(
+        await failure(
+          () => me.removeTarget(SampleBoards.concertsId, winterTarget),
+        ),
+        BoardError.targetNotFound,
+      );
+      expect(me.allChecks.length, before);
+      expect(me.data.targets.any((t) => t.id == winterTarget), isTrue);
+    });
+
+    test('the owner of A cannot delete B\'s check via A', () async {
+      final victim = me.allChecks.firstWhere((c) => c.targetId == winterTarget);
+      expect(
+        await failure(
+          () =>
+              me.deleteCheck(SampleBoards.concertsId, winterTarget, victim.id),
+        ),
+        BoardError.targetNotFound,
+      );
+      expect(me.allChecks, contains(victim));
+    });
+  });
+
+  group('check values', () {
+    for (final bad in [
+      double.nan,
+      double.infinity,
+      double.negativeInfinity,
+      0.0,
+      100000.0,
+      -1.0,
+    ]) {
+      test('$bad is refused', () async {
+        await expectLater(
+          me.addMyCheck(
+            SampleBoards.concertsId,
+            SampleBoards.jazzId,
+            value: bad,
+            inStock: true,
+          ),
+          throwsArgumentError,
+        );
+      });
+    }
+
+    test('99999.99 and null are accepted', () async {
+      await me.addMyCheck(
+        SampleBoards.concertsId,
+        SampleBoards.jazzId,
+        value: 99999.99,
+        inStock: true,
+      );
+      now = now.add(const Duration(days: 1));
+      await me.addMyCheck(
+        SampleBoards.concertsId,
+        SampleBoards.jazzId,
+        inStock: false,
+      );
+    });
+  });
+
+  group('names', () {
+    test('board and member names are cleaned', () async {
+      final b = await me.createBoard(' Bi\u200Bkes\u202E  club ', 'A\u0000na');
+      expect(b.name, 'Bikes club');
+      expect((await me.members(b.id).first).single.name, 'Ana');
+    });
+
+    test('invisible-only names are refused', () async {
+      expect(() => me.createBoard('\u200B', 'Ana'), throwsArgumentError);
+      expect(() => me.createBoard('Bikes', '\u202E'), throwsArgumentError);
+      expect(
+        () => other.joinWithCode(SampleBoards.concertsCode, '\uFEFF'),
+        throwsArgumentError,
+      );
+    });
+
+    test('a member name equal to another member\'s is refused', () async {
+      expect(
+        await failure(
+          () => other.joinWithCode(SampleBoards.concertsCode, ' ANA '),
+        ),
+        BoardError.nameTaken,
+      );
+      expect(
+        await failure(
+          () => other.joinWithCode(SampleBoards.concertsCode, 'maya'),
+        ),
+        BoardError.nameTaken,
+      );
+      await other.joinWithCode(SampleBoards.concertsCode, 'Zed');
+    });
+  });
 }
