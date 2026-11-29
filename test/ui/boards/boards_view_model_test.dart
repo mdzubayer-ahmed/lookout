@@ -206,4 +206,26 @@ void main() {
       expect(await repo.myBoards().first, hasLength(1));
     });
   });
+
+  group('names count user-perceived characters (B-T10-5)', () {
+    final sixteenEmoji = '\u{1F600}' * 16; // 32 UTF-16 units
+    final thirtyOneEmoji = '\u{1F600}' * 31;
+
+    test('join accepts a 16-emoji name and refuses 31 characters', () async {
+      final c = containerFor(fakes);
+      final vm = await vmOf(c);
+      expect(await vm.join('K7P-29Q', thirtyOneEmoji), isNull);
+      expect(c.read(boardsViewModelProvider).joinError, BoardCopy.nameRequired);
+      expect(await vm.join('K7P-29Q', sixteenEmoji), SampleBoards.concertsId);
+      expect(c.read(boardsViewModelProvider).joinError, isNull);
+    });
+
+    test('create accepts 30 emoji names and 60 emoji board names', () async {
+      final c = containerFor(fakes);
+      final vm = await vmOf(c);
+      final id = await vm.create('\u{1F600}' * 60, '\u{1F600}' * 30);
+      expect(id, isNotNull);
+      expect(c.read(boardsViewModelProvider).createError, isNull);
+    });
+  });
 }

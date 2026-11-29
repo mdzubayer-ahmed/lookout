@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:characters/characters.dart';
+
 import '../../domain/join_code.dart';
 import '../../domain/models/board.dart';
 import '../../domain/models/board_check.dart';
@@ -131,14 +133,14 @@ class FakeBoardRepository implements BoardRepository {
   }
 
   static void _checkNames(String name, String myName) {
-    if (name.trim().isEmpty || name.trim().length > 60) {
+    if (name.trim().isEmpty || name.trim().characters.length > 60) {
       throw ArgumentError.value(name, 'name', 'board names are 1-60 chars');
     }
     _checkMyName(myName);
   }
 
   static void _checkMyName(String myName) {
-    if (myName.trim().isEmpty || myName.trim().length > 30) {
+    if (myName.trim().isEmpty || myName.trim().characters.length > 30) {
       throw ArgumentError.value(myName, 'myName', 'names are 1-30 chars');
     }
   }

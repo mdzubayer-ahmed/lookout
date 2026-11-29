@@ -1,3 +1,4 @@
+import 'package:characters/characters.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/repositories/board_providers.dart';
@@ -114,7 +115,7 @@ class BoardsViewModel extends Notifier<BoardsState> {
     final normal = JoinCode.normalize(code);
     if (normal == null) return _joinFailed(BoardCopy.invalidCode);
     final myName = name.trim();
-    if (myName.isEmpty || myName.length > 30) {
+    if (myName.isEmpty || myName.characters.length > 30) {
       return _joinFailed(BoardCopy.nameRequired);
     }
     state = state.copyWith(joinError: () => null);
@@ -146,9 +147,9 @@ class BoardsViewModel extends Notifier<BoardsState> {
     final board = name.trim();
     final mine = myName.trim();
     String? error;
-    if (board.isEmpty || board.length > 60) {
+    if (board.isEmpty || board.characters.length > 60) {
       error = BoardCopy.boardNameRequired;
-    } else if (mine.isEmpty || mine.length > 30) {
+    } else if (mine.isEmpty || mine.characters.length > 30) {
       error = BoardCopy.nameRequired;
     }
     if (error != null) {
