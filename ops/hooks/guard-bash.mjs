@@ -39,12 +39,15 @@ const segmentRules = [
   [/^(npx\s+(-y\s+)?(firebase-tools(@\S+)?|firebase)|firebase)\s+(deploy|projects:create|projects:delete|use|login|logout)\b/,
     'Firebase deploys, project changes and logins are owner-only'],
   [/^flutterfire\s+configure\b/, 'flutterfire configure is owner-only (docs/HUMAN_TASKS.md H6)'],
+  [/^(?!bash ops\/scripts\/pr\.sh\b)(?:(?:bash|sh|zsh|dash|source|exec|\.)\s+)?\S*\bpr\.sh\b(?!\.)/, 'run pr.sh only as "bash ops/scripts/pr.sh ..." from the project root'],
 ];
 const wholeRules = [
   [/api\.github\.com/, 'direct GitHub API calls are not allowed; use bash ops/scripts/pr.sh'],
   [/PR_SH_PINNED/, 'pr.sh must run from origin/main; do not set PR_SH_PINNED'],
+  [/\bpr\.sh\b[\s\S]*\b(cd|pushd)\s|\b(cd|pushd)\s[\s\S]*\bpr\.sh\b|-C\s+\S+[\s\S]*\bpr\.sh\b/,
+    'run pr.sh from the project root as "bash ops/scripts/pr.sh ..." (pass the branch name to open)'],
   [/\b(curl|wget)\b[^;&\n]*\|\s*(sudo\s+)?(ba|z)?sh\b/, 'piping downloads into a shell is not allowed'],
-  [/(>>?|\btee\b(\s+-a)?|\bsed\s+-i\S*|\bcp\b|\bmv\b|\brm\b|\bchmod\b|\bln\b)[^;&|\n]*(^|[\s/'"=])(\.github|\.claude|ops\/scripts|ops\/hooks|ops\/POLICY|ops-hooks)\b/,
+  [/(>>?|\btee\b(\s+-a)?|\bsed\s+-i\S*|\bcp\b|\bmv\b|\brm\b|\bchmod\b|\bln\b)[^;&|\n]*(^|[\s/'"=])(\.github|\.claude|ops\/scripts|ops\/hooks|ops\/POLICY|ops-hooks|\.git\/config)\b/,
     'protected paths (.github, .claude, ops/scripts, ops/hooks, ops/POLICY) change only through an owner-reviewed PR'],
 ];
 
