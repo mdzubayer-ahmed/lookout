@@ -45,10 +45,10 @@ void main() {
   testWidgets('/watches/new/confirm reads its query parameters', (
     tester,
   ) async {
-    await pumpAt(tester, '${Routes.confirmValue}?watch=w1&board=b1');
+    await pumpAt(tester, '${Routes.confirmValue}?watch=sony');
     expect(appBarTitle('Confirm value'), findsOneWidget);
-    expect(find.text('watch: w1'), findsOneWidget);
-    expect(find.text('board: b1'), findsOneWidget);
+    expect(find.text('Is this the price you mean?'), findsOneWidget);
+    expect(find.text('Yes, use this value'), findsOneWidget);
   });
 
   testWidgets('full-screen routes hide the nav bar and show a back arrow', (

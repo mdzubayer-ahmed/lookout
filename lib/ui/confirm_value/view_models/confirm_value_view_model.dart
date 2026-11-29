@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/repositories/repository_providers.dart';
@@ -187,12 +189,27 @@ class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
     }
   }
 
-  Future<Watch?> _watchOnce(String id) async {
-    try {
-      return await ref.read(watchRepositoryProvider).watchOne(id).first;
-    } on Object {
-      return null;
-    }
+  /// The watch's current value. Listens and cancels without awaiting the
+  /// cancel, so it never waits on the repository's stream teardown.
+  Future<Watch?> _watchOnce(String id) {
+    final done = Completer<Watch?>();
+    final sub = ref
+        .read(watchRepositoryProvider)
+        .watchOne(id)
+        .listen(
+          (w) {
+            if (!done.isCompleted) done.complete(w);
+          },
+          onError: (Object _) {
+            if (!done.isCompleted) done.complete(null);
+          },
+          onDone: () {
+            if (!done.isCompleted) done.complete(null);
+          },
+        );
+    return done.future.whenComplete(() {
+      unawaited(sub.cancel());
+    });
   }
 
   /// Moves the highlight to candidate [index] (Pick another value).
