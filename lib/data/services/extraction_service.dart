@@ -212,7 +212,7 @@ class ExtractionService {
   static final RegExp _ws = RegExp(r'\s+');
   static final RegExp _invisible = RegExp(
     r'[\u202A-\u202E\u2066-\u2069\u200B-\u200F\u061C\u2060-\u2064\uFEFF'
-    r'\u00AD\u180E\u{E0000}-\u{E007F}\u0000-\u0008\u000B\u000C'
+    r'\u00AD\u180E\uFE00-\uFE0F\u115F\u1160\u3164\uFFA0\u{E0000}-\u{E007F}\u0000-\u0008\u000B\u000C'
     r'\u000E-\u001F\u007F]',
     unicode: true,
   );

@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:html/dom.dart';
+import 'package:html/parser.dart' as html_parser;
 import 'package:lookout/data/services/extraction_service.dart';
 import 'package:lookout/data/services/html_nesting_guard.dart';
 import 'package:lookout/domain/models/candidate.dart';
@@ -507,6 +509,105 @@ void main() {
         0x180E,
         0xE0041,
         0xE007F,
+      ].map(String.fromCharCode).join();
+      final c = service
+          .extract('<p>Now$bad \$7.00 here</p>', WatchType.price)
+          .single;
+      expect(c.context, 'Now \$7.00 here');
+    });
+  });
+
+  group('formatting reconstruction, attribute state and tag cap', () {
+    String payload(int rounds) {
+      final b = StringBuffer();
+      var u = 0;
+      for (var r = 0; r < rounds; r++) {
+        b.write('<p>');
+        for (var k = 0; k < 240; k++) {
+          b.write('<b u${u++}>');
+        }
+        b.write('</p>');
+      }
+      return b.toString();
+    }
+
+    int depthOf(String html) {
+      var deepest = 0;
+      final stack = <(Node, int)>[(html_parser.parse(html), 0)];
+      while (stack.isNotEmpty) {
+        final (n, d) = stack.removeLast();
+        if (d > deepest) deepest = d;
+        for (final c in n.nodes) {
+          stack.add((c, d + 1));
+        }
+      }
+      return deepest;
+    }
+
+    test('reconstructed formatting elements are cut (depth <= 260)', () {
+      final html = payload(200); // ~ 500 KB
+      final cut = HtmlNestingGuard.cut(html);
+      expect(cut.length, lessThan(html.length));
+      expect(depthOf(cut), lessThanOrEqualTo(260));
+    });
+
+    test('unmatched end tags cannot cancel open formatting elements', () {
+      final html = '${'<b>' * 300}${'</i>' * 300}';
+      expect(HtmlNestingGuard.cut(html).length, lessThan(html.length));
+    });
+
+    test('a 2 MB reconstruction payload finishes inside the timeout', () async {
+      final html = payload(900);
+      expect(html.length, greaterThan(2 * 1024 * 1024 - 1));
+      final s = Stopwatch()..start();
+      await service.analyzeAsync(
+        html,
+        WatchType.price,
+        timeout: const Duration(seconds: 10),
+      );
+      expect(s.elapsedMilliseconds, lessThan(10000));
+    });
+
+    test('a whole-document start tag cap bounds the tree', () {
+      final html = '<p>1</p>' * 30000;
+      final cut = HtmlNestingGuard.cut(html);
+      expect(cut.length, lessThan(html.length));
+      expect('<p>'.allMatches(cut).length, 20000);
+      expect(HtmlNestingGuard.cut(html, maxStartTags: 100).length, 800);
+    });
+
+    test('a stray quote after "=" does not hide nesting', () {
+      expect(
+        HtmlNestingGuard.cut('<div ="x>${'<b>' * 300}').length,
+        lessThan('<div ="x>${'<b>' * 300}'.length),
+      );
+      expect(
+        HtmlNestingGuard.cut('<div a=b=">${'<b>' * 300}').length,
+        lessThan('<div a=b=">${'<b>' * 300}'.length),
+      );
+      // A real quoted value still hides its ">" and "<".
+      const ok = '<div title=">${'<b>'}" class=x>';
+      expect(HtmlNestingGuard.cut(ok), ok);
+    });
+
+    final tail = '${'<b>' * 9000}\$5.00 "';
+    for (final head in ['<div ="x>', '<div a=b=">']) {
+      test('$head then 9000 <b> is bounded', () {
+        final html = head + tail;
+        final s = Stopwatch()..start();
+        expect(() => service.analyze(html, WatchType.price), returnsNormally);
+        expect(s.elapsedMilliseconds, lessThan(3000));
+      });
+    }
+
+    test('variation selectors and Hangul fillers are stripped', () {
+      final bad = [
+        0xFE00,
+        0xFE0F,
+        0x115F,
+        0x1160,
+        0x3164,
+        0xFFA0,
       ].map(String.fromCharCode).join();
       final c = service
           .extract('<p>Now$bad \$7.00 here</p>', WatchType.price)
