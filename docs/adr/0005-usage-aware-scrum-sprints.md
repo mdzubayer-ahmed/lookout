@@ -34,6 +34,14 @@ Facts (code.claude.com docs, Nov 2026):
    Two routines (:17 and :47) mean a new run starts within 30 minutes of the reset. Runs take the lock
    before reading anything or installing Flutter, so a run that finds the lock busy costs almost nothing.
 
+4. **Guardrails hold for longer, parallel runs.** Worktrees live inside the repo under `.wt/` (git- and
+   analyzer-ignored) so the deny rules (now also `**/`-prefixed) and the guard hook cover them; the main
+   checkout stays on main. Git and Claude hooks run from a copy of origin/main's `ops/hooks` kept in the git
+   dir (installed by cloud-setup.sh, absolute `core.hooksPath`), and `pr.sh` re-runs itself from origin/main,
+   so a branch cannot weaken the checks that guard it. The deadline is enforced in usage.sh (wrap up an hour
+   before), pr.sh (open, merge) and pre-push. Heartbeat refuses once the lock is released, so a leftover
+   process cannot re-take it.
+
 ## Consequences
 - Throughput follows the usage window instead of the clock; the owner sees one brief per sprint.
 - The estimate is approximate until the first limit hit calibrates it, and the status-line probe may

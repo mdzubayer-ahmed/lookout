@@ -15,8 +15,10 @@ check says stop (ADR-0005).
 - exit 0: you hold the lock (it is in `.ops-state/`, a worktree of the `ops/state` branch).
 - **any non-zero exit** (3 = another run is active, 4 = lost a race, anything else = error): print the
   message and stop immediately. Do nothing else.
-Run `bash ops/scripts/lock.sh heartbeat` after every push and after every agent hand-off. If heartbeat
-exits non-zero, push your feature branch and stop. If a usage limit stops the session, the StopFailure
+Run `bash ops/scripts/lock.sh heartbeat` after every push and after every agent hand-off, and at least every
+45 minutes: before a long parallel batch, start a bounded background heartbeat with the Bash tool
+(`run_in_background`): `for i in 1 2 3 4; do sleep 1200; bash ops/scripts/lock.sh heartbeat || break; done`.
+If heartbeat exits non-zero, push your feature branch and stop. If a usage limit stops the session, the StopFailure
 hook releases the lock for you.
 
 ## 2. Environment (cloud only, ~3 min the first time)
@@ -27,6 +29,7 @@ If `.claude/agents` types are not registered in this session, run general-purpos
 prompt with "Read .claude/agents/<role>.md and act as that agent."
 
 ## 3. Read the situation (5 minutes, no more)
+0. `git fetch origin` (main moves every time a PR merges).
 1. `.ops-state/STATE.md`: in-flight work, next action, owner inputs, decisions, bugs.
    The merge policy is `ops/POLICY` on main (`merge_policy=auto|manual`); only the owner changes it.
 2. `git show origin/main:ops/BACKLOG.md`: task order, acceptance criteria, deps.
@@ -51,12 +54,15 @@ touch different files or different worktrees.
 
 **A. Sprint planning** (manager + product-planner + software-architect, in parallel)
 - Capacity: FULL_SPRINT = 1 to 3 backlog items; MINI_SPRINT = one small item (a bug fix, tests, docs,
-  or one review finding). Pick the first `todo` items whose deps are `done` and owner items ticked.
+  or one review finding) added to a branch already in flight, or started on a new branch that a later
+  sprint completes (every PR still needs at least 3 meaningful commits; never pad commits). Pick the first `todo` items whose deps are `done` and owner items ticked.
   Items with no dependency between them form parallel **tracks** (A, B, C).
 - product-planner confirms the acceptance criteria and scope; software-architect gives the interfaces
   (models, repository and service signatures, providers) per item; you set the sprint goal.
-- One branch per item, from up-to-date main, each in its own worktree for parallel tracks:
-  `git worktree add ../wt-<item> -b feature/<name> origin/main` (track A may use the main checkout).
+- `git fetch origin` first. One branch per item, from up-to-date main, each in its own worktree **inside
+  the repo** (so the deny rules and hooks cover it; `.wt/` is git- and analyzer-ignored):
+  `git worktree add .wt/<item> -b feature/<name> origin/main`. Every track, including the first, gets a
+  worktree; the main checkout stays on main so the hooks and settings in use are main's.
 - scrum-master writes the Planning section; `bash ops/scripts/usage.sh mark sprint-start`; push ops/state.
 
 **B. Design** (ui-ux-specialist, for items with screens; parallel with the architect)
@@ -85,7 +91,8 @@ ticked, docs updated (docs-writer when user-facing behaviour changed), ERRORS.md
 agent mistakes (facts only). Branch rules: at least 3 meaningful commits; push after each commit.
 
 **H. Release** (release-manager; one PR at a time, oldest track first)
-1. `git merge origin/main` into the branch (normal merge, never rebase a pushed branch), gate again.
+1. `git fetch origin`, then `git merge origin/main` into the branch (normal merge, never rebase a pushed
+   branch), gate again.
 2. `bash ops/scripts/pr.sh open "<title>" <body-file>`: what it does, how it was tested, emulator steps,
    reviewer verdicts (one line each).
 3. `bash ops/scripts/pr.sh wait <n>` (repeat if it times out), then `bash ops/scripts/pr.sh merge <n>`.
@@ -103,7 +110,8 @@ action items. Procedure changes go into this runbook on the next branch; protect
 an owner decision in STATE.md.
 
 **K. Metrics and brief**: `bash ops/scripts/usage.sh mark sprint-end` (or `mini-end`); scrum-master
-appends to `.ops-state/METRICS.md` and drafts the brief; post it with `bash ops/scripts/pr.sh brief`;
+appends to `.ops-state/METRICS.md` and drafts the brief into a file; post it with
+`bash ops/scripts/pr.sh brief <bodyfile>`;
 update STATE.md; heartbeat (pushes ops/state).
 
 **L. Next cycle?** `bash ops/scripts/usage.sh decide`:
@@ -140,11 +148,12 @@ run reads the branches and the sprint file to recover. That is why every step pu
 - Never touch billing, payment methods, spending limits or plans (the owner keeps the Actions spending
   limit at $0). Keep CI lean: no extra workflows, matrix builds or scheduled CI without the owner.
 - After the code deadline (2026-12-08T03:29Z = Mon Dec 7, 11:59 p.m. Newfoundland time) never push,
-  open or merge anything. Release-candidate work stops at the end of Sun Dec 6.
+  open or merge anything (pre-push, pr.sh and usage.sh enforce it; usage.sh wraps up an hour before). Release-candidate work stops at the end of Sun Dec 6.
 - The guard hook (`ops/hooks/guard-bash.mjs`) and the git pre-push hook block dangerous commands. If a
   command is blocked, do not look for another way to run it; record why you needed it in STATE.md.
-- Never push to main, force-push, delete branches, deploy rules, create Firebase projects, change
-  rulesets, add billing, or enter credentials. Never weaken a test or a rule to make a check pass.
+- Owner-only, never do: billing and plans, routines and schedules, repository settings, rulesets,
+  collaborators, secrets, Actions settings, Firebase project settings and deploys, credentials.
+- Never push to main, force-push, delete branches, or set PR_SH_PINNED. Never weaken a test or a rule to make a check pass.
 - Never send request text, page text or prompts to any cloud AI service (ADR-0003).
 - Never write the owner's AI write-up or video narration.
 - If something looks wrong or risky and is not covered here, write it under "Owner decisions" in
