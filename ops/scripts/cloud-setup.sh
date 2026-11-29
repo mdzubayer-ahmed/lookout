@@ -43,8 +43,16 @@ if [ -f test/rules/package.json ] && ! command -v firebase >/dev/null 2>&1; then
   npm install -g "firebase-tools@${FIREBASE_TOOLS_VERSION}" >/dev/null 2>&1 || echo "WARN: could not install firebase-tools"
 fi
 
-# Local git guard: refuse pushes to main, deletions and non-fast-forward updates.
-git config core.hooksPath ops/hooks
+# Git and Claude hooks run from a copy of origin/main's ops/hooks kept inside the git dir, so neither a
+# branch checked out here nor a worktree can change what guards its own pushes and commands.
+common="$(git rev-parse --path-format=absolute --git-common-dir)"
+mkdir -p "$common/ops-hooks"
+git fetch -q origin main 2>/dev/null || true
+for f in pre-push guard-bash.mjs on-rate-limit.sh statusline-usage.mjs; do
+  git show "origin/main:ops/hooks/$f" > "$common/ops-hooks/$f" 2>/dev/null || cp "ops/hooks/$f" "$common/ops-hooks/$f"
+done
+chmod +x "$common/ops-hooks/pre-push" "$common/ops-hooks/on-rate-limit.sh"
+git config core.hooksPath "$common/ops-hooks"
 
 if [ -f pubspec.yaml ]; then flutter pub get >/dev/null && echo "pub get ok"; fi
 echo "cloud-setup: done"

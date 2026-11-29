@@ -2,6 +2,7 @@
 # Git pre-push guard (installed by cloud-setup.sh via core.hooksPath=ops/hooks).
 # Allows only fast-forward pushes to refs/heads/feature/* and refs/heads/ops/state.
 z40=0000000000000000000000000000000000000000
+if [ "$(date -u +%s)" -ge 1796700540 ]; then echo "pre-push: past the code deadline (2026-12-08T03:29Z)" >&2; exit 1; fi
 while read -r local_ref local_sha remote_ref remote_sha; do
   case "$remote_ref" in
     refs/heads/feature/*|refs/heads/ops/state) ;;

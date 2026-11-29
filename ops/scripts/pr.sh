@@ -12,6 +12,17 @@
 #   pr.sh brief <bodyfile>          post a progress brief on the "Team status briefs" issue
 #   pr.sh inbox [hours]             the owner's own replies on issues/PRs in the last N hours (default 24)
 set -euo pipefail
+DEADLINE=1796700540   # 2026-12-08T03:29Z = Mon Dec 7, 11:59 p.m. Newfoundland: nothing opens or merges after it
+
+# Always run the copy of this script that is on origin/main, so a branch cannot weaken its own merge gate.
+if [ -z "${PR_SH_PINNED:-}" ] && git fetch -q origin main 2>/dev/null; then
+  pinned="$(mktemp)"
+  if git show origin/main:ops/scripts/pr.sh > "$pinned" 2>/dev/null && [ -s "$pinned" ] && ! cmp -s "$pinned" "$0"; then
+    PR_SH_PINNED=1 exec bash "$pinned" "$@"
+  fi
+  rm -f "$pinned"
+fi
+before_deadline() { [ "$(date -u +%s)" -lt "$DEADLINE" ] || { echo "refusing: past the code deadline (2026-12-08T03:29Z)"; exit 1; }; }
 
 remote="$(git remote get-url origin | sed -E 's#\.git$##; s#:#/#g')"
 REPO="${GH_REPO:-$(echo "$remote" | awk -F/ '{print $(NF-1)"/"$NF}')}"
@@ -52,6 +63,7 @@ case "$cmd" in
     api "repos/$REPO/pulls?state=open&per_page=50" --jq '.[] | "#\(.number)\t\(.head.ref)\t\(.title)"'
     ;;
   open)
+    before_deadline
     title="$1"; body="$2"; branch="$(git branch --show-current)"
     case "$branch" in feature/*) ;; *) echo "refusing: PRs come only from feature/* branches"; exit 1 ;; esac
     owner="${REPO%%/*}"
@@ -88,6 +100,7 @@ case "$cmd" in
     api -X POST "repos/$REPO/issues/$1/comments" -F body=@"$(marked "$2")" --jq '.html_url'
     ;;
   merge)
+    before_deadline
     n="$1"
     git fetch -q origin main
     policy="$(git show origin/main:ops/POLICY 2>/dev/null | tr -d '\r' | sed -n 's/^merge_policy=//p')"
@@ -115,6 +128,7 @@ case "$cmd" in
     branch="$(api "repos/$REPO/pulls/$n" --jq '.head.ref')"
     api -X PUT "repos/$REPO/pulls/$n/merge" -f merge_method=merge -f sha="$sha" \
       -f commit_title="Merge pull request #$n from $branch" --jq '"merged: \(.merged) \(.sha)"'
+    git fetch -q origin main   # the next branch must start from the main that includes this merge
     ;;
   notify)
     # Owner input needed: an issue that @-mentions the owner (email + GitHub mobile push).

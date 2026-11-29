@@ -66,3 +66,4 @@ test/rules/node_modules/
 *.jks
 key.properties
 .ops-usage.json
+.wt/

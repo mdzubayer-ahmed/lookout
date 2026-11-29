@@ -82,7 +82,8 @@ cmd="${1:-show}"
 fetch_state
 ensure_worktree
 read_remote_lock
-me="$(run_id)"
+had_run_id=0; [ -s "$RUN_ID_FILE" ] && had_run_id=1
+if [ "$cmd" = "acquire" ]; then me="$(run_id)"; else me="$( [ -s "$RUN_ID_FILE" ] && tr -d '\r\n' < "$RUN_ID_FILE" || echo none)"; fi
 
 case "$cmd" in
   acquire)
@@ -91,6 +92,7 @@ case "$cmd" in
     git -C "$WT" reset -q --hard "$REF"
     if held_by_other; then
       echo "LOCKED by $LOCK_RUN_ID until $LOCK_EXPIRES_UTC. Another run is active; stop now."
+      [ "$had_run_id" = 1 ] || rm -f "$RUN_ID_FILE"
       exit 3
     fi
     write_lock_file
@@ -99,10 +101,17 @@ case "$cmd" in
     else
       git -C "$WT" reset -q --hard "$REF"
       echo "LOST RACE: another run pushed ops/state first. Stop now."
+      [ "$had_run_id" = 1 ] || rm -f "$RUN_ID_FILE"
       exit 4
     fi
     ;;
   heartbeat)
+    # Only the run that holds the lock may extend it. After a release (by hand or by the usage-limit hook)
+    # there is no run id or no lock, and a leftover process must not take the lock again.
+    if [ "$me" = "none" ] || [ -z "$LOCK_RUN_ID" ]; then
+      echo "NOT HOLDING the lock (released or never acquired). Push your feature branch and stop."
+      exit 3
+    fi
     if held_by_other; then
       echo "LOCK TAKEN by $LOCK_RUN_ID (ours expired). Push your feature branch and stop."
       exit 3

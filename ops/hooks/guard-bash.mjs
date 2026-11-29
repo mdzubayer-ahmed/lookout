@@ -42,8 +42,9 @@ const segmentRules = [
 ];
 const wholeRules = [
   [/api\.github\.com/, 'direct GitHub API calls are not allowed; use bash ops/scripts/pr.sh'],
+  [/PR_SH_PINNED/, 'pr.sh must run from origin/main; do not set PR_SH_PINNED'],
   [/\b(curl|wget)\b[^;&\n]*\|\s*(sudo\s+)?(ba|z)?sh\b/, 'piping downloads into a shell is not allowed'],
-  [/(>>?|\btee\b(\s+-a)?|\bsed\s+-i\S*|\bcp\b|\bmv\b|\brm\b|\bchmod\b)[^;&|\n]*\s(\.\/)?(\.github|\.claude|ops\/scripts|ops\/hooks|ops\/POLICY)\b/,
+  [/(>>?|\btee\b(\s+-a)?|\bsed\s+-i\S*|\bcp\b|\bmv\b|\brm\b|\bchmod\b|\bln\b)[^;&|\n]*(^|[\s/'"=])(\.github|\.claude|ops\/scripts|ops\/hooks|ops\/POLICY|ops-hooks)\b/,
     'protected paths (.github, .claude, ops/scripts, ops/hooks, ops/POLICY) change only through an owner-reviewed PR'],
 ];
 
