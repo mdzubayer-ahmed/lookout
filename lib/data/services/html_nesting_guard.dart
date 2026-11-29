@@ -12,9 +12,18 @@
 abstract final class HtmlNestingGuard {
   /// Returns [html], or the prefix before the start tag that takes nesting
   /// past [maxDepth].
-  static String cut(String html, {int maxDepth = 256}) {
+  static String cut(
+    String html, {
+    int maxDepth = 256,
+    int maxStartTags = 20000,
+  }) {
     final n = html.length;
     final stack = <String>[];
+    // Open formatting elements by name. The parser re-opens these after an
+    // unrelated end tag, so only their own end tag counts them down.
+    final formatting = <String, int>{};
+    var formattingOpen = 0;
+    var startTags = 0;
     var i = 0;
     while (true) {
       final lt = html.indexOf('<', i);
@@ -49,26 +58,43 @@ abstract final class HtmlNestingGuard {
         j++;
       }
       final name = html.substring(p, j - p > 32 ? p + 32 : j).toLowerCase();
-      // Skip the attributes; a quote only opens a value right after "=".
+      // Skip the attributes like the tokenizer: a leading "=" is part of a
+      // name, and a quote opens a value only right after "name=".
       while (j < n) {
         final d = html.codeUnitAt(j);
         if (d == 0x3E) break;
-        if (d == 0x3D) {
-          var k = j + 1;
+        if (_isSpace(d) || d == 0x2F) {
+          j++;
+          continue;
+        }
+        j++; // the first character of an attribute name, whatever it is
+        while (j < n && !_endsAttrName(html.codeUnitAt(j))) {
+          j++;
+        }
+        var k = j;
+        while (k < n && _isSpace(html.codeUnitAt(k))) {
+          k++;
+        }
+        if (k < n && html.codeUnitAt(k) == 0x3D) {
+          k++;
           while (k < n && _isSpace(html.codeUnitAt(k))) {
             k++;
           }
-          if (k < n &&
-              (html.codeUnitAt(k) == 0x22 || html.codeUnitAt(k) == 0x27)) {
+          if (k >= n) return html;
+          final q = html.codeUnitAt(k);
+          if (q == 0x22 || q == 0x27) {
             final e = html.indexOf(html[k], k + 1);
             if (e < 0) return html;
             j = e + 1;
-            continue;
+          } else {
+            while (k < n &&
+                !_isSpace(html.codeUnitAt(k)) &&
+                html.codeUnitAt(k) != 0x3E) {
+              k++;
+            }
+            j = k;
           }
-          j = k;
-          continue;
         }
-        j++;
       }
       if (j >= n) return html;
       final selfClose = html.codeUnitAt(j - 1) == 0x2F;
@@ -76,7 +102,18 @@ abstract final class HtmlNestingGuard {
 
       if (closing) {
         _end(stack, name);
+        final open = formatting[name] ?? 0;
+        if (open > 0) {
+          formatting[name] = open - 1;
+          formattingOpen--;
+        }
         continue;
+      }
+      // Whatever the parser does, the page never builds a bigger tree.
+      if (++startTags > maxStartTags) return html.substring(0, lt);
+      if (_formatting.contains(name)) {
+        formatting[name] = (formatting[name] ?? 0) + 1;
+        if (++formattingOpen > maxDepth) return html.substring(0, lt);
       }
       if (_void.contains(name)) continue;
       final foreign = (selfClose || _raw.contains(name)) && _inForeign(stack);
@@ -106,6 +143,7 @@ abstract final class HtmlNestingGuard {
       (c >= 0x41 && c <= 0x5A) || (c >= 0x61 && c <= 0x7A);
   static bool _isSpace(int c) =>
       c == 0x20 || c == 0x09 || c == 0x0A || c == 0x0C || c == 0x0D;
+  static bool _endsAttrName(int c) => _endsName(c) || c == 0x3D;
   static bool _endsName(int c) => _isSpace(c) || c == 0x2F || c == 0x3E;
 
   static bool _inForeign(List<String> stack) =>
@@ -133,6 +171,11 @@ abstract final class HtmlNestingGuard {
       if (_special.contains(stack[k])) return;
     }
   }
+
+  static const _formatting = {
+    'a', 'b', 'big', 'code', 'em', 'font', 'i', 'nobr', 's', 'small',
+    'strike', 'strong', 'tt', 'u', //
+  };
 
   static const _void = {
     'area', 'base', 'basefont', 'bgsound', 'br', 'col', 'embed', 'frame',
