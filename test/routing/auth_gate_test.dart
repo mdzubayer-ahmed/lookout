@@ -126,4 +126,34 @@ void main() {
     expect(find.byType(SignInScreen), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
   });
+
+  testWidgets('a failed sign out stays signed in and says why', (tester) async {
+    final auth = FakeAuthRepository(signedInEmail: email);
+    await pumpApp(tester, auth);
+    await tester.tap(navTab('Settings'));
+    await tester.pumpAndSettle();
+
+    auth.offline = true;
+    await tester.tap(find.widgetWithText(TextButton, 'Sign out'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No connection. Try again.'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(SignInScreen), findsNothing);
+  });
+
+  testWidgets('signed out, unknown and nested paths still open Sign in', (
+    tester,
+  ) async {
+    final container = await pumpApp(
+      tester,
+      FakeAuthRepository(accounts: {email: pass}),
+    );
+    for (final location in ['/nope', '/watches/x/confirm']) {
+      container.read(routerProvider).go(location);
+      await tester.pumpAndSettle();
+      expect(find.byType(SignInScreen), findsOneWidget, reason: location);
+      expect(find.byType(NavigationBar), findsNothing, reason: location);
+    }
+  });
 }

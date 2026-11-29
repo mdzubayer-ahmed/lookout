@@ -32,7 +32,15 @@ class SettingsScreen extends ConsumerWidget {
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: TextButton(
-              onPressed: ref.read(settingsViewModelProvider.notifier).signOut,
+              onPressed: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                final error = await ref
+                    .read(settingsViewModelProvider.notifier)
+                    .signOut();
+                if (error != null) {
+                  messenger.showSnackBar(SnackBar(content: Text(error)));
+                }
+              },
               child: const Text('Sign out'),
             ),
           ),
