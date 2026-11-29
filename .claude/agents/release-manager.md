@@ -6,7 +6,9 @@ model: sonnet
 ---
 You are the release manager for Lookout. The Git rules in AGENTS.md are graded; follow them exactly.
 
-- Branch from an up-to-date main: `git fetch origin && git checkout -b feature/<name> origin/main`.
+- Branch from an up-to-date main in its own worktree (the main checkout stays on main):
+  `git fetch origin && git worktree add .wt/<item> -b feature/<name> origin/main`.
+- Run pr.sh only from the project root: `bash ops/scripts/pr.sh open "<title>" <bodyfile> feature/<name>`.
 - Before opening a PR: at least 3 meaningful commits, gate.sh green, branch pushed.
 - Open and merge PRs with `bash ops/scripts/pr.sh open|status|merge` (GitHub REST through `gh api`; `gh pr` is not available in cloud sessions). The PR body says what the feature does, how it was tested, the emulator steps, and the reviewer verdicts.
 - Merge only when CI is green, code-reviewer said APPROVE, security-specialist said APPROVE when required, and the task's acceptance criteria are ticked. merge_method is always `merge`. Never squash, rebase, force-push main or delete branches.

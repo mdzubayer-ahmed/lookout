@@ -63,8 +63,28 @@
       "Write(./.mcp.json)",
       "mcp__firebase__firebase_create_project",
       "mcp__firebase__firebase_create_app",
-      "mcp__firebase__firestore_delete_document"
+      "mcp__firebase__firestore_delete_document",
+      "Edit(**/.github/**)",
+      "Write(**/.github/**)",
+      "Edit(**/.claude/**)",
+      "Write(**/.claude/**)",
+      "Edit(**/ops/scripts/**)",
+      "Write(**/ops/scripts/**)",
+      "Edit(**/ops/hooks/**)",
+      "Write(**/ops/hooks/**)",
+      "Edit(**/ops/POLICY)",
+      "Write(**/ops/POLICY)",
+      "Edit(**/.gitleaks.toml)",
+      "Write(**/.gitleaks.toml)",
+      "Edit(**/.mcp.json)",
+      "Write(**/.mcp.json)",
+      "Edit(**/.git/**)",
+      "Write(**/.git/**)"
     ]
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "node \"${CLAUDE_PROJECT_DIR:-.}/ops/hooks/statusline-usage.mjs\""
   },
   "hooks": {
     "PreToolUse": [
@@ -73,7 +93,19 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/ops/hooks/guard-bash.mjs\""
+            "command": "f=\"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)/ops-hooks/guard-bash.mjs\"; [ -f \"$f\" ] || f=\"$CLAUDE_PROJECT_DIR/ops/hooks/guard-bash.mjs\"; node \"$f\""
+          }
+        ]
+      }
+    ],
+    "StopFailure": [
+      {
+        "matcher": "rate_limit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)/ops-hooks/on-rate-limit.sh\"; [ -f \"$f\" ] || f=\"$CLAUDE_PROJECT_DIR/ops/hooks/on-rate-limit.sh\"; bash \"$f\"",
+            "timeout": 60
           }
         ]
       }

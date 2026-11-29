@@ -2,7 +2,7 @@
 # Pull requests through the GitHub REST API (`gh api`). `gh pr` uses GraphQL, which cloud sessions block.
 # Agents call this script instead of running `gh` directly (direct `gh` is blocked by the guard hook).
 #   pr.sh list                      open PRs: number, branch, title
-#   pr.sh open "<title>" <bodyfile> open a PR from the current feature/* branch into main
+#   pr.sh open "<title>" <bodyfile> [branch]  open a PR from a feature/* branch (default: current) into main
 #   pr.sh status <n>                CI check runs for the PR head
 #   pr.sh wait <n> [seconds]        wait for checks (default 540 s); 0 green, 1 red/broken, 2 still running
 #   pr.sh logs <n>                  failed check runs with URLs
@@ -12,6 +12,20 @@
 #   pr.sh brief <bodyfile>          post a progress brief on the "Team status briefs" issue
 #   pr.sh inbox [hours]             the owner's own replies on issues/PRs in the last N hours (default 24)
 set -euo pipefail
+DEADLINE=1796700540   # 2026-12-08T03:29Z = Mon Dec 7, 11:59 p.m. Newfoundland: nothing opens or merges after it
+
+# Always run the copy of this script that is on origin/main, so a branch cannot weaken its own merge gate.
+PIN_OK=0; [ -n "${PR_SH_PINNED:-}" ] && PIN_OK=1
+if [ -z "${PR_SH_PINNED:-}" ] && git fetch -q origin main 2>/dev/null; then
+  PIN_OK=1
+  pinned="$(mktemp)"
+  if git show origin/main:ops/scripts/pr.sh > "$pinned" 2>/dev/null && [ -s "$pinned" ] && ! cmp -s "$pinned" "$0"; then
+    PR_SH_PINNED=1 exec bash "$pinned" "$@"
+  fi
+  rm -f "$pinned"
+fi
+pinned_or_refuse() { [ "$PIN_OK" = 1 ] || { echo "refusing: could not fetch origin/main to run the pinned pr.sh; try again"; exit 1; }; }
+before_deadline() { [ "$(date -u +%s)" -lt "$DEADLINE" ] || { echo "refusing: past the code deadline (2026-12-08T03:29Z)"; exit 1; }; }
 
 remote="$(git remote get-url origin | sed -E 's#\.git$##; s#:#/#g')"
 REPO="${GH_REPO:-$(echo "$remote" | awk -F/ '{print $(NF-1)"/"$NF}')}"
@@ -52,7 +66,8 @@ case "$cmd" in
     api "repos/$REPO/pulls?state=open&per_page=50" --jq '.[] | "#\(.number)\t\(.head.ref)\t\(.title)"'
     ;;
   open)
-    title="$1"; body="$2"; branch="$(git branch --show-current)"
+    before_deadline; pinned_or_refuse
+    title="$1"; body="$2"; branch="${3:-$(git branch --show-current)}"
     case "$branch" in feature/*) ;; *) echo "refusing: PRs come only from feature/* branches"; exit 1 ;; esac
     owner="${REPO%%/*}"
     existing="$(api "repos/$REPO/pulls?state=open&head=$owner:$branch" --jq '.[0].number // empty')"
@@ -88,6 +103,7 @@ case "$cmd" in
     api -X POST "repos/$REPO/issues/$1/comments" -F body=@"$(marked "$2")" --jq '.html_url'
     ;;
   merge)
+    before_deadline; pinned_or_refuse
     n="$1"
     git fetch -q origin main
     policy="$(git show origin/main:ops/POLICY 2>/dev/null | tr -d '\r' | sed -n 's/^merge_policy=//p')"
@@ -115,6 +131,7 @@ case "$cmd" in
     branch="$(api "repos/$REPO/pulls/$n" --jq '.head.ref')"
     api -X PUT "repos/$REPO/pulls/$n/merge" -f merge_method=merge -f sha="$sha" \
       -f commit_title="Merge pull request #$n from $branch" --jq '"merged: \(.merged) \(.sha)"'
+    git fetch -q origin main   # the next branch must start from the main that includes this merge
     ;;
   notify)
     # Owner input needed: an issue that @-mentions the owner (email + GitHub mobile push).
