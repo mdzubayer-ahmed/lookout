@@ -1,3 +1,5 @@
+import 'package:characters/characters.dart';
+
 import 'deal_score.dart';
 import 'models/board_check.dart';
 import 'models/board_target.dart';
@@ -84,10 +86,15 @@ abstract final class BoardAlertPolicy {
     return alerted.contains(alert.dedupeKey) ? null : alert;
   }
 
-  /// "Jazz night, Mary Brown's Ctr" -> "Jazz night".
+  /// Longest short title (SPEC 6), in user-perceived characters.
+  static const shortTitleMax = 30;
+
+  /// "Jazz night, Mary Brown's Ctr" -> "Jazz night": up to the first comma,
+  /// at most [shortTitleMax] characters.
   static String _shortTitle(String title) {
     final comma = title.indexOf(',');
-    return (comma > 0 ? title.substring(0, comma) : title).trim();
+    final head = (comma > 0 ? title.substring(0, comma) : title).trim();
+    return head.characters.take(shortTitleMax).toString().trim();
   }
 
   static String _phrase(BoardTarget t) => switch (t.condition.kind) {

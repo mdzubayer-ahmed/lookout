@@ -1,3 +1,4 @@
+import 'package:characters/characters.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lookout/domain/board_alert_policy.dart';
 import 'package:lookout/domain/models/board_check.dart';
@@ -187,6 +188,47 @@ void main() {
       expect(first, hasLength(1));
       final second = recent(checks, seen: {first.single.dedupeKey});
       expect(second, isEmpty);
+    });
+  });
+
+  group('short title (SPEC 6)', () {
+    BoardAlert? alertFor(String title) {
+      BoardCheck check(String uid) => BoardCheck(
+        id: BoardCheck.idFor(uid, d),
+        targetId: 't1',
+        uid: uid,
+        checkedAt: d.add(const Duration(hours: 1)),
+        value: 40,
+        inStock: true,
+      );
+      return BoardAlertPolicy.evaluate(
+        'b1',
+        target(ConditionKind.onSale, title: title),
+        [check('a'), check('b')],
+        d,
+      );
+    }
+
+    test('a long comma-free title is capped at 30 characters', () {
+      final alert = alertFor(
+        'Memorial University Winter Carnival Gala Night Tickets',
+      )!;
+      final short = alert.reason.split(' on sale.').first;
+      expect(short, 'Memorial University Winter Car');
+      expect(short.characters.length, lessThanOrEqualTo(30));
+    });
+
+    test('counts characters, not UTF-16 units', () {
+      final alert = alertFor('\u{1F3B7}' * 40)!;
+      final short = alert.reason.split(' on sale.').first;
+      expect(short.characters.length, 30);
+    });
+
+    test('a short title before a comma is unchanged', () {
+      expect(
+        alertFor("Jazz night, Mary Brown's Ctr")!.reason,
+        startsWith('Jazz night on sale.'),
+      );
     });
   });
 }
