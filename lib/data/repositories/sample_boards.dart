@@ -17,6 +17,11 @@ class SampleBoards {
   final DateTime now;
   final String uid;
 
+  /// The first fake account (FakeAuthRepository numbers uids from 1): the
+  /// demo user who owns "Concerts in St. John's". Another account has to join
+  /// with the code, like a real student would.
+  static const demoUid = 'fake-uid-1';
+
   /// The signed-in user's name on every sample board.
   static const myName = 'Ana';
   static const concertsId = 'b-concerts';

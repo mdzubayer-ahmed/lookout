@@ -5,19 +5,33 @@ import '../../domain/models/board_target.dart';
 import '../services/share_service.dart';
 import 'board_repository.dart';
 import 'fake_board_repository.dart';
+import 'sample_boards.dart';
 import 'repository_providers.dart';
 
-/// The signed-in user's boards. Keyed on the uid like the watch repository:
-/// a different account gets a fresh store. The fake is seeded with SPEC
-/// section 6; the Firestore one (T12) replaces it. Signed out, it is empty.
+/// The one in-memory board store every fake account shares, seeded once
+/// with SPEC section 6: the demo account ([SampleBoards.demoUid]) owns
+/// Concerts and is a member of the other two. A second account sees nothing
+/// until it joins with a code (K7P-29Q), and is then a plain member. The
+/// Firestore store (T12) replaces it.
+final fakeBoardDataProvider = Provider<FakeBoardData>((ref) {
+  final data = FakeBoardData.seeded(
+    SampleBoards.demoUid,
+    ref.read(clockProvider)(),
+  );
+  ref.onDispose(data.changes.close);
+  return data;
+});
+
+/// The signed-in user's view of the shared boards. Signed out, it is empty.
 final boardRepositoryProvider = Provider<BoardRepository>((ref) {
   final uid = ref.watch(currentUidProvider);
   final clock = ref.read(clockProvider);
-  final repository = uid == null
-      ? FakeBoardRepository(uid: '', clock: clock)
-      : FakeBoardRepository.seeded(uid: uid, clock: clock);
-  ref.onDispose(repository.dispose);
-  return repository;
+  if (uid == null) return FakeBoardRepository(uid: '', clock: clock);
+  return FakeBoardRepository(
+    uid: uid,
+    data: ref.watch(fakeBoardDataProvider),
+    clock: clock,
+  );
 });
 
 /// How a join code is handed to other people. The clipboard until the owner

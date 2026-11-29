@@ -1,5 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lookout/data/repositories/board_providers.dart';
+import 'package:lookout/data/repositories/fake_auth_repository.dart';
+import 'package:lookout/data/repositories/repository_providers.dart';
 import 'package:lookout/data/repositories/sample_boards.dart';
 import 'package:lookout/domain/models/member.dart';
 import 'package:lookout/ui/boards/board_copy.dart';
@@ -152,6 +155,55 @@ void main() {
         'Enter your name',
       );
       expect(await vm.create('x' * 60, 'y' * 30), isNotNull);
+    });
+  });
+
+  group('the shared fake store (real providers)', () {
+    ProviderContainer containerWith(FakeAuthRepository auth) {
+      final c = ProviderContainer(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(auth),
+          clockProvider.overrideWithValue(() => DateTime.utc(2026, 11, 29, 12)),
+        ],
+      );
+      addTearDown(c.dispose);
+      return c;
+    }
+
+    test('the demo account owns Concerts; a second account sees nothing, '
+        'joins with K7P-29Q and is a plain member', () async {
+      final auth = FakeAuthRepository(
+        accounts: {'ana@mun.ca': 'pw', 'sam@mun.ca': 'pw'},
+      );
+      final c = containerWith(auth);
+      await auth.signIn('ana@mun.ca', 'pw');
+      expect(c.read(currentUidProvider), SampleBoards.demoUid);
+      var vm = await vmOf(c);
+      var state = c.read(boardsViewModelProvider);
+      expect(state.cards.length, 3);
+      final concerts = await c
+          .read(boardRepositoryProvider)
+          .board(SampleBoards.concertsId)
+          .first;
+      expect(concerts!.ownerId, SampleBoards.demoUid);
+
+      await auth.signOut();
+      await auth.signIn('sam@mun.ca', 'pw');
+      await Future<void>.delayed(Duration.zero);
+      expect(c.read(currentUidProvider), isNot(SampleBoards.demoUid));
+      vm = await vmOf(c);
+      state = c.read(boardsViewModelProvider);
+      expect(state.cards, isEmpty);
+
+      expect(await vm.join('K7P-29Q', 'Sam'), SampleBoards.concertsId);
+      final repo = c.read(boardRepositoryProvider);
+      final board = await repo.board(SampleBoards.concertsId).first;
+      expect(board!.ownerId, SampleBoards.demoUid);
+      final me = (await repo.members(SampleBoards.concertsId).first).firstWhere(
+        (m) => m.uid == c.read(currentUidProvider),
+      );
+      expect(me.role, MemberRole.member);
+      expect(await repo.myBoards().first, hasLength(1));
     });
   });
 }

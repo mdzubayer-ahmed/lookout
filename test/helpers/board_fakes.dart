@@ -5,7 +5,8 @@ import 'package:lookout/domain/models/board.dart';
 import 'package:lookout/data/repositories/fake_board_repository.dart';
 import 'package:lookout/data/repositories/fake_auth_repository.dart';
 import 'package:lookout/data/repositories/repository_providers.dart';
-import 'package:lookout/data/services/share_service.dart';
+
+import 'fake_share_service.dart';
 
 /// Seeded boards for the signed-in user (uid [uid]) plus the overrides that
 /// install them. [asUser] gives a second user of the same boards.
