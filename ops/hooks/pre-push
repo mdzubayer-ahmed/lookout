@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Git pre-push guard (installed by cloud-setup.sh via core.hooksPath=ops/hooks).
+# Allows only fast-forward pushes to refs/heads/feature/* and refs/heads/ops/state.
+z40=0000000000000000000000000000000000000000
+while read -r local_ref local_sha remote_ref remote_sha; do
+  case "$remote_ref" in
+    refs/heads/feature/*|refs/heads/ops/state) ;;
+    *) echo "pre-push: pushing to $remote_ref is not allowed (main changes only through PRs)" >&2; exit 1 ;;
+  esac
+  if [ "$local_sha" = "$z40" ]; then echo "pre-push: deleting $remote_ref is not allowed" >&2; exit 1; fi
+  if [ "$remote_sha" != "$z40" ] && ! git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null; then
+    echo "pre-push: non-fast-forward update of $remote_ref is not allowed (fetch and rebase/merge first)" >&2; exit 1
+  fi
+done
+exit 0

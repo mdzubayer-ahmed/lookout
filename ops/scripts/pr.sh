@@ -1,25 +1,32 @@
 #!/usr/bin/env bash
 # Pull requests through the GitHub REST API (`gh api`). `gh pr` uses GraphQL, which cloud sessions block.
+# Agents call this script instead of running `gh` directly (direct `gh` is blocked by the guard hook).
 #   pr.sh list                      open PRs: number, branch, title
-#   pr.sh open "<title>" <bodyfile> open a PR from the current branch into main (reuses an open one)
+#   pr.sh open "<title>" <bodyfile> open a PR from the current feature/* branch into main
 #   pr.sh status <n>                CI check runs for the PR head
-#   pr.sh wait <n> [seconds]        wait for checks (default 540 s); exit 0 green, 1 red, 2 still running
-#   pr.sh logs <n>                  names and URLs of failed check runs
+#   pr.sh wait <n> [seconds]        wait for checks (default 540 s); 0 green, 1 red/broken, 2 still running
+#   pr.sh logs <n>                  failed check runs with URLs
 #   pr.sh comment <n> <bodyfile>    add a comment (reviewer verdicts)
-#   pr.sh merge <n>                 merge with a MERGE COMMIT if checks are green; never deletes the branch
+#   pr.sh merge <n>                 merge with a MERGE COMMIT when policy, paths and CI allow it
 set -euo pipefail
 
 remote="$(git remote get-url origin | sed -E 's#\.git$##; s#:#/#g')"
 REPO="${GH_REPO:-$(echo "$remote" | awk -F/ '{print $(NF-1)"/"$NF}')}"
+REQUIRED_CHECKS=("analyze-test-guards" "firestore-rules" "secret-scan")
+# Changes to the team's own guardrails need the owner's review and merge.
+PROTECTED_RE='^(\.github/|\.claude/|ops/scripts/|ops/POLICY$|\.gitleaks\.toml$|\.mcp\.json$)'
 api() { gh api -H "Accept: application/vnd.github+json" "$@"; }
 
-checks_state() { # prints: green | red | pending | none
-  local sha="$1"
-  local runs
-  runs="$(api "repos/$REPO/commits/$sha/check-runs?per_page=100" --jq '.check_runs[] | "\(.status) \(.conclusion)"')"
-  if [ -z "$runs" ]; then echo none; return; fi
-  if echo "$runs" | grep -qvE "^completed "; then echo pending; return; fi
-  if echo "$runs" | grep -qvE "^completed (success|skipped|neutral)$"; then echo red; return; fi
+checks_state() { # prints: green | red | pending | missing | broken
+  local sha="$1" runs suites name
+  suites="$(api "repos/$REPO/commits/$sha/check-suites" --jq '.check_suites[] | select(.app.slug=="github-actions") | .conclusion // "null"')"
+  if echo "$suites" | grep -q "startup_failure"; then echo broken; return; fi
+  runs="$(api "repos/$REPO/commits/$sha/check-runs?per_page=100" --jq '.check_runs[] | "\(.name)|\(.status)|\(.conclusion)"')"
+  for name in "${REQUIRED_CHECKS[@]}"; do
+    if ! echo "$runs" | grep -q "^$name|"; then echo missing; return; fi
+  done
+  if echo "$runs" | grep -qvE "\|completed\|"; then echo pending; return; fi
+  if echo "$runs" | grep -qvE "\|completed\|(success|skipped|neutral)$"; then echo red; return; fi
   echo green
 }
 
@@ -32,10 +39,11 @@ case "$cmd" in
     ;;
   open)
     title="$1"; body="$2"; branch="$(git branch --show-current)"
+    case "$branch" in feature/*) ;; *) echo "refusing: PRs come only from feature/* branches"; exit 1 ;; esac
     owner="${REPO%%/*}"
     existing="$(api "repos/$REPO/pulls?state=open&head=$owner:$branch" --jq '.[0].number // empty')"
     if [ -n "$existing" ]; then echo "PR #$existing already open for $branch"; exit 0; fi
-    git push -q -u origin "$branch"
+    git push -q -u origin "refs/heads/$branch:refs/heads/$branch"
     api -X POST "repos/$REPO/pulls" -f title="$title" -f head="$branch" -f base=main -F body=@"$body" \
       --jq '"opened PR #\(.number): \(.html_url)"'
     ;;
@@ -51,6 +59,7 @@ case "$cmd" in
       case "$state" in
         green) echo "CI green"; exit 0 ;;
         red) echo "CI red"; exit 1 ;;
+        broken) echo "CI broken (startup_failure): see docs/HUMAN_TASKS.md H13"; exit 1 ;;
       esac
       if [ "$waited" -ge "$limit" ]; then echo "CI still $state after ${waited}s"; exit 2; fi
       sleep 30; waited=$((waited + 30))
@@ -65,7 +74,17 @@ case "$cmd" in
     api -X POST "repos/$REPO/issues/$1/comments" -F body=@"$2" --jq '.html_url'
     ;;
   merge)
-    n="$1"; sha="$(head_sha "$n")"
+    n="$1"
+    git fetch -q origin main
+    policy="$(git show origin/main:ops/POLICY 2>/dev/null | tr -d '\r' | sed -n 's/^merge_policy=//p')"
+    if [ "$policy" != "auto" ]; then echo "refusing: merge_policy on main is '${policy:-unset}' (owner merges)"; exit 1; fi
+    touched="$(api "repos/$REPO/pulls/$n/files?per_page=100" --paginate --jq '.[].filename')"
+    if echo "$touched" | grep -qE "$PROTECTED_RE"; then
+      echo "refusing: PR #$n changes protected paths; the owner must review and merge it:"
+      echo "$touched" | grep -E "$PROTECTED_RE"
+      exit 1
+    fi
+    sha="$(head_sha "$n")"
     state="$(checks_state "$sha")"
     if [ "$state" != "green" ]; then echo "refusing to merge: CI is $state"; exit 1; fi
     branch="$(api "repos/$REPO/pulls/$n" --jq '.head.ref')"
