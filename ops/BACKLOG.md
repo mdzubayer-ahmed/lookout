@@ -1,0 +1,106 @@
+# Backlog
+
+Status: `todo` · `doing` · `review` (PR open) · `done` (merged) · `blocked:H#` (owner item in
+docs/HUMAN_TASKS.md). The manager picks the first `todo` whose deps are `done`. Each task is one feature
+branch and one PR. The status here is updated in the task's own bookkeeping commit; the live in-flight
+state is in `ops/state:STATE.md`.
+
+| Id | Branch | Status | Deps | Lead |
+|---|---|---|---|---|
+| T00 | feature/agent-team-setup | review | — | release-manager |
+| T01 | feature/spec-and-plan | todo | T00 | product-planner, ui-ux-specialist, software-architect |
+| T02 | feature/skeleton | todo | T01 | flutter-developer, ui-ux-specialist |
+| T03 | feature/sign-in | todo | T02 | flutter-developer |
+| T04 | feature/watches | todo | T03 | flutter-developer, ui-ux-specialist |
+| T05 | feature/deal-score | todo | T04 | flutter-developer, qa-test-engineer |
+| T06 | feature/watch-engine | todo | T04 | flutter-developer, security-specialist |
+| T07 | feature/new-watch-ai | todo | T06 | on-device-ai-engineer, flutter-developer |
+| T08 | feature/on-device-llm | todo | T07 | on-device-ai-engineer, performance-engineer |
+| T09 | feature/daily-checks | todo | T05, T06 | flutter-developer, performance-engineer |
+| T10 | feature/boards | todo | T05 | flutter-developer |
+| T11 | feature/settings | todo | T08, T09 | flutter-developer, security-specialist |
+| T12 | feature/firebase | blocked:H3,H6 | T10, T11 | firebase-engineer |
+| T13 | feature/rules | todo | T01 (tests), T12 (deploy, H7) | firebase-engineer, security-specialist |
+| T14 | feature/hardening | todo | T12, T13 | security-specialist, performance-engineer, bug-hunter |
+| T15 | feature/optional-ask-lookout | todo | T14 | on-device-ai-engineer |
+| T16 | feature/release | todo | T14 | release-manager, docs-writer |
+
+## Acceptance criteria
+
+**T00 agent-team-setup.** Agent kit, AGENTS.md, 13 agents, ops loop scripts, CI workflow and docs on main
+via a merged PR. CI green.
+
+**T01 spec-and-plan.** `SPEC.md` (screens, flows, sample data, rules of each core feature) faithful to
+docs/proposal; `design/DESIGN.md` with YAML tokens matching the wireframe style, component list and the
+9-screen table with routes; `PLAN.md` per build-from-spec step 1 with slices mapped to T02–T16, data
+model, complete access table, test list. No new scope. (The interactive storyboard skill is skipped: the
+approved wireframes are the design. Note this under "Owner decisions" so the owner can object.)
+
+**T02 skeleton.** `go_router`, `flutter_riverpod` added; `scripts/gen_tokens.dart` generates
+`lib/ui/core/theme/tokens.dart`; app theme from tokens; every route with a placeholder; shell with bottom
+nav (Watches, Boards, Settings); `flutter analyze` and `flutter test` pass; one widget test that the
+shell shows three tabs.
+
+**T03 sign-in.** AuthRepository (abstract + fake), auth gate, Sign in screen per wireframe 1 (email,
+password, validation, Create an account, Forgot password), sign out from Settings placeholder; view-model
+tests for success, wrong password, empty fields.
+
+**T04 watches.** Watch/Check/Condition/Source models; WatchRepository + CheckRepository fakes seeded with
+the four wireframe watches; Watches screen (filters All/Deals/Needs attention, cards, + Ask); Watch details
+(price, chip, fl_chart line with median and target lines, Why text placeholder, Check now/Edit/Pause);
+pause/resume/delete; tests for filtering and pause.
+
+**T05 deal-score.** `lib/domain/deal_score.dart`: median, today's percentile, lowest, days since lower;
+good deal = percentile <= 20 and value <= 0.9 x median with >= 7 checks; reason strings from numbers only
+("lowest in 41 days", "23% below the 60-day median"); >= 10 unit tests incl. edge cases; wired into
+Watches chips and details "Why".
+
+**T06 watch-engine.** PageFetchService (https only, SSRF guard on resolved IPs, 10 s timeout, 2 MB cap,
+redirect limit 3); ExtractionService (JSON-LD Product/Offer/AggregateOffer/Event, microdata, meta tags,
+visible-text currency regex) -> numbered candidates with locator; `appearsInPage` verification; Confirm
+value screen (wireframe 4) with highlighted top candidate and Pick another value; fixture HTML pages in
+test/fixtures with tests; security-specialist APPROVE.
+
+**T07 new-watch-ai.** `lib/domain/intent_parser.dart` (Tier 0) with >= 50 fixture requests in
+test/ai/fixtures.json and >= 85% exact-card accuracy in CI; AiRepository with the cascade interface (LLM
+tier stubbed by a fake); New watch screen (wireframe 3) with editable watch card -> Next -> Confirm value
+-> Save -> Watches.
+
+**T08 on-device-llm.** `flutter_edge_ai` integrated in `llm_service.dart`: ABI-aware model choice
+(FunctionGemma 270M `.task` on x86_64, Qwen3 0.6B `.litertlm` on arm64), Wi-Fi-only resumable download
+with progress, `fill_watch_card` tool, validator + one retry, idle close, re-find-value by candidate
+index; model status exposed for Settings; latency logged; on-device eval steps for the owner;
+performance-engineer and security-specialist APPROVE.
+
+**T09 daily-checks.** WorkManager periodic task (~24 h, network constraint), top-level dispatcher,
+WatchCheckRunner with time budget, idempotent check ids, AlertPolicy (condition met, good deal, back in
+stock, on sale, page change; quiet hours; repeat-after N days), flutter_local_notifications with
+deep-link payloads to `/watches/:id` and `/boards/:id`, Android 13+ notification permission request,
+Check now uses the same runner; unit tests for AlertPolicy.
+
+**T10 boards.** Board/Target/Member models and fakes; Boards screen (wireframe 7), Join with code,
+Create board, Board details (wireframe 8) with join code + share, targets, members, owner-only actions,
+member daily checks `uid_yyyy-MM-dd`, board alert needs two different members; tests for the two-member
+rule and join flow.
+
+**T11 settings.** Settings screen (wireframe 9): quiet hours, repeat-after, model status/download/Wi-Fi
+only, Ticketmaster key saved with flutter_secure_storage (masked, never logged), account email, sign out;
+TicketmasterService adapter used by the engine when a key is present.
+
+**T12 firebase.** Firebase services + Firebase repositories for auth, watches, checks, boards; providers
+swapped; offline persistence; `lib/ui` has no Firebase import; tests still on fakes; app runs against the
+owner's project.
+
+**T13 rules.** `firestore.rules` from the access table; `test/rules` emulator tests (allowed + denied per
+cell, incl. join code list denied, check edit denied, backdated checkedAt denied, value bounds); CI job
+runs them; auditor findings fixed; deploy only after owner approval (H7).
+
+**T14 hardening.** Security audit (MASVS-lite) fixes; network_security_config; R8; performance budgets
+measured and met or documented; bug-hunter pass with all high/critical bugs fixed.
+
+**T15 optional.** Ask Lookout (on-device Q&A over the user's own checks via tools like
+`lowest_price(watchId, days)`), then change filter. Only if T00–T14 are done by Sat Dec 5.
+
+**T16 release.** README and AGENTS.md "Run and test" current; docs/demo/DEMO_STEPS.md (steps only);
+release APK built by the release workflow with size noted; submission checklist in
+docs/course/REQUIREMENTS.md fully ticked except owner items.
