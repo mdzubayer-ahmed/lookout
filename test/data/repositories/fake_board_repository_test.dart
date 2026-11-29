@@ -357,5 +357,26 @@ void main() {
       );
       await other.joinWithCode(SampleBoards.concertsCode, 'Zed');
     });
+
+    test(
+      'a seeded name with hidden characters collides with its clean form',
+      () async {
+        me.data.members[SampleBoards.concertsId]!.add(
+          Member(
+            uid: 'u-dirty',
+            name: ' Zo\u200B\u0301e \t ',
+            role: MemberRole.member,
+            code: SampleBoards.concertsCode,
+            joinedAt: now,
+          ),
+        );
+        expect(
+          await failure(
+            () => other.joinWithCode(SampleBoards.concertsCode, 'zoe'),
+          ),
+          BoardError.nameTaken,
+        );
+      },
+    );
   });
 }
