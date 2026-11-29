@@ -205,4 +205,21 @@ void main() {
     await sub.cancel();
     expect(seen, [3, 4]);
   });
+
+  test('addMyCheck on a missing target is targetNotFound', () async {
+    expect(
+      await failure(
+        () => me.addMyCheck(SampleBoards.concertsId, 'gone', inStock: true),
+      ),
+      BoardError.targetNotFound,
+    );
+  });
+
+  test('counts is refused for a non-member', () async {
+    expect(
+      await failure(() => other.counts(SampleBoards.concertsId)),
+      BoardError.notMember,
+    );
+    expect(await me.counts(SampleBoards.concertsId), (members: 8, targets: 3));
+  });
 }

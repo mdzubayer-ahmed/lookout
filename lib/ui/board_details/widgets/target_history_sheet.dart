@@ -52,7 +52,7 @@ class TargetHistorySheet extends ConsumerWidget {
               PriceChart(data: summary.chart!)
             else
               Text(
-                WatchCopy.fewChecks,
+                BoardCopy.fewDays,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),

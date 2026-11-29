@@ -12,6 +12,7 @@ enum BoardError {
   notOwner,
   ownerCannotLeave,
   alreadyCheckedToday,
+  targetNotFound,
   network,
 }
 

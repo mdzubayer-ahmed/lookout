@@ -55,6 +55,8 @@ abstract final class BoardCopy {
   static const formerMember = 'Former member';
   static const shareCopied = 'Join text copied. Paste it into a message.';
   static const notAllowed = 'Only the owner can do that.';
+  static const ownerCannotLeave = 'The owner cannot leave the board.';
+  static const targetRemoved = 'This target was removed.';
   static const fewDays = 'The chart appears after the second day.';
   static const delete = 'Delete';
   static const deleteCheckConfirm = 'Delete this check?';

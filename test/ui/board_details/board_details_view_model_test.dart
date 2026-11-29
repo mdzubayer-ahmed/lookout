@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lookout/data/repositories/board_providers.dart';
+import 'package:lookout/data/repositories/board_repository.dart';
 import 'package:lookout/data/repositories/fake_board_repository.dart';
 import 'package:lookout/data/repositories/sample_boards.dart';
 import 'package:lookout/ui/board_details/view_models/board_details_view_model.dart';
@@ -115,7 +117,7 @@ void main() {
 
     test('the owner cannot leave', () async {
       final (c, vm) = await open(fakes.repo);
-      expect(await vm.leave(), BoardCopy.notAllowed);
+      expect(await vm.leave(), BoardCopy.ownerCannotLeave);
       expect(stateOf(c).phase, BoardDetailsPhase.ready);
     });
 
@@ -226,4 +228,57 @@ void main() {
     expect(flaky.calls, greaterThan(before));
     expect(stateOf(c).phase, BoardDetailsPhase.ready);
   });
+
+  group('addMyCheck failures', () {
+    test('a value reader that throws maps to the no-connection text', () async {
+      final c = ProviderContainer(
+        overrides: [
+          ...fakes.overrides(),
+          boardValueReaderProvider.overrideWithValue(
+            (t, checks) async => throw StateError('page unreadable'),
+          ),
+        ],
+      );
+      addTearDown(c.dispose);
+      c.listen(boardDetailsViewModelProvider(bid), (_, _) {});
+      await settle();
+      final vm = c.read(boardDetailsViewModelProvider(bid).notifier);
+      expect(await vm.addMyCheck(SampleBoards.jazzId), CommonCopy.noConnection);
+    });
+
+    test('a rejected value (ArgumentError) maps to no-connection', () async {
+      final c = ProviderContainer(
+        overrides: [
+          ...fakes.overrides(),
+          boardValueReaderProvider.overrideWithValue(
+            (t, checks) async => (value: -5.0, inStock: true),
+          ),
+        ],
+      );
+      addTearDown(c.dispose);
+      c.listen(boardDetailsViewModelProvider(bid), (_, _) {});
+      await settle();
+      final vm = c.read(boardDetailsViewModelProvider(bid).notifier);
+      expect(await vm.addMyCheck(SampleBoards.jazzId), CommonCopy.noConnection);
+    });
+
+    test('a target removed meanwhile says so', () async {
+      final (_, vm) = await open(_TargetGoneRepository(fakes.repo));
+      expect(await vm.addMyCheck(SampleBoards.jazzId), BoardCopy.targetRemoved);
+    });
+  });
+}
+
+/// The target was removed after the screen loaded.
+class _TargetGoneRepository extends FakeBoardRepository {
+  _TargetGoneRepository(FakeBoardRepository base)
+    : super(uid: base.uid, data: base.data);
+
+  @override
+  Future<void> addMyCheck(
+    String boardId,
+    String targetId, {
+    double? value,
+    required bool inStock,
+  }) => Future.error(const BoardRepositoryException(BoardError.targetNotFound));
 }

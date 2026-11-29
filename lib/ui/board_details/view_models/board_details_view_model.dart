@@ -320,11 +320,15 @@ class BoardDetailsViewModel extends Notifier<BoardDetailsState> {
       return null;
     } on BoardRepositoryException catch (e) {
       return switch (e.error) {
-        BoardError.notOwner ||
-        BoardError.ownerCannotLeave => BoardCopy.notAllowed,
+        BoardError.notOwner => BoardCopy.notAllowed,
+        BoardError.ownerCannotLeave => BoardCopy.ownerCannotLeave,
         BoardError.alreadyCheckedToday => BoardCopy.checkedToday,
+        BoardError.targetNotFound => BoardCopy.targetRemoved,
         _ => CommonCopy.noConnection,
       };
+    } catch (_) {
+      // A value reader that throws, a rejected value: nothing was saved.
+      return CommonCopy.noConnection;
     }
   }
 
@@ -338,7 +342,7 @@ class BoardDetailsViewModel extends Notifier<BoardDetailsState> {
 
   /// Member: leave. The owner cannot.
   Future<String?> leave() async {
-    if (state.isOwner) return BoardCopy.notAllowed;
+    if (state.isOwner) return BoardCopy.ownerCannotLeave;
     return _run(() => _repo.leave(boardId));
   }
 

@@ -294,7 +294,7 @@ class FakeBoardRepository implements BoardRepository {
   }) async {
     _asMember(boardId);
     if (!data.targets.any((t) => t.id == targetId && t.boardId == boardId)) {
-      throw const BoardRepositoryException(BoardError.network);
+      throw const BoardRepositoryException(BoardError.targetNotFound);
     }
     if (value != null && (value <= 0 || value >= 100000)) {
       throw ArgumentError.value(value, 'value', 'must be in (0, 100000)');
@@ -329,8 +329,11 @@ class FakeBoardRepository implements BoardRepository {
   }
 
   @override
-  Future<BoardCounts> counts(String boardId) async => (
-    members: _members(boardId).length,
-    targets: data.targets.where((t) => t.boardId == boardId).length,
-  );
+  Future<BoardCounts> counts(String boardId) async {
+    _asMember(boardId);
+    return (
+      members: _members(boardId).length,
+      targets: data.targets.where((t) => t.boardId == boardId).length,
+    );
+  }
 }

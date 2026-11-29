@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../data/repositories/board_providers.dart';
 import '../../../data/repositories/board_repository.dart';
 import '../../../domain/join_code.dart';
+import '../../../domain/models/board_counts.dart';
 import '../../core/common_copy.dart';
 import '../board_copy.dart';
 
@@ -39,7 +40,15 @@ final boardCardsProvider = StreamProvider.autoDispose<List<BoardCardData>>((
   return repo.myBoards().asyncMap((boards) async {
     final cards = <BoardCardData>[];
     for (final b in boards) {
-      final counts = await repo.counts(b.id);
+      final BoardCounts counts;
+      try {
+        counts = await repo.counts(b.id);
+      } on BoardRepositoryException catch (e) {
+        // Left or removed while the list was being built: the next emission
+        // no longer has this board.
+        if (e.error == BoardError.notMember) continue;
+        rethrow;
+      }
       cards.add(
         BoardCardData(
           id: b.id,
