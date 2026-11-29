@@ -1,0 +1,12 @@
+title = "Lookout gitleaks config"
+
+[extend]
+useDefault = true
+
+# Firebase client config files contain public API keys by design (protected by Security Rules).
+[allowlist]
+description = "Generated Firebase client configuration"
+paths = [
+  '''lib/firebase_options\.dart''',
+  '''android/app/google-services\.json''',
+]
