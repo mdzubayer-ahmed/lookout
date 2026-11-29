@@ -17,7 +17,7 @@ import 'package:lookout/domain/models/watch.dart';
 PageSourceRepository repo(Map<String, String> pages) => PageSourceRepository(
   PageFetchService(
     resolve: (_) async => [InternetAddress('93.184.216.34')],
-    fetchHop: (url, pinned) async {
+    fetchHop: (url, pinned, _) async {
       final html = pages[url.path];
       if (html == null) {
         return HopResponse(
@@ -153,4 +153,157 @@ void main() {
     final bad = await fake.candidates('https://x.example', WatchType.price);
     expect((bad as CandidatesFailed).reason, SourceFailure.timeout);
   });
+
+  group('hostile and edge pages', () {
+    PageSourceRepository repoBytes(
+      List<int> Function() bytes, {
+      String type = 'text/html',
+      ExtractionService extract = const ExtractionService(),
+    }) => PageSourceRepository(
+      PageFetchService(
+        resolve: (_) async => [InternetAddress('93.184.216.34')],
+        fetchHop: (url, pinned, _) async => HopResponse(
+          statusCode: 200,
+          contentType: type,
+          body: Stream.value(bytes()),
+          close: () {},
+        ),
+      ),
+      extract,
+    );
+
+    PageSourceRepository repoHtml(String html) =>
+        repoBytes(() => utf8.encode(html));
+
+    test(
+      'a 308-digit price returns a result, not an exception (B13)',
+      () async {
+        final r = await repoHtml('<p>Now \$129.99</p><p>\$${'9' * 308}</p>')
+            .candidates('https://shop.example/p', WatchType.price);
+        expect((r as CandidatesFound).candidates.single.value, 129.99);
+      },
+    );
+
+    test('an analysis that throws becomes a typed failure', () async {
+      final r = repoBytes(
+        () => utf8.encode('<p>\$5</p>'),
+        extract: _ThrowingExtraction(),
+      );
+      final c = await r.candidates('https://shop.example/p', WatchType.price);
+      expect((c as CandidatesFailed).reason, SourceFailure.noCandidates);
+      final read = await r.read(
+        watch(
+          WatchType.price,
+          SourceKind.locator,
+          const Locator(path: 'html>body:1>p:1'),
+        ),
+      );
+      expect((read as ValueLost).reason, SourceFailure.locatorMissed);
+    });
+
+    test('a price split across inline elements is kept (B16)', () async {
+      const html =
+          '<script type="application/ld+json">'
+          '{"@type":"Product","offers":{"@type":"Offer","price":"129.99"}}'
+          '</script><p>Now \$129<small>.99</small></p>';
+      final r = await repoHtml(html)
+          .candidates('https://shop.example/p', WatchType.price);
+      expect((r as CandidatesFound).candidates.first.value, 129.99);
+    });
+
+    const outOfStock =
+        '<script type="application/ld+json">'
+        '{"@type":"Product","offers":{"@type":"Offer",'
+        '"availability":"https://schema.org/OutOfStock"}}</script>'
+        '<p>Sold out</p>';
+
+    test('stock read: no visible price is not lost (B17)', () async {
+      final read = await repoHtml(outOfStock).read(
+        watch(
+          WatchType.stock,
+          SourceKind.jsonld,
+          const Locator(path: 'jsonld/0/offers/price'),
+        ),
+      );
+      expect((read as ValueRead).inStock, isFalse);
+      expect(read.value, isNull);
+    });
+
+    test('stock read: a price not in the page is dropped, flag kept', () async {
+      const html =
+          '<script type="application/ld+json">'
+          '{"@type":"Product","offers":{"@type":"Offer","price":"49.00",'
+          '"availability":"https://schema.org/InStock"}}</script><p>Hi</p>';
+      final read = await repoHtml(html).read(
+        watch(
+          WatchType.stock,
+          SourceKind.jsonld,
+          const Locator(path: 'jsonld/0/offers/price'),
+        ),
+      );
+      expect((read as ValueRead).inStock, isTrue);
+      expect(read.value, isNull);
+    });
+
+    test('price read: the price removed is lost', () async {
+      final read = await repoHtml(outOfStock).read(
+        watch(
+          WatchType.price,
+          SourceKind.jsonld,
+          const Locator(path: 'jsonld/0/offers/price'),
+        ),
+      );
+      expect((read as ValueLost).reason, SourceFailure.locatorMissed);
+    });
+
+    test('a promo price elsewhere is never read as the watch value', () async {
+      const before = '<div><span>Now \$129.99</span></div>';
+      final saved = const ExtractionService()
+          .extract(before, WatchType.price)
+          .firstWhere((c) => c.value == 129.99)
+          .locator;
+      const after =
+          '<p>Spend \$5 more for free shipping</p>'
+          '<div><span>Now \$129.99</span></div>';
+      final ok = await repoHtml(after)
+          .read(watch(WatchType.price, SourceKind.locator, saved));
+      expect((ok as ValueRead).value, 129.99);
+      final lost = await repoHtml('<div><span>Sold out</span></div>')
+          .read(watch(WatchType.price, SourceKind.locator, saved));
+      expect(lost, isA<ValueLost>());
+    });
+
+    test('a windows-1252 page keeps its prices and text (B20)', () async {
+      final bytes = [
+        ...'<p>Prix 129.99\$ '.codeUnits,
+        0x80, // the euro sign in windows-1252
+        ...'</p>'.codeUnits,
+      ];
+      final r = await repoBytes(
+        () => bytes,
+        type: 'text/html; charset=windows-1252',
+      ).candidates('https://shop.example/p', WatchType.price);
+      final c = (r as CandidatesFound).candidates.single;
+      expect(c.value, 129.99);
+      expect(c.context, contains('€'));
+    });
+  });
+}
+
+class _ThrowingExtraction extends ExtractionService {
+  @override
+  Future<PageAnalysis> analyzeAsync(
+    String html,
+    WatchType type, {
+    Duration timeout = const Duration(seconds: 20),
+  }) => throw StateError('boom');
+
+  @override
+  Future<ReadAnalysis> analyzeReadAsync(
+    String html,
+    WatchType type,
+    SourceKind kind,
+    Locator locator, {
+    Duration timeout = const Duration(seconds: 20),
+  }) => throw StateError('boom');
 }

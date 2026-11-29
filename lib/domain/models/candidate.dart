@@ -30,7 +30,8 @@ class Candidate {
   final SourceKind sourceKind;
   final Locator locator;
 
-  /// At most 80 chars of nearby visible text.
+  /// At most 60 chars of nearby visible text, with bidi and control
+  /// characters removed.
   final String context;
 
   /// A struck-through earlier price the page shows, if any.
@@ -54,6 +55,21 @@ class Candidate {
     wasValue: wasValue,
     detail: detail,
     inPage: inPage ?? this.inPage,
+  );
+
+  /// The same candidate without its price: a stock reading whose price is not
+  /// written in the page.
+  Candidate withoutValue() => Candidate(
+    number: number,
+    value: null,
+    currency: currency,
+    sourceKind: sourceKind,
+    locator: locator,
+    context: context,
+    inStock: inStock,
+    wasValue: null,
+    detail: detail,
+    inPage: inPage,
   );
 
   @override

@@ -1,8 +1,6 @@
-import '../../domain/models/candidate.dart';
 import '../../domain/models/enums.dart';
 import '../../domain/models/source_read.dart';
 import '../../domain/models/watch.dart';
-import '../../domain/price_text.dart';
 import '../services/extraction_service.dart';
 import '../services/page_fetch_service.dart';
 import 'source_repository.dart';
@@ -26,15 +24,16 @@ class PageSourceRepository implements SourceRepository {
     final page = await _fetch.fetch(uri);
     if (page is FetchFailure) return CandidatesFailed(page.reason);
     final html = (page as FetchOk).body;
-    final text = _extract.visibleText(html);
-    final kept = <Candidate>[
-      for (final c in _extract.extract(html, type))
-        if (c.value == null || PriceText.appearsInPage(c.value!, text)) c,
-    ];
-    if (kept.isEmpty) return const CandidatesFailed(SourceFailure.noCandidates);
-    return CandidatesFound([
-      for (var i = 0; i < kept.length; i++) kept[i].copyWith(number: i + 1),
-    ]);
+    try {
+      final found = await _extract.analyzeAsync(html, type);
+      if (found.candidates.isEmpty) {
+        return const CandidatesFailed(SourceFailure.noCandidates);
+      }
+      return CandidatesFound(found.candidates);
+    } on Object {
+      // A hostile page must end in a typed failure, never an exception.
+      return const CandidatesFailed(SourceFailure.noCandidates);
+    }
   }
 
   @override
@@ -51,19 +50,39 @@ class PageSourceRepository implements SourceRepository {
     final page = await _fetch.fetch(uri);
     if (page is FetchFailure) return ValueLost(page.reason);
     final html = (page as FetchOk).body;
-    if (watch.type == WatchType.page) {
-      final hash = _extract.sectionHash(html, watch.locator);
-      return hash == null
-          ? const ValueLost(SourceFailure.locatorMissed)
-          : ValueRead(hash: hash);
-    }
-    final found = _extract.reread(html, watch.sourceKind, watch.locator);
-    final value = found?.value;
-    if (found == null ||
-        value == null ||
-        !PriceText.appearsInPage(value, _extract.visibleText(html))) {
+    try {
+      final r = await _extract.analyzeReadAsync(
+        html,
+        watch.type,
+        watch.sourceKind,
+        watch.locator,
+      );
+      if (watch.type == WatchType.page) {
+        final hash = r.hash;
+        return hash == null
+            ? const ValueLost(SourceFailure.locatorMissed)
+            : ValueRead(hash: hash);
+      }
+      final found = r.found;
+      if (found == null) return const ValueLost(SourceFailure.locatorMissed);
+      final value = found.value;
+      if (watch.type == WatchType.stock) {
+        // Stock: the flag is the reading. A price is returned only while it
+        // is still written in the page.
+        if (found.inStock == null) {
+          return const ValueLost(SourceFailure.locatorMissed);
+        }
+        return ValueRead(
+          inStock: found.inStock,
+          value: value != null && r.valueInPage ? value : null,
+        );
+      }
+      if (value == null || !r.valueInPage) {
+        return const ValueLost(SourceFailure.locatorMissed);
+      }
+      return ValueRead(value: value, inStock: found.inStock);
+    } on Object {
       return const ValueLost(SourceFailure.locatorMissed);
     }
-    return ValueRead(value: value, inStock: found.inStock);
   }
 }

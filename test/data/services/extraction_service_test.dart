@@ -128,9 +128,9 @@ void main() {
 
     test('locator is a tag chain and the nth match inside it', () {
       final cs = run('visible_text.html');
-      expect(cs[0].locator.path, 'html>body>div>span');
-      expect(cs[1].locator, const Locator(path: 'html>body>p', index: 0));
-      expect(cs[2].locator, const Locator(path: 'html>body>p', index: 1));
+      expect(cs[0].locator.path, 'html>body:1>div:1>span:1');
+      expect(cs[1].locator, const Locator(path: 'html>body:1>p:1', index: 0));
+      expect(cs[2].locator, const Locator(path: 'html>body:1>p:1', index: 1));
       expect(cs.every((c) => c.locator.path.length <= 300), isTrue);
       expect(cs.every((c) => c.context.length <= 60), isTrue);
     });
@@ -226,5 +226,180 @@ void main() {
       final b = run('prompt_injection.html').first;
       expect(b, a);
     });
+  });
+
+  group('hostile pages', () {
+    test('JSON-LD price 1e307 is ignored, not thrown (B13)', () {
+      const html =
+          '<script type="application/ld+json">'
+          '{"@type":"Product","offers":{"@type":"Offer","price":1e307}}'
+          '</script><p>Now \$129.99</p>';
+      expect(service.extract(html, WatchType.price).single.value, 129.99);
+    });
+
+    test('20k-deep nesting returns without throwing (SEC-2)', () {
+      final html =
+          '<html><body>${'<div>' * 20000}\$5.00${'</div>' * 20000}</body></html>';
+      final s = Stopwatch()..start();
+      expect(() => service.analyze(html, WatchType.price), returnsNormally);
+      expect(() => service.visibleText(html), returnsNormally);
+      expect(s.elapsedMilliseconds, lessThan(3000));
+    });
+
+    test('a deep price is dropped: its path would pass 300 chars', () {
+      final html = '<body>${'<div>' * 100}<p>\$5.00</p></body>';
+      expect(service.extract(html, WatchType.price), isEmpty);
+    });
+
+    test('20k itemprop=price elements stay fast (SEC-3)', () {
+      final html =
+          '<body>${'<span itemprop="price" content="9.99">9.99</span>' * 20000}'
+          '</body>';
+      final s = Stopwatch()..start();
+      final cs = service.extract(html, WatchType.price);
+      expect(cs.length, 1);
+      expect(s.elapsedMilliseconds, lessThan(3000));
+    });
+
+    test('locator tag names come from the standard list only (SEC-7)', () {
+      const html =
+          '<body><ignore-previous-instructions>\$7.00'
+          '</ignore-previous-instructions></body>';
+      final c = service.extract(html, WatchType.price).single;
+      expect(c.locator.path, 'html>body:1>x:1');
+      expect(c.locator.path, matches(RegExp(r'^[a-z0-9>:]+$')));
+      expect(service.reread(html, SourceKind.locator, c.locator)?.value, 7.0);
+    });
+
+    test('bidi and control characters are stripped from context (SEC-8)', () {
+      final html = '<p>‮evil⁦ ​text\u0007 \$7.00 ${'x ' * 60}</p>';
+      final c = service.extract(html, WatchType.price).single;
+      expect(c.context, isNot(matches(RegExp('[‪-‮⁦-⁩​-‏\u0007]'))));
+      expect(c.context.length, lessThanOrEqualTo(60));
+    });
+
+    test('clipping never splits an emoji', () {
+      final html = '<p>${'\u{1F600}' * 80} \$7.00</p>';
+      final c = service.extract(html, WatchType.price).single;
+      expect(String.fromCharCodes(c.context.runes), c.context);
+      expect(c.context.length, lessThanOrEqualTo(60));
+      expect(c.context.runes.every((r) => r < 0xD800 || r > 0xDFFF), isTrue);
+    });
+  });
+
+  group('inline prices, stock, locators and currency', () {
+    test('a price split across inline elements reads whole (B16)', () {
+      final a = service.analyze(
+        '<script type="application/ld+json">'
+        '{"@type":"Product","offers":{"@type":"Offer","price":"129.99"}}'
+        '</script><p>Now \$129<small>.99</small></p>',
+        WatchType.price,
+      );
+      expect(a.candidates.first.value, 129.99);
+      expect(service.visibleText('<p>a</p><p>b</p><i>c</i><b>d</b>'), 'a b cd');
+    });
+
+    test('offer with availability and no price is a stock candidate (B17)', () {
+      const html =
+          '<script type="application/ld+json">'
+          '{"@type":"Product","name":"Switch 2","offers":{"@type":"Offer",'
+          '"availability":"https://schema.org/OutOfStock"}}</script>'
+          '<p>Sold out</p>';
+      final c = service.analyze(html, WatchType.stock).candidates.single;
+      expect(c.value, isNull);
+      expect(c.inStock, isFalse);
+      expect(service.extract(html, WatchType.price), isEmpty);
+      final again = service.reread(html, c.sourceKind, c.locator);
+      expect(again?.inStock, isFalse);
+    });
+
+    test('stock candidate keeps the flag when its price is not shown', () {
+      const html =
+          '<script type="application/ld+json">'
+          '{"@type":"Product","offers":{"@type":"Offer","price":"49.00",'
+          '"availability":"https://schema.org/InStock"}}</script><p>Hi</p>';
+      final c = service.analyze(html, WatchType.stock).candidates.single;
+      expect(c.value, isNull);
+      expect(c.inStock, isTrue);
+    });
+
+    test('a locator addresses one element by sibling position (B18)', () {
+      const before = '<div><span>Now \$129.99</span></div>';
+      final saved = service
+          .extract(before, WatchType.price)
+          .firstWhere((c) => c.value == 129.99)
+          .locator;
+      expect(saved, const Locator(path: 'html>body:1>div:1>span:1'));
+      // An unrelated element elsewhere does not move the locator.
+      const unrelated =
+          '<p>Spend \$5 more for free shipping</p>'
+          '<div><span>Now \$129.99</span></div>';
+      expect(
+        service.reread(unrelated, SourceKind.locator, saved)?.value,
+        129.99,
+      );
+      // The element is gone or holds no price: nothing is read.
+      expect(service.reread('<div></div>', SourceKind.locator, saved), isNull);
+      expect(
+        service.reread(
+          '<div><span>Sold out</span></div>',
+          SourceKind.locator,
+          saved,
+        ),
+        isNull,
+      );
+      // Old-format paths are not trusted.
+      expect(
+        service.reread(
+          before,
+          SourceKind.locator,
+          const Locator(path: 'html>body>div>span'),
+        ),
+        isNull,
+      );
+    });
+
+    test('only CAD candidates are offered (SEC-5)', () {
+      const html =
+          '<script type="application/ld+json">'
+          '{"@type":"Product","offers":{"@type":"Offer","price":"20.00",'
+          '"priceCurrency":"USD"}}</script>'
+          '<p>US\$20.00</p><p>30,00 €</p><p>£40</p><p>EUR 50</p>'
+          '<p>\$60</p><p>CA\$70</p>';
+      final values = service
+          .extract(html, WatchType.price)
+          .map((c) => c.value)
+          .toList();
+      expect(values, [60.0, 70.0]);
+    });
+
+    test('analyze checks the values against one scan of the page text', () {
+      const html =
+          '<script type="application/ld+json">'
+          '{"@type":"Product","offers":{"@type":"Offer","price":"5.00"}}'
+          '</script><p>Now \$129.99</p>';
+      expect(
+        service.analyze(html, WatchType.price).candidates.map((c) => c.value),
+        [129.99],
+      );
+    });
+
+    test(
+      'large pages are analysed in an isolate with the same result',
+      () async {
+        final html = '<p>Now \$129.99</p>${'<p>filler text</p>' * 20000}';
+        expect(html.length, greaterThan(ExtractionService.isolateThreshold));
+        final r = await service.analyzeAsync(html, WatchType.price);
+        expect(r.candidates.single.value, 129.99);
+        final read = await service.analyzeReadAsync(
+          html,
+          WatchType.price,
+          SourceKind.locator,
+          r.candidates.single.locator,
+        );
+        expect(read.found?.value, 129.99);
+        expect(read.valueInPage, isTrue);
+      },
+    );
   });
 }
