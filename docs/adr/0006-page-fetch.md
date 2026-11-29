@@ -44,3 +44,11 @@ new network package. Per request:
   Well-formed pages close the current node, so they are unaffected. Every mismatch over-counts, which only cuts earlier.
 - End tags can create nodes too (`</br>` makes a `<br>`, `</p>` makes an empty `<p>`), at about one node per 4 to 5 input
   bytes, which is linear in the input size and added to the 340,000-node bound above.
+- Backstop that does not depend on mirroring the parser: the guard also keeps a whole-document, never-decremented tally of
+  formatting signatures (tag plus attributes, `a` excluded, each signature counted at most 3 times) and cuts the input at
+  the start tag that takes the tally past 32. The parser's list of active formatting elements holds at most 3 per
+  signature, and `a` at most once per marker level, so whatever end-tag handling the guard gets wrong, one start tag can
+  rebuild at most 32 non-`a` nodes plus one `a` per open marker level. Typical bound: 20,000 x 33 = 660,000 nodes; worst
+  case needs 256 nested marker elements each holding an `a`. Orphan count-downs also require no default-scope boundary
+  above the marker level, `</li>` uses list-item scope (ol, ul stop) and `</p>` button scope, and `</td>` and friends
+  stop at an inner `table`.

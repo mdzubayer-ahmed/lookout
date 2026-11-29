@@ -784,4 +784,75 @@ void main() {
       expect(HtmlNestingGuard.cut(around), around);
     });
   });
+
+  group('scope-aware orphans and the signature backstop', () {
+    String rounds(int n, String body) {
+      final b = StringBuffer();
+      var u = 0;
+      for (var r = 0; r < n; r++) {
+        b.write(body.replaceAllMapped(RegExp('U'), (_) => 'u${u++}'));
+      }
+      return b.toString();
+    }
+
+    (int, int) shape(String html) {
+      var deepest = 0;
+      var nodes = 0;
+      final stack = <(Node, int)>[(html_parser.parse(html), 0)];
+      while (stack.isNotEmpty) {
+        final (n, d) = stack.removeLast();
+        nodes++;
+        if (d > deepest) deepest = d;
+        for (final c in n.nodes) {
+          stack.add((c, d + 1));
+        }
+      }
+      return (deepest, nodes);
+    }
+
+    const payloads = {
+      'li/ul': '<li><ul><b U><b U></li><table></b></b></table></ul></li>',
+      'li/ol': '<li><ol><b U><b U></li><table></b></b></table></ol></li>',
+      'p/button':
+          '<p><button><b U><b U></p><table></b></b></table></button></p>',
+    };
+    payloads.forEach((name, body) {
+      test('$name payload is cut, shallow and small', () {
+        final html = rounds(4000, body);
+        final cut = HtmlNestingGuard.cut(html);
+        expect(cut.length, lessThan(html.length));
+        final (depth, nodes) = shape(cut);
+        expect(depth, lessThanOrEqualTo(25));
+        expect(nodes, lessThan(400000));
+      });
+    });
+
+    test('nested tables closed by a stray </td> are cut', () {
+      final html = '<table>${'<tr><td><table></td>' * 4000}';
+      expect(HtmlNestingGuard.cut(html).length, lessThan(html.length));
+      final (depth, _) = shape(HtmlNestingGuard.cut(html));
+      expect(depth, lessThanOrEqualTo(1100));
+    });
+
+    test('the signature backstop cuts at the 33rd distinct <b>', () {
+      // Closed again at once: only the whole-document backstop can cut this.
+      final html = rounds(40, '<b U>x</b>');
+      final cut = HtmlNestingGuard.cut(html);
+      expect(cut.length, lessThan(html.length));
+      expect('<b '.allMatches(cut).length, 32);
+      expect(
+        HtmlNestingGuard.cut(rounds(200, '<b data-x=U>x</b>')).length,
+        lessThan(rounds(200, '<b data-x=U>x</b>').length),
+      );
+    });
+
+    test('legitimate repeated signatures stay under the backstop', () {
+      final prices =
+          '<p>${'<strong class="price">9</strong> ' * 30}</p>'
+          '${[for (var i = 0; i < 10; i++) '<i class="icon-$i"></i>'].join()}';
+      expect(HtmlNestingGuard.cut(prices), prices);
+      final links = '<a href=x>a</a>' * 3000;
+      expect(HtmlNestingGuard.cut(links), links);
+    });
+  });
 }
