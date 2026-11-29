@@ -615,4 +615,83 @@ void main() {
       expect(c.context, 'Now \$7.00 here');
     });
   });
+
+  group('marker undercount and tight formatting bound', () {
+    String markerPayload(int rounds, int w, {String open = '<table><td>'}) {
+      final b = StringBuffer();
+      var u = 0;
+      for (var r = 0; r < rounds; r++) {
+        b.write('<p>');
+        for (var k = 0; k < w; k++) {
+          b.write('<b u${u++}>');
+        }
+        b.write('</p>$open${'</b>' * w}');
+        b.write(open == '<table><td>' ? '</table>' : '');
+      }
+      return b.toString();
+    }
+
+    (int, int) shape(String html) {
+      var deepest = 0;
+      var nodes = 0;
+      final stack = <(Node, int)>[(html_parser.parse(html), 0)];
+      while (stack.isNotEmpty) {
+        final (n, d) = stack.removeLast();
+        nodes++;
+        if (d > deepest) deepest = d;
+        for (final c in n.nodes) {
+          stack.add((c, d + 1));
+        }
+      }
+      return (deepest, nodes);
+    }
+
+    for (final w in [2, 240]) {
+      test('table payload W=$w is cut, shallow and small', () {
+        final html = markerPayload(w == 2 ? 4900 : 20, w);
+        final cut = HtmlNestingGuard.cut(html);
+        expect(cut.length, lessThan(html.length));
+        final (depth, nodes) = shape(cut);
+        expect(depth, lessThanOrEqualTo(260));
+        expect(nodes, lessThan(400000));
+      });
+    }
+
+    for (final open in ['<object>', '<marquee>', '<caption>', '<th>']) {
+      test('$open variant is cut', () {
+        final html = markerPayload(3000, 2, open: open);
+        expect(HtmlNestingGuard.cut(html).length, lessThan(html.length));
+      });
+    }
+
+    test('the inline 32 KB version is bounded', () {
+      final html = markerPayload(600, 2);
+      expect(html.length, lessThan(ExtractionService.isolateThreshold));
+      final s = Stopwatch()..start();
+      expect(() => service.analyze(html, WatchType.price), returnsNormally);
+      expect(s.elapsedMilliseconds, lessThan(3000));
+    });
+
+    test('legitimate table rows and paragraphs are kept whole', () {
+      final rows =
+          '<table>${'<tr><td><a>x</a><b>y</b></td></tr>' * 5000}</table>';
+      // 5,000 rows have 25,001 start tags: only the start tag cap may cut.
+      expect(HtmlNestingGuard.cut(rows, maxStartTags: 100000), rows);
+      final fewer =
+          '<table>${'<tr><td><a>x</a><b>y</b></td></tr>' * 4000}</table>';
+      expect(HtmlNestingGuard.cut(fewer), fewer);
+      final paras = '<p><a><b>x</b></a></p>' * 5000;
+      expect(HtmlNestingGuard.cut(paras), paras);
+    });
+
+    test('a slash ending an unquoted value does not self-close', () {
+      final html = '<svg>${'<g a=/>' * 20000}';
+      expect(HtmlNestingGuard.cut(html).length, lessThan(html.length));
+      const closed = '<svg><g a=b /><g/></svg>';
+      expect(HtmlNestingGuard.cut(closed), closed);
+      final s = Stopwatch()..start();
+      expect(() => service.analyze(html, WatchType.price), returnsNormally);
+      expect(s.elapsedMilliseconds, lessThan(3000));
+    });
+  });
 }

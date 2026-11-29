@@ -26,3 +26,12 @@ new network package. Per request:
 - The proxy environment variables are ignored on purpose (`findProxy` is DIRECT).
 - Tests inject a resolver and a hop function; the real socket path has no network test in CI.
 - Ticketmaster (T11) is a separate JSON call and reuses steps 1 to 6 with a JSON content type.
+- Parsed pages are bounded by construction, not by chasing tree-builder rules. `HtmlNestingGuard` cuts the HTML before
+  `package:html` sees it: at most 20,000 start tags, element depth at most 256, and at most 16 open formatting elements
+  (a, b, big, code, em, font, i, nobr, s, small, strike, strong, tt, u), counted up on a start tag and down only by that
+  element's own end tag (and not at all when a cell, caption, object, marquee, applet or template marker sits in between,
+  where the parser ignores the end tag). The parser can rebuild open formatting elements after unrelated end tags, but
+  only the ones still open, so one start tag can add at most 16 rebuilt nodes. The tree therefore holds at most
+  17 x 20,000 = 340,000 nodes whatever the markup does, and the guard over-counts rather than under-counts where it
+  differs from the parser. Pages over 32 KB are analysed in a killable isolate; smaller pages are inline and bounded
+  by the same limits.
