@@ -3,7 +3,8 @@
 Source of truth: the approved proposal (`docs/proposal/COMP4768_Project_Proposal_mzahmed.pdf`; text copy
 `docs/proposal/PROPOSAL.md`; wireframes on PDF page 3). This spec adds no screens or features. Open
 product questions go to "Owner decisions" in `ops/state:STATE.md`, never into this file. Visual tokens and
-components: `design/DESIGN.md`. Build order, data model and access table: `PLAN.md`.
+components: `design/DESIGN.md`. Build order, data model and access table: `PLAN.md`. This file is the
+only source of user-facing copy; DESIGN.md refers to it and never restates strings differently.
 
 ## 1. Purpose and users
 Lookout watches the web for you. A user says in plain words what they are waiting for (a lower price,
@@ -99,7 +100,7 @@ are no other routes.
   deal, Target met, On sale, Back in stock, Changed, Needs attention, Paused); line chart of the last 60
   days (price, tickets) with a dashed median line "median $169", a dotted target line "target $150" when
   there is a target, latest point marked; "Why: ..." (section 4.3); "Last check: today 8:12 a.m.";
-  "Source: product data · 46 checks"; "Check now" (filled), "Edit", "Pause" ("Resume" when paused).
+  "Source: product data · 46 checks" (checks in the 60-day window); "Check now" (filled), "Edit", "Pause" ("Resume" when paused).
 - Page watches: no chart; "Last change: <date>" instead.
 - Check now: runs one check now (same runner as the daily check), updates the screen, may alert. Edit:
   bottom sheet with title, alert kind, target value, Save, and "Delete watch" (confirm "Delete this watch
@@ -107,7 +108,7 @@ are no other routes.
   Pause/Resume: status paused/active; paused watches are not checked.
 - Needs attention: banner "Lookout could not find the value on the page. Confirm it again." + "Confirm
   value" -> `/watches/new/confirm?watch=<id>`.
-- States: loading; error + Retry; unknown or deleted id "This watch no longer exists." + Back to Watches;
+- States: loading; error "Could not load this watch." + Retry; unknown or deleted id "This watch no longer exists." + Back to Watches;
   fewer than 2 checks "The chart appears after the second check."; Check now spinner; failure snackbar
   "Check failed: <reason>".
 
@@ -128,7 +129,7 @@ are no other routes.
   Create -> `/boards/:id` (new code shown). Tap card -> `/boards/:id`.
 - States: loading; empty "No boards yet. Join with a code from a board owner, or create one."; join
   errors "That code does not match a board." / "You are already on this board." (opens it) / "No
-  connection. Try again."; error + Retry.
+  connection. Try again."; error "Could not load your boards." + Retry.
 
 ### 8 Board details `/boards/:id`
 - Elements: back + board name; "Join code: K7P-29Q" + "Share"; "Targets" list (title + line, e.g. "From
@@ -142,7 +143,8 @@ are no other routes.
   member: "Leave board" (confirm -> Boards). The owner cannot leave.
 - + Add target (owner): `/watches/new?board=<id>` -> Confirm value -> back here.
 - States: loading; no targets (owner "No targets yet. Tap + Add target.", member "The owner has not added
-  targets yet."); not a member "You are not a member of this board." + Back to Boards; error + Retry.
+  targets yet."); not a member "You are not a member of this board." + Back to Boards; error "Could not
+  load this board." + Retry.
 
 ### 9 Settings `/settings`
 - **Alerts**: Quiet hours "10 p.m. to 8 a.m." (tap: start and end time pickers); Repeat alert after
@@ -192,8 +194,11 @@ real deal"). Currency defaults to CAD.
 
 ### 4.3 Deal score (computed on every view and check, never stored)
 Inputs: the watch's checks with a value; v = the latest value; now.
-- Window = checks from the last 60 days; n = checks in the window (including the latest).
-- N = min(60, whole days since the first check), at least 1.
+- Whole days between two times = floor((later - earlier) / 24 h), on UTC instants (no calendar days, no
+  daylight-saving effect). Example: 41 days 23 h -> 41.
+- Window = checks with checkedAt >= now - 60 days (the edge is included); n = checks in the window
+  (including the latest).
+- N = min(60, whole days from the watch's first check to now), at least 1.
 - Median m of window values (even n: mean of the two middle values).
 - Today's percentile p = 100 x (window values strictly below v) / n.
 - Lowest = smallest window value.
@@ -211,7 +216,7 @@ Inputs: the watch's checks with a value; v = the latest value; now.
 - One periodic WorkManager task, about every 24 h, requires network and battery not low, runs with the app
   closed. It checks every watch that is not paused and was not checked in the last 20 hours (a Needs
   attention watch whose value is read again becomes active), then every board target the user has not
-  checked today. It stops starting new checks after 8 minutes.
+  checked today, then re-evaluates board alerts (4.6). It stops starting new checks after 8 minutes.
 - The background run never loads the model; a lost value makes the watch Needs attention (F5).
 - Check now (Watch details) and Add my check (board target) run the same steps for one item.
 
@@ -223,7 +228,8 @@ Inputs: the watch's checks with a value; v = the latest value; now.
 - Quiet hours (default 10 p.m. to 8 a.m., may cross midnight): an alert raised inside them is delivered at
   their end.
 - The needs-attention notice is sent once each time a watch becomes Needs attention (quiet hours apply).
-- Last-alert times are kept on the phone; alerts and scores are never stored in Firestore.
+- Last-alert times and board alert dedupe keys are kept on the phone; alerts and scores are never stored
+  in Firestore.
 
 ### 4.6 Boards
 - Join code: 6 characters from A-Z and 2-9 without I, L, O, shown XXX-XXX (K7P-29Q); one per board,
@@ -237,8 +243,13 @@ Inputs: the watch's checks with a value; v = the latest value; now.
 - **Board alert**: for a target on day d, checks from at least 2 different members dated d must each meet
   the condition (belowTarget, goodDeal, onSale, backInStock); goodDeal scores against the target's daily
   series (median of each day's member values); onSale/backInStock fire on the first day the rule holds
-  after a day it did not. Each member's phone evaluates it after writing its own check and shows the
-  alert itself ("<target short title> <condition>. Seen by <k> members.").
+  after a day it did not. The alert is shown by every member's phone, also members who checked earlier
+  or never add a check: on every daily run (after its own board checks) and each time Board details
+  opens, the member's runner re-evaluates each target of each of their boards for today and the previous
+  UTC day from all members' checks, and alerts at most once per target-day (dedupe key
+  `board:<bid>:<tid>:<yyyy-MM-dd>`, kept on the phone; Repeat alert after and quiet hours from 4.5 still
+  apply). Days before the previous UTC day are never alerted. Text: "<target short title> <condition>.
+  Seen by <k> members." (k = members whose check on day d meets the condition).
 - Removing a member deletes their member record; their past checks stay unless the owner deletes them.
 
 ### 4.7 Validation
@@ -273,9 +284,10 @@ Signed-in user: owner of "Concerts in St. John's", member of the other two board
 | MUN exam schedule page | page change; mun.ca page | "No change · 6 h ago" |
 | Winter tires 205/55R16 | price; good deal; status needsAttention | "! Needs attention" |
 
-- Sony details: $129.99 now, was $179.99 (Confirm value), "In stock · Ships to NL", target $150, 46
-  checks over the last 60 days, median $169.00, one check of $127.99 41 days ago and none below $129.99
-  since, last check today 8:12 a.m. -> "Good deal", "Why: lowest price in 41 days and 23% below the 60-day
+- Sony details: $129.99 now, was $179.99 (Confirm value), "In stock · Ships to NL", target $150, first
+  check 61 days ago (outside the window, so N = 60), 46 checks in the 60-day window, median $169.00, one
+  check of $127.99 41 whole days before now and none below $129.99 since, last check today 8:12 a.m. ->
+  n = 46, p = 100 x 1 / 46 = 2.2, P = round(23.08) = 23 -> "Good deal", "Why: lowest price in 41 days and 23% below the 60-day
   median.", "Source: product data · 46 checks".
 - Notifications: "Sony WH-1000XM5: $129.99" / "Lowest in 41 days, 23% below median" (now); "Board:
   Concerts in St. John's" / "Jazz night on sale. Seen by 3 members." (2 h); "Winter tires 205/55R16:
