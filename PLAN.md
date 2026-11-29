@@ -90,7 +90,9 @@ slice 11. Tick a slice only when its done-check passes and `bash ops/scripts/gat
 - Done: Check now on Sony shows the wireframe 6 notification; tapping it opens `/watches/<sony id>`; the
   background task runs with the app closed (WorkManager debug trigger); a lost value -> Needs attention.
 
-**[ ] Slice 8 · T10 `feature/boards`**
+**[x] Slice 8 · T10 `feature/boards`** (boards on fake data merged; Add target with `?board=`, real
+  values for Add my check, `BoardAlertRunner` and `evaluateAlerts()` on open moved to T10b; Share copies to
+  the clipboard until D8 is answered)
 - Screens 7 and 8 with Join/Create dialogs, target and members sheets, Share (`share_plus`); Add target
   through screens 3-4 with `?board=`. `lib/domain/board_alert_policy.dart`; runner covers board targets.
 - View models: `BoardsViewModel` (`join(code, name)`, `create(name, myName)`), `BoardDetailsViewModel`
