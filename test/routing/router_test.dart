@@ -54,9 +54,9 @@ void main() {
   testWidgets('full-screen routes hide the nav bar and show a back arrow', (
     tester,
   ) async {
+    // The fake watch repository is seeded with SPEC section 6.
     await pumpAt(tester, Routes.watch('sony'));
-    expect(appBarTitle('Watch details'), findsOneWidget);
-    expect(find.text('id: sony'), findsOneWidget);
+    expect(appBarTitle('Sony WH-1000XM5'), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
     expect(find.byType(BackButton), findsOneWidget);
 

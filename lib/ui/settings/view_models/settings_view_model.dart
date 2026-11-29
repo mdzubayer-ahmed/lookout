@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/repositories/auth_repository.dart';
 import '../../../data/repositories/repository_providers.dart';
-import '../../sign_in/view_models/sign_in_view_model.dart' show SignInCopy;
+import '../../core/common_copy.dart';
 
 /// Settings view model. For now only the Account section: the signed-in
 /// email and Sign out (the rest of screen 9 arrives with T11).
@@ -18,7 +18,7 @@ class SettingsViewModel extends Notifier<String?> {
       await ref.read(authRepositoryProvider).signOut();
       return null;
     } on AuthFailure {
-      return SignInCopy.noConnection;
+      return CommonCopy.noConnection;
     }
   }
 }

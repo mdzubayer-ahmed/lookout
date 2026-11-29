@@ -24,7 +24,7 @@ slice 11. Tick a slice only when its done-check passes and `bash ops/scripts/gat
   the same for unknown emails); `auth_gate_test` (widget: signed out -> Sign in, signed in -> Watches).
 - Done: emulator: sign in with the fake -> Watches; Sign out -> Sign in.
 
-**[ ] Slice 2 · T04 `feature/watches`**
+**[x] Slice 2 · T04 `feature/watches`**
 - Screens 2 and 5 (chart with median and target lines; "Why" placeholder; Edit sheet; Pause/Resume).
 - Models: `Watch`, `Check`, `Condition`, `Locator`, enums `WatchType`, `ConditionKind`, `SourceKind`,
   `WatchStatus`. View models: `WatchesViewModel` (filter, cards), `WatchDetailsViewModel` (watch, checks;
@@ -164,6 +164,7 @@ Pause/Resume, Confirm again and the check runner.
 | locator | `Locator` | map | `{path: string <= 300, index: int >= 0}`; structure only, no page text |
 | condition | `Condition` | map | `{kind: belowTarget/goodDeal/backInStock/onSale/pageChange, threshold: number in (0,100000) or null, currency: 3-letter string}` |
 | status | `WatchStatus` | string | active, paused, needsAttention |
+| statusBeforePause | `WatchStatus?` | string/null | set on Pause, restored on Resume (active or needsAttention), null otherwise; the T13 rules must allow it |
 | createdAt | `DateTime` | timestamp | server time; never changes |
 | lastCheckedAt | `DateTime?` | timestamp/null | server time of the latest saved check |
 | lastValue | `double?` | number/null | (0, 100000) |

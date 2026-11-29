@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/repositories/auth_repository.dart';
 import '../../../data/repositories/repository_providers.dart';
+import '../../core/common_copy.dart';
 
 /// User-facing text for screen 1, word for word from SPEC.md.
 abstract final class SignInCopy {
@@ -10,7 +11,7 @@ abstract final class SignInCopy {
   static const shortPassword = 'Password must be at least 6 characters';
   static const wrongCredentials = 'Wrong email or password.';
   static const emailInUse = 'An account with this email already exists.';
-  static const noConnection = 'No connection. Try again.';
+  static const noConnection = CommonCopy.noConnection;
   static const resetSent =
       'If an account exists for that email, a reset link is on its way.';
 }

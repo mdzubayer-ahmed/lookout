@@ -5,7 +5,7 @@ import 'tokens.dart';
 /// Gives views the colour tokens that have no Material [ColorScheme] role
 /// (success, warning, info, highlight, chart colours).
 ///
-/// Read it with `Theme.of(context).extension<LookoutColors>()!.palette`.
+/// Read it with `lookoutPalette(context)`.
 @immutable
 class LookoutColors extends ThemeExtension<LookoutColors> {
   const LookoutColors(this.palette);
@@ -166,4 +166,14 @@ abstract final class AppTheme {
       dialogTheme: const DialogThemeData(elevation: LookoutElevation.dialog),
     );
   }
+}
+
+/// The token palette of the current theme. Falls back to the default light
+/// or dark palette when the theme has no [LookoutColors] (bare test apps).
+LookoutPalette lookoutPalette(BuildContext context) {
+  final theme = Theme.of(context);
+  return theme.extension<LookoutColors>()?.palette ??
+      (theme.brightness == Brightness.dark
+          ? LookoutPalette.dark
+          : LookoutPalette.light);
 }
