@@ -78,6 +78,11 @@ Subagents cannot start other subagents, so all delegation goes through the manag
 | release-manager | Branches, PRs, merge commits, CI, release APK, submission checklist |
 | docs-writer | README, run/test docs, architecture docs (never the AI write-up) |
 
+Guardrails: `.claude/settings.json` deny rules, the Bash guard hook `ops/hooks/guard-bash.mjs`, and the git
+pre-push hook `ops/hooks/pre-push` (fast-forward pushes to `feature/*` and `ops/state` only). Changes to
+`.github/`, `.claude/`, `ops/scripts/`, `ops/hooks/`, `ops/POLICY`, `.gitleaks.toml` or `.mcp.json` are
+merged by the owner only. Agents use `bash ops/scripts/pr.sh`, never `gh` directly.
+
 Quality gates before any merge: (1) gate.sh green, (2) code-reviewer approve, (3) security-specialist
 approve for anything touching rules, auth, network, storage or the model, (4) PLAN.md slice ticked.
 
@@ -92,4 +97,4 @@ run after the limit resets. Owner-only tasks (Firebase console, emulator demo, v
 - Run on the Pixel 9a emulator: `flutter run -d emulator-5554` (see `flutter devices`)
 - Quality gate (what CI runs): `bash ops/scripts/gate.sh`
 - Unit and widget tests: `flutter test`
-- Rules tests (after the rules slice): `firebase emulators:exec --only firestore "npm --prefix test/rules test"`
+- Rules tests (after the rules slice): `firebase emulators:exec --only firestore --project demo-lookout "npm --prefix test/rules test"`

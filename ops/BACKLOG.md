@@ -7,7 +7,7 @@ state is in `ops/state:STATE.md`.
 
 | Id | Branch | Status | Deps | Lead |
 |---|---|---|---|---|
-| T00 | feature/agent-team-setup | review | — | release-manager |
+| T00 | feature/agent-team-setup | done | — | release-manager |
 | T01 | feature/spec-and-plan | todo | T00 | product-planner, ui-ux-specialist, software-architect |
 | T02 | feature/skeleton | todo | T01 | flutter-developer, ui-ux-specialist |
 | T03 | feature/sign-in | todo | T02 | flutter-developer |

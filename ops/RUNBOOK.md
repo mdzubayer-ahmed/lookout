@@ -13,12 +13,14 @@ cloud use the CLI instead (`flutter analyze`, `flutter test`, `firebase emulator
 ## 1. Lock (no two runs at once)
 `bash ops/scripts/lock.sh acquire`
 - exit 0: you hold the lock (it is in `.ops-state/`, a worktree of the `ops/state` branch).
-- exit 3: another run is active. Print the holder and stop immediately. Do nothing else.
-- exit 4: lost a race. Stop.
-Run `bash ops/scripts/lock.sh heartbeat` after every push, and at least every 45 minutes.
+- **any non-zero exit** (3 = another run is active, 4 = lost a race, anything else = error): print the
+  message and stop immediately. Do nothing else.
+Run `bash ops/scripts/lock.sh heartbeat` after every push, and at least every 45 minutes. If heartbeat
+exits non-zero, push your feature branch and stop.
 
 ## 2. Read the situation (5 minutes, no more)
-1. `.ops-state/STATE.md`: in-flight task, next action, owner inputs, decisions, bugs, `merge_policy`.
+1. `.ops-state/STATE.md`: in-flight task, next action, owner inputs, decisions, bugs.
+   The merge policy is `ops/POLICY` on main (`merge_policy=auto|manual`); only the owner changes it.
 2. `ops/BACKLOG.md` on origin/main (`git show origin/main:ops/BACKLOG.md`): task order, criteria, deps.
 3. `docs/HUMAN_TASKS.md`: which owner items are done (ticked) and which block tasks.
 4. `bash ops/scripts/pr.sh list`: open PRs and their CI state.
@@ -47,7 +49,8 @@ touch different files.
    network, storage, notifications, dependencies or the model; performance-engineer when it touches the
    model, parsing, background work or lists/charts; bug-hunter for engine, deal score, boards or dates.
 6. **Fix** every CHANGES REQUESTED finding (or record why not in the PR), rerun the gate, re-review.
-7. **Bookkeeping commit on the branch**: tick the task in ops/BACKLOG.md and PLAN.md, update
+7. **Bookkeeping commit on the branch**: set the task's status to `done` in ops/BACKLOG.md (it becomes
+   true when the PR merges) and tick it in PLAN.md, update
    docs/course/REQUIREMENTS.md items now satisfied, append to docs/agent-log/ERRORS.md if an agent's work
    had to be corrected (facts only).
 Branch rules: at least 3 meaningful commits; never "wip"/"update"/"fix" alone; push after each commit.
@@ -56,9 +59,11 @@ Branch rules: at least 3 meaningful commits; never "wip"/"update"/"fix" alone; p
 1. `bash ops/scripts/pr.sh open "<title>" <body-file>`. Body: what the feature does, how it was tested,
    emulator steps for the owner, reviewer verdicts (one line each).
 2. `bash ops/scripts/pr.sh wait <n>` (repeat if it times out; each call waits up to 9 minutes).
-3. Green + approvals + `merge_policy: auto` -> `bash ops/scripts/pr.sh merge <n>` (merge commit, branch
-   kept). `merge_policy: manual` -> leave it open, note "awaiting owner merge" in STATE.md, and continue
-   with a task that does not depend on it.
+3. Green + approvals -> `bash ops/scripts/pr.sh merge <n>` (merge commit, branch kept). The script
+   refuses when `ops/POLICY` on main is not `auto`, when CI is not green (or is broken), or when the PR
+   touches protected paths (`.github/`, `.claude/`, `ops/scripts/`, `ops/hooks/`, `ops/POLICY`,
+   `.gitleaks.toml`, `.mcp.json`). Then leave the PR open, note "awaiting owner merge" in STATE.md, and
+   continue with a task that does not depend on it. Never try to get around a refusal.
 4. Red CI -> read the failing job log (`bash ops/scripts/pr.sh logs <n>`), fix on the branch, push, wait.
 
 ## 6. Loop or stop
@@ -75,6 +80,10 @@ If the run is cut off by a usage limit before this step, the lock expires on its
 reads the branch history to recover. That is why every step pushes as it goes.
 
 ## Hard rules
+- After the code deadline (2026-12-08T03:29Z = Mon Dec 7, 11:59 p.m. Newfoundland time) never push,
+  open or merge anything. Release-candidate work stops at the end of Sun Dec 6.
+- The guard hook (`ops/hooks/guard-bash.mjs`) and the git pre-push hook block dangerous commands. If a
+  command is blocked, do not look for another way to run it; record why you needed it in STATE.md.
 - Never push to main, force-push, delete branches, deploy rules, create Firebase projects, add billing,
   or enter credentials. Never weaken a test or a rule to make a check pass.
 - Never send request text, page text or prompts to any cloud AI service (ADR-0003).

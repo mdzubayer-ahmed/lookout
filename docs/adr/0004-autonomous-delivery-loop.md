@@ -35,6 +35,14 @@ Facts about Claude Code cloud routines (code.claude.com/docs, Nov 2026):
 7. **CI on GitHub Actions** for every PR: analyze, test, architecture guard, secret scan, rules tests.
    Release APK is built by the `release` workflow on demand.
 
+8. **Guardrails, in layers.** GitHub Free private repos cannot protect branches, so: (a) `.claude/settings.json`
+   deny rules; (b) a PreToolUse guard hook that blocks force pushes, pushes to main, branch deletion,
+   direct `gh`/GitHub API use, Firebase deploys and edits to protected paths; (c) a git pre-push hook that
+   allows only fast-forward pushes to `feature/*` and `ops/state`; (d) `pr.sh merge` refuses PRs that change
+   the guardrails themselves. These stop mistakes and simple prompt injection, but they are not a hard
+   security boundary. The hard boundary is a GitHub ruleset on main (needs GitHub Pro, free with the
+   Student Developer Pack; docs/HUMAN_TASKS.md H12).
+
 ## Consequences
 - Throughput is bounded by the usage limit, not by the owner's computer.
 - The owner can always see progress in `ops/state:STATE.md`, the PR list and CI.
