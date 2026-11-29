@@ -658,9 +658,13 @@ void main() {
     }
 
     for (final open in ['<object>', '<marquee>', '<caption>', '<th>']) {
-      test('$open variant is cut', () {
+      test('$open variant stays shallow and small', () {
         final html = markerPayload(3000, 2, open: open);
-        expect(HtmlNestingGuard.cut(html).length, lessThan(html.length));
+        // An unclosed cell is closed by the next cell, which clears its
+        // formatting: the guard may keep the page, but the tree stays small.
+        final (depth, nodes) = shape(HtmlNestingGuard.cut(html));
+        expect(depth, lessThanOrEqualTo(260));
+        expect(nodes, lessThan(400000));
       });
     }
 
@@ -692,6 +696,92 @@ void main() {
       final s = Stopwatch()..start();
       expect(() => service.analyze(html, WatchType.price), returnsNormally);
       expect(s.elapsedMilliseconds, lessThan(3000));
+    });
+  });
+
+  group('formatting bookkeeping by level', () {
+    String rounds(int n, String body) {
+      final b = StringBuffer();
+      var u = 0;
+      for (var r = 0; r < n; r++) {
+        b.write(body.replaceAllMapped(RegExp('U'), (_) => 'u${u++}'));
+      }
+      return b.toString();
+    }
+
+    (int, int) shape(String html) {
+      var deepest = 0;
+      var nodes = 0;
+      final stack = <(Node, int)>[(html_parser.parse(html), 0)];
+      while (stack.isNotEmpty) {
+        final (n, d) = stack.removeLast();
+        nodes++;
+        if (d > deepest) deepest = d;
+        for (final c in n.nodes) {
+          stack.add((c, d + 1));
+        }
+      }
+      return (deepest, nodes);
+    }
+
+    const payloads = {
+      'table': '<p><b U><b U><table></b></b></table></p>',
+      'div': '<p><b U><b U><div></b></b></div></p>',
+      'svg foreignObject':
+          '<p><b U><b U><svg><foreignObject></b></b></foreignObject></svg></p>',
+      'svg desc': '<p><b U><b U><svg><desc></b></b></desc></svg></p>',
+      'svg title': '<p><b U><b U><svg><title></b></b></title></svg></p>',
+      'math mi': '<p><b U><b U><math><mi></b></b></mi></math></p>',
+      'math mtext': '<p><b U><b U><math><mtext></b></b></mtext></math></p>',
+      'math annotation-xml':
+          '<p><b U><b U><math><annotation-xml></b></b></annotation-xml>'
+          '</math></p>',
+      'cell': '<p><b U><b U></p><table><td></b></b></table>',
+    };
+    payloads.forEach((name, body) {
+      test('$name payload is cut, shallow and small', () {
+        final html = rounds(4000, body);
+        final cut = HtmlNestingGuard.cut(html);
+        expect(cut.length, lessThan(html.length));
+        final (depth, nodes) = shape(cut);
+        expect(depth, lessThanOrEqualTo(260));
+        expect(nodes, lessThan(400000));
+      });
+    });
+
+    test('a 2 MB table payload finishes inside the timeout', () async {
+      final html = rounds(2 * 1024 * 1024 ~/ 41 + 1, payloads['table']!);
+      expect(html.length, greaterThan(2 * 1024 * 1024 - 1));
+      final s = Stopwatch()..start();
+      await service.analyzeAsync(
+        html,
+        WatchType.price,
+        timeout: const Duration(seconds: 10),
+      );
+      expect(s.elapsedMilliseconds, lessThan(10000));
+    });
+
+    test('the inline 32 KB table payload is bounded', () {
+      final html = rounds(700, payloads['table']!);
+      final s = Stopwatch()..start();
+      expect(() => service.analyze(html, WatchType.price), returnsNormally);
+      expect(s.elapsedMilliseconds, lessThan(3000));
+    });
+
+    test('legitimate pages are kept whole', () {
+      final cells = '<table>${'<tr><td><b>Name</td></tr>' * 5000}</table>';
+      expect(HtmlNestingGuard.cut(cells), cells);
+      final links =
+          '<table>${'<tr><td><a href=x>a</a></td><td><a href=y>b</a></td></tr>' * 3000}</table>';
+      expect(HtmlNestingGuard.cut(links, maxStartTags: 100000), links);
+      final paras = '<p><a><b>x</b></a></p>' * 5000;
+      expect(HtmlNestingGuard.cut(paras), paras);
+      final misnested = '<p><b>x</p></b>' * 50;
+      expect(HtmlNestingGuard.cut(misnested), misnested);
+      final icons = '<a><svg><use/></svg></a>' * 2000;
+      expect(HtmlNestingGuard.cut(icons), icons);
+      final around = '<b>${'<table><tr><td>x</td></tr></table>' * 50}</b>';
+      expect(HtmlNestingGuard.cut(around), around);
     });
   });
 }

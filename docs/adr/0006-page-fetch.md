@@ -35,3 +35,12 @@ new network package. Per request:
   17 x 20,000 = 340,000 nodes whatever the markup does, and the guard over-counts rather than under-counts where it
   differs from the parser. Pages over 32 KB are analysed in a killable isolate; smaller pages are inline and bounded
   by the same limits.
+- Formatting bookkeeping is conservative by construction. A formatting element is counted when it is pushed (at most three
+  identical tag-and-attribute pairs per level, like the parser's Noah's ark rule). The count goes down only when
+  `</name>` closes the guard's current node, or when the element was earlier popped by an unrelated end tag (an orphan the
+  parser then drops from its list) at the same marker level. Any other `</b>`, such as one behind a table, a cell or an
+  svg/math integration point, never decrements. Marker elements (td, th, caption, object, marquee, applet, template) open
+  a level; when one is popped, everything counted inside it is dropped, as the parser clears its list back to the marker.
+  Well-formed pages close the current node, so they are unaffected. Every mismatch over-counts, which only cuts earlier.
+- End tags can create nodes too (`</br>` makes a `<br>`, `</p>` makes an empty `<p>`), at about one node per 4 to 5 input
+  bytes, which is linear in the input size and added to the 340,000-node bound above.
