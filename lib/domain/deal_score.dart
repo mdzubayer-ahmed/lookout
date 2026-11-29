@@ -40,9 +40,13 @@ class DealScore {
     final vCents = _cents(v);
     final below = cents.where((c) => c < vCents).length;
 
+    // D is not limited to the window (SPEC 4.3): any earlier valued check.
     final earlierLower = [
-      for (final c in window)
-        if (c != latest && _cents(c.value!) < vCents) c.checkedAt,
+      for (final c in valued)
+        if (c != latest &&
+            c.checkedAt.isBefore(latest.checkedAt) &&
+            _cents(c.value!) < vCents)
+          c.checkedAt,
     ];
     final since = earlierLower.isEmpty
         ? valued.first.checkedAt
@@ -56,9 +60,11 @@ class DealScore {
       percentile: 100 * below / n,
       lowest: cents.first / 100,
       daysSinceLower: _wholeDays(since, now),
-      belowMedianPct: (100 * (medianHalfCents - 2 * vCents) / medianHalfCents)
-          .round(),
+      belowMedianPct: medianHalfCents == 0
+          ? null
+          : (100 * (medianHalfCents - 2 * vCents) / medianHalfCents).round(),
       isGoodDeal:
+          medianHalfCents > 0 &&
           n >= minChecks &&
           below * 100 <= 20 * n &&
           vCents * 20 <= 9 * medianHalfCents,

@@ -218,4 +218,24 @@ void main() {
     expect(s.why(), 'lowest price in 41 days and 23% below the 60-day median.');
     expect(s.notificationReason(), 'Lowest in 41 days, 23% below median');
   });
+
+  test('D looks past the window for an earlier lower check', () {
+    final s = DealScore.from([
+      at(day * 90, 200, 1),
+      at(day * 70, 50, 2),
+      for (var d = 50; d >= 1; d -= 7) at(day * d, 200, 10 + d),
+      at(Duration.zero, 100, 3),
+    ], now);
+    expect(s.daysSinceLower, 70);
+  });
+
+  test('values that round to 0 cents do not throw and are no deal', () {
+    final s = DealScore.from(series([0.001, 0.001, 0.001]), now);
+    expect(s.belowMedianPct, isNull);
+    expect(s.isGoodDeal, isFalse);
+    expect(s.why(), 'Not enough history yet (3 of 7 checks).');
+    final seven = DealScore.from(series(List.filled(7, 0.001)), now);
+    expect(seven.isGoodDeal, isFalse);
+    expect(seven.why(), isNotEmpty);
+  });
 }
