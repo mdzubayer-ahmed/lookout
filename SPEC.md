@@ -100,7 +100,7 @@ are no other routes.
   deal, Target met, On sale, Back in stock, Changed, Needs attention, Paused); line chart of the last 60
   days (price, tickets) with a dashed median line "median $169", a dotted target line "target $150" when
   there is a target, latest point marked; "Why: ..." (section 4.3); "Last check: today 8:12 a.m.";
-  "Source: product data · 46 checks"; "Check now" (filled), "Edit", "Pause" ("Resume" when paused).
+  "Source: product data · 46 checks" (checks in the 60-day window); "Check now" (filled), "Edit", "Pause" ("Resume" when paused).
 - Page watches: no chart; "Last change: <date>" instead.
 - Check now: runs one check now (same runner as the daily check), updates the screen, may alert. Edit:
   bottom sheet with title, alert kind, target value, Save, and "Delete watch" (confirm "Delete this watch
@@ -194,8 +194,11 @@ real deal"). Currency defaults to CAD.
 
 ### 4.3 Deal score (computed on every view and check, never stored)
 Inputs: the watch's checks with a value; v = the latest value; now.
-- Window = checks from the last 60 days; n = checks in the window (including the latest).
-- N = min(60, whole days since the first check), at least 1.
+- Whole days between two times = floor((later - earlier) / 24 h), on UTC instants (no calendar days, no
+  daylight-saving effect). Example: 41 days 23 h -> 41.
+- Window = checks with checkedAt >= now - 60 days (the edge is included); n = checks in the window
+  (including the latest).
+- N = min(60, whole days from the watch's first check to now), at least 1.
 - Median m of window values (even n: mean of the two middle values).
 - Today's percentile p = 100 x (window values strictly below v) / n.
 - Lowest = smallest window value.
@@ -281,9 +284,10 @@ Signed-in user: owner of "Concerts in St. John's", member of the other two board
 | MUN exam schedule page | page change; mun.ca page | "No change · 6 h ago" |
 | Winter tires 205/55R16 | price; good deal; status needsAttention | "! Needs attention" |
 
-- Sony details: $129.99 now, was $179.99 (Confirm value), "In stock · Ships to NL", target $150, 46
-  checks over the last 60 days, median $169.00, one check of $127.99 41 days ago and none below $129.99
-  since, last check today 8:12 a.m. -> "Good deal", "Why: lowest price in 41 days and 23% below the 60-day
+- Sony details: $129.99 now, was $179.99 (Confirm value), "In stock · Ships to NL", target $150, first
+  check 61 days ago (outside the window, so N = 60), 46 checks in the 60-day window, median $169.00, one
+  check of $127.99 41 whole days before now and none below $129.99 since, last check today 8:12 a.m. ->
+  n = 46, p = 100 x 1 / 46 = 2.2, P = round(23.08) = 23 -> "Good deal", "Why: lowest price in 41 days and 23% below the 60-day
   median.", "Source: product data · 46 checks".
 - Notifications: "Sony WH-1000XM5: $129.99" / "Lowest in 41 days, 23% below median" (now); "Board:
   Concerts in St. John's" / "Jazz night on sale. Seen by 3 members." (2 h); "Winter tires 205/55R16:

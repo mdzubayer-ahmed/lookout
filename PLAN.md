@@ -31,7 +31,8 @@ slice 11. Tick a slice only when its done-check passes and `bash ops/scripts/gat
   `pause`, `resume`, `edit`, `delete`).
 - Repositories: `WatchRepository` `watchAll()`, `watchOne(id)`, `update(id, title, condition)`,
   `setStatus(id, status)`, `delete(id)` (checks first); `CheckRepository` `forWatch(id, since)`,
-  `count(id)`. Fakes seeded with the four wireframe watches and Sony's 46 checks.
+  `count(id, since)`. Fakes seeded with the four wireframe watches and Sony's checks (one 61 days old,
+  46 in the 60-day window; SPEC.md section 6).
 - Tests: `watches_view_model_test` (All = 4, Needs attention = Winter tires only, pause -> "Paused",
   delete removes the watch and its checks); `watch_details_view_model_test` (not-found state).
 - Done: emulator shows the four wireframe cards; Sony details shows the chart with "median $169" and
@@ -257,7 +258,7 @@ met by slice 1-2 alone.
 | `test/routing/auth_gate_test.dart` | 1 | signed out -> Sign in; signed in -> Watches |
 | `test/ui/watches/watches_view_model_test.dart` | 2, 3 | All/Deals/Needs attention, pause/resume, delete |
 | `test/ui/watch_details/watch_details_view_model_test.dart` | 2, 3 | Why text, not-found, edit keeps type and link |
-| `test/domain/deal_score_test.dart` | 3 | Sony sample exact strings; n = 6 vs 7; flat prices; even-n median; p = 20 and v = 0.9 m inclusive; D < 7 drops "lowest"; above/at median; checks older than 60 days ignored; null values ignored; N < 60 label |
+| `test/domain/deal_score_test.dart` | 3 | Sony sample exact strings; n = 6 vs 7; flat prices; even-n median; p = 20 and v = 0.9 m inclusive; D < 7 drops "lowest"; above/at median; checks older than 60 days ignored; check at exactly now - 60 days included and 1 ms earlier excluded; whole days floor (41 d 23 h -> D = 41; first check 6 d 23 h ago -> N = 6); null values ignored; N < 60 label |
 | `test/data/page_fetch_service_test.dart` | 4 | http refused; 127.0.0.1, 10/8, 172.16/12, 192.168/16, 169.254/16, ::1, fc00::/7 refused; redirect to private refused; > 3 redirects; > 2 MB; timeout |
 | `test/data/extraction_service_test.dart` | 4 | JSON-LD Product/AggregateOffer/Event, microdata, text-only, prompt-injection text treated as data |
 | `test/domain/price_text_test.dart` | 4 | currency parsing, `appearsInPage` |
@@ -295,5 +296,10 @@ on sale; second board check the same day; board check update; member deleting a 
    "+ Add target" reuses screens 3-4 with `?board=`.
 3. Members are shown by a name typed when joining or creating a board; emails are never shown to others.
 4. A removed member can rejoin with the same code (no ban list or code rotation in v1).
-5. On the x86_64 emulator Settings shows "FunctionGemma 270M, ready" instead of the wireframe's "Qwen3
+5. Open, default kept until the owner decides: Share on Board details uses the Android share sheet
+   (`share_plus`, added in T10) rather than copying the code to the clipboard.
+6. Open, default kept until the owner decides: a board check on an onSale / backInStock target may have
+   a null value only when `inStock == false` (not on sale / out of stock); an on-sale or in-stock check
+   must carry a value (SPEC.md 4.6, rules in section 3).
+7. On the x86_64 emulator Settings shows "FunctionGemma 270M, ready" instead of the wireframe's "Qwen3
    0.6B, ready" (ADR-0001); the Pixel shows Qwen3 0.6B.
