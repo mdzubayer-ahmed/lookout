@@ -17,6 +17,7 @@ abstract final class HtmlNestingGuard {
     int maxDepth = 256,
     int maxFormatting = 16,
     int maxStartTags = 20000,
+    int maxSignatures = 32,
   }) {
     final n = html.length;
     final stack = <String>[];
@@ -29,6 +30,10 @@ abstract final class HtmlNestingGuard {
     // formatting elements does.
     final levels = <_Level>[_Level(-1, 0)];
     var formattingOpen = 0;
+    // Whole-document backstop: formatting signatures seen, never counted
+    // down, so mirroring errors cannot grow the parser's active list.
+    final signatures = <String, int>{};
+    var signatureTotal = 0;
 
     // Shortens the stack to [newLen]. Levels of popped markers are dropped
     // (their formatting elements are gone); formatting elements popped at
@@ -153,7 +158,14 @@ abstract final class HtmlNestingGuard {
               break;
             }
           }
-          if (!onStack) {
+          var boundary = false;
+          for (var k = stack.length - 1; k > level.index; k--) {
+            if (_scopeStops.contains(stack[k])) {
+              boundary = true;
+              break;
+            }
+          }
+          if (!onStack && !boundary) {
             // Popped earlier: the parser drops it from its list now.
             final at = level.orphans.lastIndexWhere((o) => o.$1 == name);
             if (at >= 0) {
@@ -161,8 +173,8 @@ abstract final class HtmlNestingGuard {
               level.keyCounts[key] = level.keyCounts[key]! - 1;
               formattingOpen--;
             }
-            continue;
           }
+          if (!onStack) continue;
         }
         final to = _end(stack, name);
         if (to != null) shrink(to);
@@ -170,6 +182,14 @@ abstract final class HtmlNestingGuard {
       }
       // Whatever the parser does, the page never builds a bigger tree.
       if (++startTags > maxStartTags) return html.substring(0, lt);
+      if (_formatting.contains(name) && name != 'a') {
+        final sig = '$name|${html.substring(nameEnd, j).trim()}';
+        final seen = signatures[sig] ?? 0;
+        if (seen < 3) {
+          signatures[sig] = seen + 1;
+          if (++signatureTotal > maxSignatures) return html.substring(0, lt);
+        }
+      }
       if (_void.contains(name)) continue;
       final foreign = (selfClose || _raw.contains(name)) && _inForeign(stack);
       if (selfClose && foreign) continue;
@@ -231,7 +251,13 @@ abstract final class HtmlNestingGuard {
   static int? _end(List<String> stack, String name) {
     final tableLike = _tableEnd.contains(name);
     if (tableLike || _scoped.contains(name)) {
-      final stops = tableLike ? _tableStops : _scopeStops;
+      final stops = tableLike
+          ? _tableStops
+          : name == 'li'
+          ? _listStops
+          : name == 'p'
+          ? _buttonStops
+          : _scopeStops;
       for (var k = stack.length - 1; k >= 0; k--) {
         if (stack[k] == name) return k;
         if (stops.contains(stack[k])) return null;
@@ -282,7 +308,17 @@ abstract final class HtmlNestingGuard {
     'table', 'tbody', 'thead', 'tfoot', 'tr', 'td', 'th', 'caption',
     'colgroup', //
   };
-  static const _tableStops = {'html', 'template'};
+  static const _tableStops = {'html', 'template', 'table'};
+  static const _listStops = {
+    'applet', 'caption', 'html', 'table', 'td', 'th', 'marquee', 'object',
+    'template', 'svg', 'math', 'mi', 'mo', 'mn', 'ms', 'mtext',
+    'annotation-xml', 'foreignobject', 'desc', 'title', 'ol', 'ul', //
+  };
+  static const _buttonStops = {
+    'applet', 'caption', 'html', 'table', 'td', 'th', 'marquee', 'object',
+    'template', 'svg', 'math', 'mi', 'mo', 'mn', 'ms', 'mtext',
+    'annotation-xml', 'foreignobject', 'desc', 'title', 'button', //
+  };
   static const _scopeStops = {
     'applet', 'caption', 'html', 'table', 'td', 'th', 'marquee', 'object',
     'template', 'svg', 'math', 'mi', 'mo', 'mn', 'ms', 'mtext',
