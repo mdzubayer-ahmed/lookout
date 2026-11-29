@@ -17,7 +17,8 @@ state is in `ops/state:STATE.md`.
 | T07 | feature/new-watch-ai | todo | T06 | on-device-ai-engineer, flutter-developer |
 | T08 | feature/on-device-llm | todo | T07 | on-device-ai-engineer, performance-engineer |
 | T09 | feature/daily-checks | todo | T05, T06 | flutter-developer, performance-engineer |
-| T10 | feature/boards | todo | T05 | flutter-developer |
+| T10 | feature/boards | done | T05 | flutter-developer |
+| T10b | feature/board-targets | todo | T06, T07, T09 | flutter-developer, security-specialist |
 | T11 | feature/settings | todo | T08, T09 | flutter-developer, security-specialist |
 | T12 | feature/firebase | blocked:H3,H6 | T10, T11 | firebase-engineer |
 | T13 | feature/rules | todo | T01 (tests), T12 (deploy, H7) | firebase-engineer, security-specialist |
@@ -82,6 +83,13 @@ Check now uses the same runner; unit tests for AlertPolicy.
 Create board, Board details (wireframe 8) with join code + share, targets, members, owner-only actions,
 member daily checks `uid_yyyy-MM-dd`, board alert needs two different members; tests for the two-member
 rule and join flow.
+
+**T10b board-targets** (split out of T10 in sprint S01; finishes PLAN slice 8). "+ Add target" through
+screens 3-4 with `?board=` (`BoardRepository.addTarget`); "Add my check" reads the value with the member's
+own T06 fetch (no copying other members' values); `BoardAlertRunner` in the T09 runner with dedupe through
+`SettingsRepository`; `evaluateAlerts()` called when Board details opens (drop `state.alerts`, computed
+twice today). Review follow-ups: onSale/backInStock after a day with no checks (pin with a policy test);
+Boards card counts must refresh with Firestore; Boards dialog errors survive card emissions.
 
 **T11 settings.** Settings screen (wireframe 9): quiet hours, repeat-after, model status/download/Wi-Fi
 only, Ticketmaster key saved with flutter_secure_storage (masked, never logged), account email, sign out;

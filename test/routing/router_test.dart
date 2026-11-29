@@ -62,8 +62,8 @@ void main() {
 
     router.go(Routes.board('b7'));
     await tester.pumpAndSettle();
-    expect(appBarTitle('Board details'), findsOneWidget);
-    expect(find.text('id: b7'), findsOneWidget);
+    // Boards are real now: an unknown id is "not a member".
+    expect(find.text('You are not a member of this board.'), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
   });
 
