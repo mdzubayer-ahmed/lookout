@@ -20,7 +20,8 @@ Do this, in order:
 2. Run `bash ops/scripts/cloud-setup.sh` (use a 600000 ms Bash timeout).
 3. Run `bash ops/scripts/lock.sh acquire`. If it exits with ANY non-zero code, print its message and end
    the session immediately without doing anything else.
-4. Continue the work from `.ops-state/STATE.md` and ops/BACKLOG.md as the runbook describes, delegating
+4. Read the owner's replies with `bash ops/scripts/pr.sh inbox 24` and act on them. Then continue the
+   work from `.ops-state/STATE.md` and ops/BACKLOG.md as the runbook describes, delegating
    to the subagents in .claude/agents and running independent agents in parallel.
 5. You may push only to `feature/*` branches and to `ops/state`. Never push to main; main changes only
    through pull requests that you merge with a merge commit via `bash ops/scripts/pr.sh merge <n>` after
