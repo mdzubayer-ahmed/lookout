@@ -86,8 +86,7 @@ class BoardDetailsScreen extends ConsumerWidget {
               child: ErrorBanner(
                 text: BoardCopy.detailsError,
                 actionLabel: BoardCopy.retry,
-                onAction: () =>
-                    ref.invalidate(boardDetailsViewModelProvider(boardId)),
+                onAction: vm.retry,
               ),
             ),
             BoardDetailsPhase.notMember => Padding(

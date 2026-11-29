@@ -373,6 +373,19 @@ class BoardDetailsViewModel extends Notifier<BoardDetailsState> {
     });
   }
 
+  /// Retry after a load error: reload every provider this board reads (they
+  /// keep their error, so invalidating only this view model is not enough).
+  void retry() {
+    final targets = ref.read(boardTargetsProvider(boardId)).value;
+    ref.invalidate(boardByIdProvider(boardId));
+    ref.invalidate(boardMembersProvider(boardId));
+    ref.invalidate(boardTargetsProvider(boardId));
+    for (final t in targets ?? const <BoardTarget>[]) {
+      ref.invalidate(boardChecksProvider((boardId: boardId, targetId: t.id)));
+    }
+    ref.invalidateSelf();
+  }
+
   /// Share the join text. True when it went to the clipboard.
   Future<bool> share() {
     final board = state.board;

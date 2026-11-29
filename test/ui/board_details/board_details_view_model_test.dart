@@ -203,4 +203,27 @@ void main() {
     expect(stateOf(c).phase, BoardDetailsPhase.ready);
     expect(await vm.removeTarget('t-jazz'), CommonCopy.noConnection);
   });
+
+  // Regression for B-T10-1: Retry used to invalidate only the view model,
+  // which re-read the providers that still held the error.
+  test('retry reloads the board providers and reaches ready', () async {
+    final flaky = FlakyOnceBoardRepository(fakes.repo);
+    final c = ProviderContainer(
+      overrides: fakes.overrides(as: flaky),
+      // Automatic retries already used up: the user sees the error.
+      retry: (_, _) => null,
+    );
+    addTearDown(c.dispose);
+    c.listen(boardDetailsViewModelProvider(bid), (_, _) {});
+    await settle();
+    expect(stateOf(c).phase, BoardDetailsPhase.error);
+
+    flaky.online = true;
+    final before = flaky.calls;
+    c.read(boardDetailsViewModelProvider(bid).notifier).retry();
+    await settle();
+
+    expect(flaky.calls, greaterThan(before));
+    expect(stateOf(c).phase, BoardDetailsPhase.ready);
+  });
 }

@@ -49,3 +49,22 @@ class FailingBoardRepository extends FakeBoardRepository {
   Future<void> removeTarget(String boardId, String targetId) =>
       Future.error(_down);
 }
+
+/// board() fails while [online] is false (an outage that has ended by the
+/// time the user taps Retry). [calls] counts subscriptions.
+class FlakyOnceBoardRepository extends FakeBoardRepository {
+  FlakyOnceBoardRepository(FakeBoardRepository base)
+    : super(uid: base.uid, data: base.data);
+
+  int calls = 0;
+  bool online = false;
+
+  @override
+  Stream<Board?> board(String boardId) {
+    calls++;
+    if (!online) {
+      return Stream.error(const BoardRepositoryException(BoardError.network));
+    }
+    return super.board(boardId);
+  }
+}
