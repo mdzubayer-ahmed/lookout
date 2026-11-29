@@ -6,12 +6,31 @@ typedef ParsedPrice = ({double value, String currency});
 /// Accepts "$1,299.99", "CA$129", "C$ 79", "US$5", "129,99 $", "129.99 CAD".
 /// A bare "$" means CAD (SPEC 4.1). Amounts outside (0, 100000) are ignored.
 abstract final class PriceText {
+  // Every repetition is bounded so a hostile run such as "111 111 111 ..."
+  // is scanned in linear time (SEC-1).
   static final RegExp _price = RegExp(
     r'(?:(?<pc>CA\$|C\$|US\$|CAD|USD|EUR|GBP|\$|€|£)\s?'
-    r'(?<pn>\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?))'
-    r'|(?:(?<![\d.,])(?<sn>\d{1,3}(?:[.\s]\d{3})*,\d{2}|\d+(?:\.\d{1,2})?)'
+    r'(?<pn>\d{1,3}(?:\s\d{3}){0,4},\d{2}(?!\d)'
+    r'|\d{1,3}(?:,\d{3}){1,5}(?:\.\d{1,2})?|\d{1,12}(?:\.\d{1,2})?))'
+    r'|(?:(?<![\d.,])'
+    r'(?<sn>\d{1,3}(?:[.\s]\d{3}){0,4},\d{2}|\d{1,3}(?:\s\d{3}){1,4}'
+    r'|\d{1,12}(?:\.\d{1,2})?)'
     r'\s?(?<sc>\$|€|£|CAD|USD|EUR|GBP)(?![\w$]))',
   );
+
+  static final RegExp _commaDecimal = RegExp(r'^\d{1,3}(?:\s\d{3})*,\d{2}$');
+  static final RegExp _groupSeparator = RegExp(r'[.\s]');
+
+  /// Longest text a single call scans; longer input is cut (SEC-1).
+  static const maxScan = 4 * 1024 * 1024;
+
+  /// [value] in whole cents, or null if it is not finite or outside
+  /// (0, 100000). Checked before multiplying so no value can overflow.
+  static int? toCents(double value) {
+    if (!value.isFinite || value <= 0 || value >= 100000) return null;
+    final cents = (value * 100).round();
+    return cents > 0 ? cents : null;
+  }
 
   static String _code(String symbol) => switch (symbol) {
     'US\$' || 'USD' => 'USD',
@@ -25,28 +44,35 @@ abstract final class PriceText {
     final String raw;
     final String symbol;
     if (prefix != null) {
-      raw = m.namedGroup('pn')!.replaceAll(',', '');
+      final n = m.namedGroup('pn')!;
+      raw = _commaDecimal.hasMatch(n)
+          ? n.replaceAll(_groupSeparator, '').replaceAll(',', '.')
+          : n.replaceAll(',', '');
       symbol = prefix;
     } else {
       var s = m.namedGroup('sn')!;
       if (s.contains(',')) {
-        s = s.replaceAll(RegExp(r'[.\s]'), '').replaceAll(',', '.');
+        s = s.replaceAll(_groupSeparator, '').replaceAll(',', '.');
+      } else if (RegExp(r'\s').hasMatch(s)) {
+        s = s.replaceAll(_groupSeparator, '');
       }
       raw = s;
       symbol = m.namedGroup('sc')!;
     }
     final v = double.tryParse(raw);
-    if (v == null || !v.isFinite) return null;
-    final cents = (v * 100).round();
-    if (cents <= 0 || cents >= 100000 * 100) return null;
+    final cents = v == null ? null : toCents(v);
+    if (cents == null) return null;
     return (value: cents / 100, currency: _code(symbol));
   }
+
+  static String _bounded(String t) =>
+      t.length <= maxScan ? t : t.substring(0, maxScan);
 
   /// Like [findAll], with each price's [start, end) offsets in the text.
   static List<({ParsedPrice price, int start, int end})> findAllWithOffsets(
     String visibleText,
   ) => [
-    for (final m in _price.allMatches(visibleText))
+    for (final m in _price.allMatches(_bounded(visibleText)))
       if (_fromMatch(m) case final p?) (price: p, start: m.start, end: m.end),
   ];
 
@@ -58,13 +84,21 @@ abstract final class PriceText {
 
   /// Every price in [visibleText], in reading order.
   static List<ParsedPrice> findAll(String visibleText) => [
-    for (final m in _price.allMatches(visibleText)) ?_fromMatch(m),
+    for (final m in _price.allMatches(_bounded(visibleText))) ?_fromMatch(m),
   ];
+
+  /// The set of every price in [visibleText], in whole cents. Build it once
+  /// per page and test candidates with [Set.contains].
+  static Set<int> centsIn(String visibleText) => {
+    for (final m in _price.allMatches(_bounded(visibleText)))
+      if (_fromMatch(m) case final p?) toCents(p.value)!,
+  };
 
   /// True only when [value] is written in [visibleText] as a price, to the
   /// cent. Guards against model or JSON-LD numbers the user cannot see.
+  /// For many values, build [centsIn] once instead.
   static bool appearsInPage(double value, String visibleText) {
-    final cents = (value * 100).round();
-    return findAll(visibleText).any((p) => (p.value * 100).round() == cents);
+    final cents = toCents(value);
+    return cents != null && centsIn(visibleText).contains(cents);
   }
 }

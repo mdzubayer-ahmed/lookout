@@ -61,4 +61,38 @@ void main() {
       expect(PriceText.appearsInPage(129.99, 'Item 129.99 units'), isFalse);
     });
   });
+
+  group('PriceText hostile and regional input', () {
+    test('a 308-digit amount is ignored, not thrown (B13)', () {
+      final text = 'Now \$${'9' * 308}';
+      expect(() => PriceText.findAll(text), returnsNormally);
+      expect(PriceText.findAll(text), isEmpty);
+      expect(PriceText.toCents(1e307), isNull);
+      expect(PriceText.toCents(double.infinity), isNull);
+      expect(PriceText.appearsInPage(1e307, r'$129.99'), isFalse);
+    });
+
+    test('200 KB of "111 " is scanned in linear time (SEC-1)', () {
+      final text = '111 ' * 50000;
+      final s = Stopwatch()..start();
+      expect(PriceText.centsIn(text), isEmpty);
+      expect(s.elapsedMilliseconds, lessThan(200));
+      expect(PriceText.findAll(text), isEmpty);
+    });
+
+    test('space thousands without cents and with comma cents (B19)', () {
+      expect(PriceText.parse('Prix : 1 299 \$')?.value, 1299);
+      expect(PriceText.parse('CA\$ 1 299,00')?.value, 1299);
+      expect(PriceText.parse('1 299,00 \$')?.value, 1299);
+      expect(PriceText.parse('12,50 \$')?.value, 12.5);
+      expect(PriceText.parse('129 \$')?.value, 129);
+    });
+
+    test('centsIn collects every price once', () {
+      expect(PriceText.centsIn(r'Was $179.99 now $129.99 or $129.99'), {
+        17999,
+        12999,
+      });
+    });
+  });
 }
