@@ -26,7 +26,8 @@ abstract class WatchRepository {
     required Condition condition,
   });
 
-  /// Pause, Resume, or Needs attention.
+  /// Pause, Resume, or Needs attention. Pausing records the previous status
+  /// in [Watch.statusBeforePause]; any other status clears it.
   Future<void> setStatus(String id, WatchStatus status);
 
   /// Deletes the watch's checks first, then the watch.

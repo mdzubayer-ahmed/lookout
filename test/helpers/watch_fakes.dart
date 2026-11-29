@@ -19,7 +19,8 @@ class WatchFakes {
     );
   }
 
-  final DateTime now;
+  /// The test clock; move it to simulate time passing.
+  DateTime now;
   late final FakeCheckRepository checks;
   late final FakeWatchRepository watches;
   final auth = FakeAuthRepository(signedInEmail: 'ana@mun.ca');

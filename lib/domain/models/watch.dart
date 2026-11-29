@@ -18,6 +18,7 @@ class Watch {
     this.lastValue,
     this.lastInStock,
     this.lastChangedAt,
+    this.statusBeforePause,
   });
 
   final String id;
@@ -40,6 +41,10 @@ class Watch {
   /// Page watches: time of the last change.
   final DateTime? lastChangedAt;
 
+  /// While paused: the status to restore on Resume (active or
+  /// needsAttention), so pausing never clears Needs attention.
+  final WatchStatus? statusBeforePause;
+
   /// The target is met now: a belowTarget watch whose latest value is at or
   /// below its threshold (SPEC 4.5).
   bool get targetMet {
@@ -51,22 +56,30 @@ class Watch {
         v <= t;
   }
 
-  Watch copyWith({String? title, Condition? condition, WatchStatus? status}) =>
-      Watch(
-        id: id,
-        type: type,
-        title: title ?? this.title,
-        sourceUrl: sourceUrl,
-        sourceKind: sourceKind,
-        locator: locator,
-        condition: condition ?? this.condition,
-        status: status ?? this.status,
-        createdAt: createdAt,
-        lastCheckedAt: lastCheckedAt,
-        lastValue: lastValue,
-        lastInStock: lastInStock,
-        lastChangedAt: lastChangedAt,
-      );
+  /// [statusBeforePause] is a thunk so it can be set back to null.
+  Watch copyWith({
+    String? title,
+    Condition? condition,
+    WatchStatus? status,
+    WatchStatus? Function()? statusBeforePause,
+  }) => Watch(
+    id: id,
+    type: type,
+    title: title ?? this.title,
+    sourceUrl: sourceUrl,
+    sourceKind: sourceKind,
+    locator: locator,
+    condition: condition ?? this.condition,
+    status: status ?? this.status,
+    createdAt: createdAt,
+    lastCheckedAt: lastCheckedAt,
+    lastValue: lastValue,
+    lastInStock: lastInStock,
+    lastChangedAt: lastChangedAt,
+    statusBeforePause: statusBeforePause == null
+        ? this.statusBeforePause
+        : statusBeforePause(),
+  );
 
   @override
   String toString() => 'Watch($id, ${type.name}, ${status.name})';

@@ -24,6 +24,111 @@ void main() {
     return container.read(watchDetailsViewModelProvider(id));
   }
 
+  group('the 60-day window follows the clock', () {
+    Future<WatchDetailsState> openAndClose(String id) async {
+      final sub = container.listen(
+        watchDetailsViewModelProvider(id),
+        (_, _) {},
+      );
+      await container.read(watchByIdProvider(id).future);
+      await container.read(windowChecksProvider(id).future);
+      final state = container.read(watchDetailsViewModelProvider(id));
+      sub.close();
+      // Let autoDispose drop the providers.
+      await Future<void>.delayed(Duration.zero);
+      return state;
+    }
+
+    test(
+      'reopening after 3 days counts only checks still in the window',
+      () async {
+        expect(
+          (await openAndClose(SampleData.sonyId)).source,
+          'Source: product data · 46 checks',
+        );
+        fakes.now = fakes.now.add(const Duration(days: 3));
+        final later = await openAndClose(SampleData.sonyId);
+        // Checks 59 and 58 days before the latest leave the window
+        // (there is none 57 days before it).
+        expect(later.source, 'Source: product data · 44 checks');
+        expect(later.chart!.points, hasLength(44));
+        expect(later.lastCheck, 'Last check: Nov 29 8:12 a.m.');
+      },
+    );
+
+    test('reopening after 4 days drops three checks', () async {
+      await openAndClose(SampleData.sonyId);
+      fakes.now = fakes.now.add(const Duration(days: 4));
+      expect(
+        (await openAndClose(SampleData.sonyId)).source,
+        'Source: product data · 43 checks',
+      );
+    });
+
+    test('"today" becomes "yesterday" after midnight', () async {
+      await openAndClose(SampleData.sonyId);
+      fakes.now = fakes.now.add(const Duration(days: 1));
+      expect(
+        (await openAndClose(SampleData.sonyId)).lastCheck,
+        'Last check: yesterday 8:12 a.m.',
+      );
+    });
+
+    test('an open screen narrows the window on its next rebuild', () async {
+      await load(SampleData.sonyId);
+      fakes.now = fakes.now.add(const Duration(days: 3));
+      // Any change (here a pause) rebuilds with the current clock.
+      await container
+          .read(watchDetailsViewModelProvider(SampleData.sonyId).notifier)
+          .pause();
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        container.read(watchDetailsViewModelProvider(SampleData.sonyId)).source,
+        'Source: product data · 44 checks',
+      );
+    });
+  });
+
+  test('Resume restores Needs attention instead of clearing it', () async {
+    await load(SampleData.tiresId);
+    final vm = container.read(
+      watchDetailsViewModelProvider(SampleData.tiresId).notifier,
+    );
+    await vm.pause();
+    await Future<void>.delayed(Duration.zero);
+    var state = container.read(
+      watchDetailsViewModelProvider(SampleData.tiresId),
+    );
+    expect(state.isPaused, isTrue);
+
+    await container
+        .read(watchDetailsViewModelProvider(SampleData.tiresId).notifier)
+        .resume();
+    await Future<void>.delayed(Duration.zero);
+    state = container.read(watchDetailsViewModelProvider(SampleData.tiresId));
+    expect(state.needsAttention, isTrue);
+    expect(state.watch!.statusBeforePause, isNull);
+  });
+
+  test('Resume of an active watch returns it to active', () async {
+    await load(SampleData.sonyId);
+    await container
+        .read(watchDetailsViewModelProvider(SampleData.sonyId).notifier)
+        .pause();
+    await Future<void>.delayed(Duration.zero);
+    await container
+        .read(watchDetailsViewModelProvider(SampleData.sonyId).notifier)
+        .resume();
+    await Future<void>.delayed(Duration.zero);
+    expect(
+      container
+          .read(watchDetailsViewModelProvider(SampleData.sonyId))
+          .watch!
+          .status,
+      WatchStatus.active,
+    );
+  });
+
   test('an unknown id is the not-found state', () async {
     final state = await load('no-such-watch');
     expect(state.phase, DetailsPhase.notFound);

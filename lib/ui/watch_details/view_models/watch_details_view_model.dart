@@ -1,3 +1,4 @@
+import 'package:characters/characters.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/repositories/repository_providers.dart';
@@ -8,7 +9,7 @@ import '../../../domain/models/enums.dart';
 import '../../../domain/models/watch.dart';
 import '../../../domain/price_stats.dart';
 import '../../core/watch_presentation.dart';
-import '../../sign_in/view_models/sign_in_view_model.dart' show SignInCopy;
+import '../../core/common_copy.dart';
 
 /// The chart window (SPEC 4.3): checks with checkedAt >= now - 60 days.
 const chartWindow = Duration(days: 60);
@@ -108,19 +109,20 @@ String sourceLabel(SourceKind kind) => switch (kind) {
   SourceKind.locator => 'page text',
 };
 
-/// One watch, live (null once deleted or unknown).
-final watchByIdProvider = StreamProvider.family<Watch?, String>(
+/// One watch, live (null once deleted or unknown). Disposed when the screen
+/// closes, so reopening it reads afresh.
+final watchByIdProvider = StreamProvider.autoDispose.family<Watch?, String>(
   (ref, id) => ref.watch(watchRepositoryProvider).watchOne(id),
 );
 
-/// The watch's checks in the 60-day window, live.
-final windowChecksProvider = StreamProvider.family<List<Check>, String>((
-  ref,
-  id,
-) {
-  final since = ref.read(clockProvider)().subtract(chartWindow);
-  return ref.watch(checkRepositoryProvider).forWatch(id, since: since);
-});
+/// The watch's checks in the 60-day window, live. The window start comes
+/// from the clock each time the provider builds; the view model narrows it
+/// again on every build, so a long-open screen never counts stale checks.
+final windowChecksProvider = StreamProvider.autoDispose
+    .family<List<Check>, String>((ref, id) {
+      final since = ref.watch(clockProvider)().subtract(chartWindow);
+      return ref.watch(checkRepositoryProvider).forWatch(id, since: since);
+    });
 
 /// Watch details view model: the watch, its checks, Pause, Resume, Edit
 /// and Delete (SPEC screen 5).
@@ -145,16 +147,25 @@ class WatchDetailsViewModel extends Notifier<WatchDetailsState> {
     if (list == null) {
       return const WatchDetailsState(phase: DetailsPhase.loading);
     }
-    return _ready(w, list, ref.read(clockProvider)());
+    return _ready(w, list, ref.watch(clockProvider)());
   }
 
-  static WatchDetailsState _ready(Watch w, List<Check> checks, DateTime now) {
+  static WatchDetailsState _ready(
+    Watch w,
+    List<Check> allChecks,
+    DateTime now,
+  ) {
     final p = WatchPresentation(w, now: now);
+    final start = now.subtract(chartWindow);
+    // The edge is included (SPEC 4.3).
+    final checks = [
+      for (final c in allChecks)
+        if (!c.checkedAt.isBefore(start)) c,
+    ];
     final valued = [
       for (final c in checks)
         if (c.value != null) c,
     ];
-    final start = now.subtract(chartWindow);
 
     ChartData? chart;
     String? why;
@@ -224,7 +235,7 @@ class WatchDetailsViewModel extends Notifier<WatchDetailsState> {
       await action();
       return null;
     } on WatchRepositoryException {
-      return SignInCopy.noConnection;
+      return CommonCopy.noConnection;
     }
   }
 
@@ -232,9 +243,15 @@ class WatchDetailsViewModel extends Notifier<WatchDetailsState> {
   Future<String?> pause() =>
       _run(() => _watches.setStatus(watchId, WatchStatus.paused));
 
-  /// Resume a paused watch.
-  Future<String?> resume() =>
-      _run(() => _watches.setStatus(watchId, WatchStatus.active));
+  /// Resume a paused watch: back to the status it had before the pause, so
+  /// a Needs attention watch stays that way until a check reads its value
+  /// again (SPEC 4.4).
+  Future<String?> resume() => _run(
+    () => _watches.setStatus(
+      watchId,
+      state.watch?.statusBeforePause ?? WatchStatus.active,
+    ),
+  );
 
   /// Edit sheet Save. Type and link cannot change. [threshold] is kept only
   /// for [ConditionKind.belowTarget].
@@ -258,22 +275,29 @@ class WatchDetailsViewModel extends Notifier<WatchDetailsState> {
   Future<String?> delete() => _run(() => _watches.delete(watchId));
 }
 
-final watchDetailsViewModelProvider =
-    NotifierProvider.family<WatchDetailsViewModel, WatchDetailsState, String>(
+final watchDetailsViewModelProvider = NotifierProvider.autoDispose
+    .family<WatchDetailsViewModel, WatchDetailsState, String>(
       WatchDetailsViewModel.new,
     );
 
 /// Edit sheet validation (SPEC 4.7): title 1-80 chars; a target is a number
 /// > 0 and < 100000, required for belowTarget.
 abstract final class WatchEditRules {
+  /// Counts user-perceived characters, as the field's maxLength does.
   static bool validTitle(String title) {
-    final t = title.trim();
-    return t.isNotEmpty && t.length <= 80;
+    final length = title.trim().characters.length;
+    return length >= 1 && length <= maxTitleLength;
   }
 
+  static const maxTitleLength = 80;
+
+  /// The target rounded to cents, or null unless 0 < cents < 100000 after
+  /// rounding (so '0.001' and '99999.999' are rejected).
   static double? parseTarget(String text) {
     final v = double.tryParse(text.trim().replaceFirst(r'$', ''));
-    return v != null && v > 0 && v < 100000 ? v : null;
+    if (v == null || !v.isFinite) return null;
+    final cents = (v * 100).round();
+    return cents > 0 && cents < 100000 * 100 ? cents / 100 : null;
   }
 
   static bool valid(String title, ConditionKind kind, String target) =>

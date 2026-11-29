@@ -75,7 +75,17 @@ class FakeWatchRepository implements WatchRepository {
 
   @override
   Future<void> setStatus(String id, WatchStatus status) async {
-    _watches[id] = _require(id).copyWith(status: status);
+    final watch = _require(id);
+    // Remember what Resume should restore; forget it on leaving paused.
+    final before = status == WatchStatus.paused
+        ? (watch.status == WatchStatus.paused
+              ? watch.statusBeforePause
+              : watch.status)
+        : null;
+    _watches[id] = watch.copyWith(
+      status: status,
+      statusBeforePause: () => before,
+    );
     _changes.add(null);
   }
 

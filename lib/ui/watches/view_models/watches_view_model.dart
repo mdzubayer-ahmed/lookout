@@ -65,8 +65,12 @@ class WatchesState {
 /// The selected chip. Kept apart from [WatchesViewModel] because Riverpod
 /// recreates a notifier whenever the watch list changes.
 class WatchFilterNotifier extends Notifier<WatchFilter> {
+  /// Back to All whenever the signed-in account changes.
   @override
-  WatchFilter build() => WatchFilter.all;
+  WatchFilter build() {
+    ref.watch(currentUidProvider);
+    return WatchFilter.all;
+  }
 
   void select(WatchFilter filter) => state = filter;
 }
@@ -92,7 +96,7 @@ class WatchesViewModel extends Notifier<WatchesState> {
     final list = watches.value;
     if (list == null) return WatchesState(filter: filter, loading: true);
 
-    final now = ref.read(clockProvider)();
+    final now = ref.watch(clockProvider)();
     final cards = [
       for (final watch in list)
         if (_matches(filter, WatchPresentation(watch, now: now)))

@@ -121,6 +121,30 @@ void main() {
     expect(fakes.checks.all, isNotEmpty);
   });
 
+  test('the filter resets to All when the account changes', () async {
+    await settled();
+    vm().select(WatchFilter.needsAttention);
+    expect(
+      container.read(watchesViewModelProvider).filter,
+      WatchFilter.needsAttention,
+    );
+    await fakes.auth.signOut();
+    await Future<void>.delayed(Duration.zero);
+    container.read(watchesViewModelProvider);
+    await Future<void>.delayed(Duration.zero);
+    expect(container.read(watchesViewModelProvider).filter, WatchFilter.all);
+  });
+
+  test('card ages use the clock at each rebuild', () async {
+    var state = await settled();
+    expect(state.cards[2].statusLine, 'No change · 6 h ago');
+    fakes.now = fakes.now.add(const Duration(hours: 2));
+    vm().select(WatchFilter.all); // any rebuild
+    container.invalidate(watchesViewModelProvider);
+    state = container.read(watchesViewModelProvider);
+    expect(state.cards[2].statusLine, 'No change · 8 h ago');
+  });
+
   test('no watches shows the SPEC empty text for each filter', () async {
     final empty = WatchFakes(seeded: false);
     final c = ProviderContainer(overrides: empty.overrides);
