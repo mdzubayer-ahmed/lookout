@@ -1,0 +1,247 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../data/repositories/repository_providers.dart';
+import '../../../data/repositories/source_providers.dart';
+import '../../../data/repositories/source_repository.dart';
+import '../../../data/repositories/watch_repository.dart';
+import '../../../domain/models/candidate.dart';
+import '../../../domain/models/enums.dart';
+import '../../../domain/models/source_read.dart';
+import '../../../domain/models/watch.dart';
+import '../../core/common_copy.dart';
+import '../../core/pending_draft.dart';
+import '../confirm_copy.dart';
+
+/// What Confirm value shows.
+enum ConfirmPhase { loading, ready, noCandidates, failed, saving, saved }
+
+/// Which button the screen has (SPEC 2.4 Modes).
+enum ConfirmMode { newWatch, again, board }
+
+/// The route's query: `?watch=` and `?board=`.
+typedef ConfirmArgs = ({String? watchId, String? boardId});
+
+/// The sheet and the highlight never list more than this many values.
+const maxShownCandidates = 8;
+
+class ConfirmValueState {
+  const ConfirmValueState({
+    this.phase = ConfirmPhase.loading,
+    this.mode = ConfirmMode.newWatch,
+    this.type = WatchType.price,
+    this.title = '',
+    this.candidates = const [],
+    this.selected = 0,
+    this.errorText,
+    this.savedWatchId,
+  });
+
+  final ConfirmPhase phase;
+  final ConfirmMode mode;
+  final WatchType type;
+
+  /// The watch card's title (not page text).
+  final String title;
+
+  /// Verified candidates only, best first, at most [maxShownCandidates].
+  final List<Candidate> candidates;
+
+  /// Index of the highlighted candidate.
+  final int selected;
+
+  /// The reason line under the page error, or the save error.
+  final String? errorText;
+  final String? savedWatchId;
+
+  /// The first (best) candidate.
+  Candidate? get top => candidates.isEmpty ? null : candidates.first;
+
+  /// The candidate shown highlighted, or null when there is none.
+  Candidate? get highlighted => selected >= 0 && selected < candidates.length
+      ? candidates[selected]
+      : null;
+
+  ConfirmValueState copyWith({
+    ConfirmPhase? phase,
+    List<Candidate>? candidates,
+    int? selected,
+    String? Function()? errorText,
+    String? savedWatchId,
+  }) => ConfirmValueState(
+    phase: phase ?? this.phase,
+    mode: mode,
+    type: type,
+    title: title,
+    candidates: candidates ?? this.candidates,
+    selected: selected ?? this.selected,
+    errorText: errorText == null ? this.errorText : errorText(),
+    savedWatchId: savedWatchId ?? this.savedWatchId,
+  );
+
+  ConfirmValueState _with({
+    required ConfirmPhase phase,
+    ConfirmMode? mode,
+    WatchType? type,
+    String? title,
+    String? errorText,
+    List<Candidate> candidates = const [],
+  }) => ConfirmValueState(
+    phase: phase,
+    mode: mode ?? this.mode,
+    type: type ?? this.type,
+    title: title ?? this.title,
+    candidates: candidates,
+    errorText: errorText,
+  );
+}
+
+/// Confirm value view model (SPEC screen 4): opens the page, lists verified
+/// candidates, moves the highlight, and saves.
+class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
+  ConfirmValueViewModel(this.args);
+
+  final ConfirmArgs args;
+  int _loadId = 0;
+
+  @override
+  ConfirmValueState build() => ConfirmValueState(
+    mode: args.watchId != null
+        ? ConfirmMode.again
+        : args.boardId != null
+        ? ConfirmMode.board
+        : ConfirmMode.newWatch,
+  );
+
+  /// Opens the page and fills the candidates. Safe to call again (Try again).
+  Future<void> load() async {
+    final id = ++_loadId;
+    state = state._with(phase: ConfirmPhase.loading);
+    final String url;
+    final WatchType type;
+    final String title;
+    if (args.watchId != null) {
+      final watch = await _watchOnce(args.watchId!);
+      if (id != _loadId) return;
+      if (watch == null) {
+        state = state._with(
+          phase: ConfirmPhase.failed,
+          errorText: CommonCopy.noConnection,
+        );
+        return;
+      }
+      (url, type, title) = (watch.sourceUrl, watch.type, watch.title);
+    } else if (args.boardId != null) {
+      state = state._with(
+        phase: ConfirmPhase.failed,
+        errorText: ConfirmCopy.boardsLater,
+      );
+      return;
+    } else {
+      final draft = ref.read(pendingDraftProvider);
+      if (draft == null) {
+        state = state._with(
+          phase: ConfirmPhase.failed,
+          errorText: ConfirmCopy.nothingToConfirm,
+        );
+        return;
+      }
+      (url, type, title) = (draft.sourceUrl, draft.type, draft.title);
+    }
+    final result = await ref
+        .read(sourceRepositoryProvider)
+        .candidates(url, type);
+    if (id != _loadId) return;
+    switch (result) {
+      case CandidatesFound(:final candidates):
+        // A value not written in the page is never offered, let alone
+        // highlighted (SPEC 2.4).
+        final shown = [
+          for (final c in candidates)
+            if (c.inPage) c,
+        ].take(maxShownCandidates).toList();
+        state = shown.isEmpty
+            ? state._with(
+                phase: ConfirmPhase.noCandidates,
+                type: type,
+                title: title,
+              )
+            : state._with(
+                phase: ConfirmPhase.ready,
+                type: type,
+                title: title,
+                candidates: shown,
+              );
+      case CandidatesFailed(:final reason):
+        state = reason == SourceFailure.noCandidates
+            ? state._with(
+                phase: ConfirmPhase.noCandidates,
+                type: type,
+                title: title,
+              )
+            : state._with(
+                phase: ConfirmPhase.failed,
+                type: type,
+                title: title,
+                errorText: ConfirmCopy.reason(reason),
+              );
+    }
+  }
+
+  Future<Watch?> _watchOnce(String id) async {
+    try {
+      return await ref.read(watchRepositoryProvider).watchOne(id).first;
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Moves the highlight to candidate [index] (Pick another value).
+  void pick(int index) {
+    if (state.phase != ConfirmPhase.ready) return;
+    if (index < 0 || index >= state.candidates.length) return;
+    state = state.copyWith(selected: index, errorText: () => null);
+  }
+
+  /// "Yes, ...": saves the highlighted candidate for the current mode.
+  Future<void> save() async {
+    final c = state.highlighted;
+    if (state.phase != ConfirmPhase.ready || c == null) return;
+    state = state.copyWith(phase: ConfirmPhase.saving, errorText: () => null);
+    final repo = ref.read(watchRepositoryProvider);
+    try {
+      final String savedId;
+      if (args.watchId != null) {
+        await repo.updateLocator(
+          args.watchId!,
+          c.sourceKind,
+          c.locator,
+          value: c.value,
+          inStock: c.inStock,
+        );
+        savedId = args.watchId!;
+      } else {
+        final draft = ref.read(pendingDraftProvider);
+        if (draft == null) {
+          state = state.copyWith(
+            phase: ConfirmPhase.ready,
+            errorText: () => ConfirmCopy.nothingToConfirm,
+          );
+          return;
+        }
+        savedId = await repo.create(draft, c);
+        ref.read(pendingDraftProvider.notifier).set(null);
+      }
+      state = state.copyWith(phase: ConfirmPhase.saved, savedWatchId: savedId);
+    } on WatchRepositoryException {
+      state = state.copyWith(
+        phase: ConfirmPhase.ready,
+        errorText: () => CommonCopy.noConnection,
+      );
+    }
+  }
+}
+
+final confirmValueViewModelProvider = NotifierProvider.autoDispose
+    .family<ConfirmValueViewModel, ConfirmValueState, ConfirmArgs>(
+      ConfirmValueViewModel.new,
+    );

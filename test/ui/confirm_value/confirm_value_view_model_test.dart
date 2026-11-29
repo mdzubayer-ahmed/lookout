@@ -1,0 +1,274 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lookout/data/repositories/fake_source_repository.dart';
+import 'package:lookout/data/repositories/sample_data.dart';
+import 'package:lookout/data/repositories/source_providers.dart';
+import 'package:lookout/domain/models/candidate.dart';
+import 'package:lookout/domain/models/condition.dart';
+import 'package:lookout/domain/models/enums.dart';
+import 'package:lookout/domain/models/locator.dart';
+import 'package:lookout/domain/models/source_read.dart';
+import 'package:lookout/domain/models/watch_draft.dart';
+import 'package:lookout/ui/confirm_value/confirm_copy.dart';
+import 'package:lookout/ui/confirm_value/view_models/confirm_value_view_model.dart';
+import 'package:lookout/ui/core/common_copy.dart';
+import 'package:lookout/ui/core/pending_draft.dart';
+
+import '../../helpers/watch_fakes.dart';
+
+const draft = WatchDraft(
+  type: WatchType.price,
+  title: 'Sony WH-1000XM5',
+  sourceUrl: 'https://shop.example/sony',
+  condition: Condition(kind: ConditionKind.goodDeal),
+);
+
+Candidate cand(int n, double v, {bool inPage = true}) => Candidate(
+  number: n,
+  value: v,
+  currency: 'CAD',
+  sourceKind: SourceKind.locator,
+  locator: Locator(path: 'html>body>p', index: n),
+  context: 'ctx $n',
+  inPage: inPage,
+);
+
+void main() {
+  late WatchFakes fakes;
+  late FakeSourceRepository source;
+  late ProviderContainer container;
+
+  ProviderContainer make() {
+    final c = ProviderContainer(
+      overrides: [
+        ...fakes.overrides,
+        sourceRepositoryProvider.overrideWithValue(source),
+      ],
+    );
+    addTearDown(c.dispose);
+    return c;
+  }
+
+  setUp(() {
+    fakes = WatchFakes();
+    source = FakeSourceRepository();
+    container = make();
+  });
+
+  const newArgs = (watchId: null, boardId: null);
+  ConfirmValueState read(ConfirmArgs a) =>
+      container.read(confirmValueViewModelProvider(a));
+  ConfirmValueViewModel vm(ConfirmArgs a) =>
+      container.read(confirmValueViewModelProvider(a).notifier);
+
+  group('load', () {
+    test('new mode: Sony candidates, top highlighted', () async {
+      container.read(pendingDraftProvider.notifier).set(draft);
+      final sub = container.listen(
+        confirmValueViewModelProvider(newArgs),
+        (_, _) {},
+      );
+      addTearDown(sub.close);
+      expect(sub.read().phase, ConfirmPhase.loading);
+      await vm(newArgs).load();
+      final s = sub.read();
+      expect(s.phase, ConfirmPhase.ready);
+      expect(s.mode, ConfirmMode.newWatch);
+      expect(s.title, 'Sony WH-1000XM5');
+      expect(s.top?.value, 129.99);
+      expect(s.highlighted, s.top);
+      expect(source.requested, ['https://shop.example/sony']);
+    });
+
+    test('again mode reads url and type from the watch', () async {
+      final args = (watchId: SampleData.tiresId, boardId: null);
+      final sub = container.listen(
+        confirmValueViewModelProvider(args),
+        (_, _) {},
+      );
+      addTearDown(sub.close);
+      await vm(args).load();
+      expect(sub.read().mode, ConfirmMode.again);
+      expect(sub.read().phase, ConfirmPhase.ready);
+      expect(source.requested.single, contains('canadiantire'));
+      expect(sub.read().title, 'Winter tires 205/55R16');
+    });
+
+    test(
+      'a candidate failing the in-page check is never highlighted',
+      () async {
+        source.pages['https://shop.example/sony'] = [
+          cand(1, 5.0, inPage: false),
+          cand(2, 129.99),
+        ];
+        container.read(pendingDraftProvider.notifier).set(draft);
+        final sub = container.listen(
+          confirmValueViewModelProvider(newArgs),
+          (_, _) {},
+        );
+        addTearDown(sub.close);
+        await vm(newArgs).load();
+        expect(sub.read().highlighted?.value, 129.99);
+        expect(sub.read().candidates.map((c) => c.value), [129.99]);
+
+        source.pages['https://shop.example/sony'] = [
+          cand(1, 5.0, inPage: false),
+        ];
+        await vm(newArgs).load();
+        expect(sub.read().phase, ConfirmPhase.noCandidates);
+        expect(sub.read().highlighted, isNull);
+      },
+    );
+
+    test('lists at most 8 candidates', () async {
+      source.pages['https://shop.example/sony'] = [
+        for (var i = 1; i <= 12; i++) cand(i, i * 10.0),
+      ];
+      container.read(pendingDraftProvider.notifier).set(draft);
+      final sub = container.listen(
+        confirmValueViewModelProvider(newArgs),
+        (_, _) {},
+      );
+      addTearDown(sub.close);
+      await vm(newArgs).load();
+      expect(sub.read().candidates.length, 8);
+    });
+
+    test(
+      'page errors carry the SPEC reason; empty page is its own state',
+      () async {
+        container.read(pendingDraftProvider.notifier).set(draft);
+        final sub = container.listen(
+          confirmValueViewModelProvider(newArgs),
+          (_, _) {},
+        );
+        addTearDown(sub.close);
+        final expected = {
+          SourceFailure.notHttps: ConfirmCopy.notHttps,
+          SourceFailure.blockedAddress: ConfirmCopy.blocked,
+          SourceFailure.timeout: ConfirmCopy.tooSlow,
+          SourceFailure.tooLarge: ConfirmCopy.tooLarge,
+          SourceFailure.network: CommonCopy.noConnection,
+          SourceFailure.httpStatus: null,
+        };
+        for (final e in expected.entries) {
+          source.failure = e.key;
+          await vm(newArgs).load();
+          expect(sub.read().phase, ConfirmPhase.failed, reason: '${e.key}');
+          expect(sub.read().errorText, e.value, reason: '${e.key}');
+        }
+        source.failure = SourceFailure.noCandidates;
+        await vm(newArgs).load();
+        expect(sub.read().phase, ConfirmPhase.noCandidates);
+        // Try again after the problem is gone.
+        source.failure = null;
+        await vm(newArgs).load();
+        expect(sub.read().phase, ConfirmPhase.ready);
+      },
+    );
+
+    test(
+      'no draft, unknown watch and board mode fail without crashing',
+      () async {
+        for (final args in <ConfirmArgs>[
+          newArgs,
+          (watchId: 'nope', boardId: null),
+          (watchId: null, boardId: 'b1'),
+        ]) {
+          final sub = container.listen(
+            confirmValueViewModelProvider(args),
+            (_, _) {},
+          );
+          addTearDown(sub.close);
+          await vm(args).load();
+          expect(sub.read().phase, ConfirmPhase.failed, reason: '$args');
+          expect(sub.read().errorText, isNotNull);
+          await vm(args).save(); // nothing to save: ignored
+          expect(sub.read().phase, ConfirmPhase.failed);
+        }
+      },
+    );
+  });
+
+  group('pick', () {
+    test('moves the highlight; bad indexes are ignored', () async {
+      container.read(pendingDraftProvider.notifier).set(draft);
+      final sub = container.listen(
+        confirmValueViewModelProvider(newArgs),
+        (_, _) {},
+      );
+      addTearDown(sub.close);
+      await vm(newArgs).load();
+      vm(newArgs).pick(2);
+      expect(sub.read().highlighted?.value, 139.0);
+      vm(newArgs).pick(99);
+      vm(newArgs).pick(-1);
+      expect(sub.read().selected, 2);
+    });
+  });
+
+  group('save', () {
+    test('new mode creates the watch and its first check', () async {
+      container.read(pendingDraftProvider.notifier).set(draft);
+      final sub = container.listen(
+        confirmValueViewModelProvider(newArgs),
+        (_, _) {},
+      );
+      addTearDown(sub.close);
+      await vm(newArgs).load();
+      vm(newArgs).pick(1);
+      await vm(newArgs).save();
+      final s = sub.read();
+      expect(s.phase, ConfirmPhase.saved);
+      final w = (await fakes.watches.watchOne(s.savedWatchId!).first)!;
+      expect(w.title, 'Sony WH-1000XM5');
+      expect(w.status, WatchStatus.active);
+      expect(w.lastValue, 179.99);
+      expect(fakes.checks.all.where((c) => c.watchId == w.id), hasLength(1));
+      expect(container.read(pendingDraftProvider), isNull);
+    });
+
+    test(
+      'again mode: Winter tires get the new locator, active, a check',
+      () async {
+        final args = (watchId: SampleData.tiresId, boardId: null);
+        final sub = container.listen(
+          confirmValueViewModelProvider(args),
+          (_, _) {},
+        );
+        addTearDown(sub.close);
+        final before = fakes.checks.all.length;
+        await vm(args).load();
+        await vm(args).save();
+        expect(sub.read().phase, ConfirmPhase.saved);
+        expect(sub.read().savedWatchId, SampleData.tiresId);
+        final w = (await fakes.watches.watchOne(SampleData.tiresId).first)!;
+        expect(w.status, WatchStatus.active);
+        expect(w.sourceKind, SourceKind.jsonld);
+        expect(w.locator, FakeSourceRepository.sony.first.locator);
+        expect(fakes.checks.all.length, before + 1);
+        expect(fakes.checks.all.last.value, 129.99);
+      },
+    );
+
+    test(
+      'a write failure returns to ready with the no-connection text',
+      () async {
+        container.read(pendingDraftProvider.notifier).set(draft);
+        final sub = container.listen(
+          confirmValueViewModelProvider(newArgs),
+          (_, _) {},
+        );
+        addTearDown(sub.close);
+        await vm(newArgs).load();
+        fakes.watches.failing = true;
+        await vm(newArgs).save();
+        expect(sub.read().phase, ConfirmPhase.ready);
+        expect(sub.read().errorText, CommonCopy.noConnection);
+        fakes.watches.failing = false;
+        await vm(newArgs).save();
+        expect(sub.read().phase, ConfirmPhase.saved);
+      },
+    );
+  });
+}
