@@ -66,6 +66,10 @@
       "mcp__firebase__firestore_delete_document"
     ]
   },
+  "statusLine": {
+    "type": "command",
+    "command": "node \"${CLAUDE_PROJECT_DIR:-.}/ops/hooks/statusline-usage.mjs\""
+  },
   "hooks": {
     "PreToolUse": [
       {
@@ -74,6 +78,18 @@
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/ops/hooks/guard-bash.mjs\""
+          }
+        ]
+      }
+    ],
+    "StopFailure": [
+      {
+        "matcher": "rate_limit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/ops/hooks/on-rate-limit.sh\"",
+            "timeout": 60
           }
         ]
       }
