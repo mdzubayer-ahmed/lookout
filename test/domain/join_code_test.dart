@@ -62,4 +62,29 @@ void main() {
       expect(BoardCheck.dayKey(DateTime.utc(2026, 1, 5)), '2026-01-05');
     });
   });
+
+  group('JoinCode in pasted text', () {
+    const pasted =
+        'Join my Lookout board "Concerts in St. John\'s" with code K7P-29Q.';
+
+    test('format takes the code out of the shared invite text', () {
+      expect(JoinCode.format(pasted), 'K7P-29Q');
+    });
+
+    test('normalize takes the last XXX-XXX token', () {
+      expect(JoinCode.normalize(pasted), 'K7P-29Q');
+      expect(
+        JoinCode.normalize(
+          'Join my Lookout board "Ski-Swap" with code R9D-3FB.',
+        ),
+        'R9D-3FB',
+      );
+    });
+
+    test('typing behaviour is unchanged', () {
+      expect(JoinCode.format('K7P-29Qxyz'), 'K7P-29Q');
+      expect(JoinCode.format('k7p2'), 'K7P-2');
+      expect(JoinCode.normalize('K7P-29Q1'), isNull);
+    });
+  });
 }
