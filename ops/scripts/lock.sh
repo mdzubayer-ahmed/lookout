@@ -34,9 +34,10 @@ sync_worktree() {
 read_lock() {
   LOCK_RUN_ID=""; LOCK_EXPIRES=0; LOCK_EXPIRES_UTC=""
   if [ -f "$WT/LOCK" ]; then
-    LOCK_RUN_ID="$(sed -n 's/^run_id=//p' "$WT/LOCK")"
-    LOCK_EXPIRES="$(sed -n 's/^expires_epoch=//p' "$WT/LOCK")"
-    LOCK_EXPIRES_UTC="$(sed -n 's/^expires_utc=//p' "$WT/LOCK")"
+    # tr strips CR in case a Windows checkout converted line endings
+    LOCK_RUN_ID="$(tr -d '\r' < "$WT/LOCK" | sed -n 's/^run_id=//p')"
+    LOCK_EXPIRES="$(tr -d '\r' < "$WT/LOCK" | sed -n 's/^expires_epoch=//p')"
+    LOCK_EXPIRES_UTC="$(tr -d '\r' < "$WT/LOCK" | sed -n 's/^expires_utc=//p')"
   fi
   LOCK_EXPIRES="${LOCK_EXPIRES:-0}"
 }
