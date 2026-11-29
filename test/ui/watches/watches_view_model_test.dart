@@ -42,7 +42,7 @@ void main() {
     expect(state.filter, WatchFilter.all);
     expect(state.cards, hasLength(4));
     expect(state.cards.map((c) => (c.title, c.statusLine)), [
-      ('Sony WH-1000XM5', r'$129.99 · Target met'),
+      ('Sony WH-1000XM5', r'$129.99 · Good deal'),
       ('Jazz night tickets', r'From $79 · On sale'),
       ('MUN exam schedule page', 'No change · 6 h ago'),
       ('Winter tires 205/55R16', 'Needs attention'),
@@ -50,7 +50,7 @@ void main() {
     expect(state.cards.last.needsAttention, isTrue);
     expect(
       state.cards.first.semanticsLabel,
-      r'Sony WH-1000XM5, $129.99, Target met. Opens details.',
+      r'Sony WH-1000XM5, $129.99, Good deal. Opens details.',
     );
   });
 
@@ -61,7 +61,7 @@ void main() {
     expect(state.cards.map((c) => c.title), ['Winter tires 205/55R16']);
   });
 
-  test('Deals shows the watch whose target is met now', () async {
+  test('Deals shows the good deal (Sony) only', () async {
     await settled();
     vm().select(WatchFilter.deals);
     final state = container.read(watchesViewModelProvider);
@@ -95,7 +95,7 @@ void main() {
         .resume();
     vm().select(WatchFilter.all);
     state = await settled();
-    expect(state.cards.first.statusLine, r'$129.99 · Target met');
+    expect(state.cards.first.statusLine, r'$129.99 · Good deal');
   });
 
   test('delete removes the watch and its checks', () async {

@@ -153,13 +153,16 @@ void main() {
     expect(state.phase, DetailsPhase.ready);
     expect(state.title, 'Sony WH-1000XM5');
     expect(state.bigValue, r'$129.99');
-    expect(state.status?.text, WatchCopy.targetMet);
+    expect(state.status?.text, WatchCopy.goodDeal);
     expect(state.chart!.points, hasLength(46));
     expect(state.chart!.medianLabel, r'median $169');
     expect(state.chart!.targetLabel, r'target $150');
     expect(state.lastCheck, 'Last check: today 8:12 a.m.');
     expect(state.source, 'Source: product data · 46 checks');
-    expect(state.why, r'Why: at or below your $150 target.');
+    expect(
+      state.why,
+      'Why: lowest price in 41 days and 23% below the 60-day median.',
+    );
     expect(
       state.chart!.summary,
       r'Price history, 46 checks. Now $129.99, median $169, target $150.',
@@ -208,7 +211,7 @@ void main() {
     );
     expect(state.title, 'Sony headphones');
     expect(state.chart!.targetLabel, r'target $120');
-    expect(state.status, isNull);
+    expect(state.status?.text, WatchCopy.goodDeal);
 
     await container
         .read(watchDetailsViewModelProvider(SampleData.sonyId).notifier)

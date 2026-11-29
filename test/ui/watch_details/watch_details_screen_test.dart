@@ -36,8 +36,8 @@ void main() {
 
     expect(appBarTitle('Sony WH-1000XM5'), findsOneWidget);
     expect(find.text(r'$129.99'), findsOneWidget);
-    expect(find.text(WatchCopy.targetMet), findsOneWidget);
-    expect(find.bySemanticsLabel('Status: Target met'), findsOneWidget);
+    expect(find.text(WatchCopy.goodDeal), findsOneWidget);
+    expect(find.bySemanticsLabel('Status: Good deal'), findsOneWidget);
     expect(find.byType(LineChart), findsOneWidget);
     expect(
       find.bySemanticsLabel(
@@ -51,7 +51,12 @@ void main() {
       r'median $169',
       r'target $150',
     ]);
-    expect(find.text(r'Why: at or below your $150 target.'), findsOneWidget);
+    expect(
+      find.text(
+        'Why: lowest price in 41 days and 23% below the 60-day median.',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Last check: today 8:12 a.m.'), findsOneWidget);
     expect(find.text('Source: product data · 46 checks'), findsOneWidget);
     expect(find.text(WatchCopy.checkNow), findsOneWidget);

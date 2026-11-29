@@ -38,14 +38,14 @@ void main() {
     }
     expect(find.byType(WatchCard), findsNWidgets(4));
     expect(find.text('Sony WH-1000XM5'), findsOneWidget);
-    expect(find.text(r'$129.99 · Target met'), findsOneWidget);
+    expect(find.text(r'$129.99 · Good deal'), findsOneWidget);
     expect(find.text(r'From $79 · On sale'), findsOneWidget);
     expect(find.text('No change · 6 h ago'), findsOneWidget);
     expect(find.text('Needs attention'), findsWidgets);
     expect(find.text(WatchCopy.ask), findsOneWidget);
     expect(
       find.bySemanticsLabel(
-        r'Sony WH-1000XM5, $129.99, Target met. Opens details.',
+        r'Sony WH-1000XM5, $129.99, Good deal. Opens details.',
       ),
       findsOneWidget,
     );
@@ -58,6 +58,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(WatchCard), findsOneWidget);
     expect(find.text('Winter tires 205/55R16'), findsOneWidget);
+  });
+
+  testWidgets('Deals shows Sony only', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.widgetWithText(FilterChip, 'Deals'));
+    await tester.pumpAndSettle();
+    expect(find.byType(WatchCard), findsOneWidget);
+    expect(find.text('Sony WH-1000XM5'), findsOneWidget);
   });
 
   testWidgets('no watches shows the SPEC empty text', (tester) async {
