@@ -7,8 +7,8 @@ slice 11. Tick a slice only when its done-check passes and `bash ops/scripts/gat
 
 ## 1. Slices (build order)
 
-**[ ] Slice 0 · T02 `feature/skeleton`**
-- Screens: all 9 routes from SPEC.md section 2 as placeholders; shell with bottom nav Watches / Boards /
+**[x] Slice 0 · T02 `feature/skeleton`**
+- Screens: all 8 routes from SPEC.md section 2 as placeholders (9 screens; screen 6 is a system notification); shell with bottom nav Watches / Boards /
   Settings; `/watches/new` declared before `/watches/:id`. Theme from `scripts/gen_tokens.dart`.
 - View models / repositories: none.
 - Test: `test/ui/shell_test.dart` (widget): three tabs; tapping a tab shows its screen.
