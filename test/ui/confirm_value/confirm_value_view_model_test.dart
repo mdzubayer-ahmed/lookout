@@ -1,6 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lookout/data/repositories/fake_source_repository.dart';
+import 'package:lookout/data/repositories/fake_watch_repository.dart';
+import 'package:lookout/data/repositories/repository_providers.dart';
+import 'package:lookout/data/repositories/source_repository.dart';
+import 'package:lookout/domain/models/watch.dart';
 import 'package:lookout/data/repositories/sample_data.dart';
 import 'package:lookout/data/repositories/source_providers.dart';
 import 'package:lookout/domain/models/candidate.dart';
@@ -32,6 +38,33 @@ Candidate cand(int n, double v, {bool inPage = true}) => Candidate(
   context: 'ctx $n',
   inPage: inPage,
 );
+
+/// candidates() throws, as the page source can on a hostile page.
+class ThrowingSource implements SourceRepository {
+  @override
+  Future<SourceResult> candidates(String url, WatchType type) async =>
+      throw UnsupportedError('Infinity or NaN toInt');
+
+  @override
+  Future<SourceRead> read(Watch watch) async =>
+      const ValueLost(SourceFailure.network);
+}
+
+/// create() waits on [gate] so a test can leave the screen mid-save, and
+/// throws [error] when set.
+class SlowWatchRepository extends FakeWatchRepository {
+  SlowWatchRepository({required super.checks});
+  final gate = Completer<void>();
+  Object? error;
+
+  @override
+  Future<String> create(WatchDraft draft, Candidate candidate) async {
+    await gate.future;
+    final e = error;
+    if (e != null) throw e;
+    return super.create(draft, candidate);
+  }
+}
 
 void main() {
   late WatchFakes fakes;
@@ -73,8 +106,8 @@ void main() {
       expect(s.phase, ConfirmPhase.ready);
       expect(s.mode, ConfirmMode.newWatch);
       expect(s.title, 'Sony WH-1000XM5');
-      expect(s.top?.value, 129.99);
-      expect(s.highlighted, s.top);
+      expect(s.candidates.first.value, 129.99);
+      expect(s.highlighted, s.candidates.first);
       expect(source.requested, ['https://shop.example/sony']);
     });
 
@@ -268,5 +301,130 @@ void main() {
         expect(sub.read().phase, ConfirmPhase.saved);
       },
     );
+  });
+
+  group('closing the screen and unexpected errors', () {
+    test('a throwing source ends in failed with Try again text', () async {
+      final c = ProviderContainer(
+        overrides: [
+          ...fakes.overrides,
+          sourceRepositoryProvider.overrideWithValue(ThrowingSource()),
+        ],
+      );
+      addTearDown(c.dispose);
+      c.read(pendingDraftProvider.notifier).set(draft);
+      final p = confirmValueViewModelProvider(newArgs);
+      final sub = c.listen(p, (_, _) {});
+      addTearDown(sub.close);
+      await c.read(p.notifier).load();
+      expect(sub.read().phase, ConfirmPhase.failed);
+      expect(sub.read().errorText, CommonCopy.noConnection);
+      expect(sub.read().canRetry, isTrue);
+    });
+
+    test('board mode and no draft cannot retry', () async {
+      for (final args in <ConfirmArgs>[
+        newArgs,
+        (watchId: null, boardId: 'b1'),
+      ]) {
+        final sub = container.listen(
+          confirmValueViewModelProvider(args),
+          (_, _) {},
+        );
+        addTearDown(sub.close);
+        await vm(args).load();
+        expect(sub.read().phase, ConfirmPhase.failed);
+        expect(sub.read().canRetry, isFalse, reason: '$args');
+      }
+    });
+
+    test('an unexpected save error returns to ready with the error', () async {
+      final slow = SlowWatchRepository(checks: fakes.checks)
+        ..error = StateError('boom');
+      slow.gate.complete();
+      final c = ProviderContainer(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(fakes.auth),
+          clockProvider.overrideWithValue(() => fakes.now),
+          checkRepositoryProvider.overrideWithValue(fakes.checks),
+          watchRepositoryProvider.overrideWithValue(slow),
+        ],
+      );
+      addTearDown(c.dispose);
+      c.read(pendingDraftProvider.notifier).set(draft);
+      final p = confirmValueViewModelProvider(newArgs);
+      final sub = c.listen(p, (_, _) {});
+      addTearDown(sub.close);
+      await c.read(p.notifier).load();
+      await c.read(p.notifier).save();
+      expect(sub.read().phase, ConfirmPhase.ready);
+      expect(sub.read().errorText, CommonCopy.noConnection);
+      expect(c.read(pendingDraftProvider), draft);
+    });
+
+    test('leaving mid-save clears the draft and does not throw', () async {
+      final slow = SlowWatchRepository(checks: fakes.checks);
+      final c = ProviderContainer(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(fakes.auth),
+          clockProvider.overrideWithValue(() => fakes.now),
+          checkRepositoryProvider.overrideWithValue(fakes.checks),
+          watchRepositoryProvider.overrideWithValue(slow),
+        ],
+      );
+      addTearDown(c.dispose);
+      c.read(pendingDraftProvider.notifier).set(draft);
+      final p = confirmValueViewModelProvider(newArgs);
+      final sub = c.listen(p, (_, _) {});
+      final model = c.read(p.notifier);
+      await model.load();
+      expect(c.read(p).phase, ConfirmPhase.ready);
+
+      Object? error;
+      final saving = model.save().catchError((Object e) => error = e);
+      sub.close(); // the user taps Back
+      await Future<void>.delayed(Duration.zero);
+      slow.gate.complete();
+      await saving;
+
+      expect(error, isNull);
+      expect(c.read(pendingDraftProvider), isNull);
+      expect(
+        (await slow.watchAll().first).where((w) => w.title == draft.title),
+        hasLength(1),
+      );
+    });
+
+    test('leaving while the page loads does not throw', () async {
+      source = FakeSourceRepository(latency: const Duration(milliseconds: 20));
+      final c = make();
+      c.read(pendingDraftProvider.notifier).set(draft);
+      final p = confirmValueViewModelProvider(newArgs);
+      final sub = c.listen(p, (_, _) {});
+      Object? error;
+      final loading = c
+          .read(p.notifier)
+          .load()
+          .catchError((Object e) => error = e);
+      sub.close(); // the user taps Back
+      await loading;
+      expect(error, isNull);
+    });
+
+    test('leaving while a watch loads (again mode) does not throw', () async {
+      final args = (watchId: SampleData.tiresId, boardId: null);
+      source = FakeSourceRepository(latency: const Duration(milliseconds: 20));
+      final c = make();
+      final p = confirmValueViewModelProvider(args);
+      final sub = c.listen(p, (_, _) {});
+      Object? error;
+      final loading = c
+          .read(p.notifier)
+          .load()
+          .catchError((Object e) => error = e);
+      sub.close();
+      await loading;
+      expect(error, isNull);
+    });
   });
 }

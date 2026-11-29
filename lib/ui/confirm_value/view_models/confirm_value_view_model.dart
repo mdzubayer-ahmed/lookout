@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../data/repositories/repository_providers.dart';
 import '../../../data/repositories/source_providers.dart';
 import '../../../data/repositories/source_repository.dart';
-import '../../../data/repositories/watch_repository.dart';
 import '../../../domain/models/candidate.dart';
 import '../../../domain/models/enums.dart';
 import '../../../domain/models/source_read.dart';
@@ -36,6 +35,7 @@ class ConfirmValueState {
     this.selected = 0,
     this.errorText,
     this.savedWatchId,
+    this.canRetry = true,
   });
 
   final ConfirmPhase phase;
@@ -55,8 +55,8 @@ class ConfirmValueState {
   final String? errorText;
   final String? savedWatchId;
 
-  /// The first (best) candidate.
-  Candidate? get top => candidates.isEmpty ? null : candidates.first;
+  /// False when Try again could never succeed (board mode, no draft).
+  final bool canRetry;
 
   /// The candidate shown highlighted, or null when there is none.
   Candidate? get highlighted => selected >= 0 && selected < candidates.length
@@ -78,6 +78,7 @@ class ConfirmValueState {
     selected: selected ?? this.selected,
     errorText: errorText == null ? this.errorText : errorText(),
     savedWatchId: savedWatchId ?? this.savedWatchId,
+    canRetry: canRetry,
   );
 
   ConfirmValueState _with({
@@ -86,6 +87,7 @@ class ConfirmValueState {
     WatchType? type,
     String? title,
     String? errorText,
+    bool retry = true,
     List<Candidate> candidates = const [],
   }) => ConfirmValueState(
     phase: phase,
@@ -94,6 +96,7 @@ class ConfirmValueState {
     title: title ?? this.title,
     candidates: candidates,
     errorText: errorText,
+    canRetry: retry,
   );
 }
 
@@ -117,13 +120,26 @@ class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
   /// Opens the page and fills the candidates. Safe to call again (Try again).
   Future<void> load() async {
     final id = ++_loadId;
+    try {
+      await _load(id);
+    } on Object {
+      // Any error from the source or the repository: show Try again.
+      if (!ref.mounted || id != _loadId) return;
+      state = state._with(
+        phase: ConfirmPhase.failed,
+        errorText: CommonCopy.noConnection,
+      );
+    }
+  }
+
+  Future<void> _load(int id) async {
     state = state._with(phase: ConfirmPhase.loading);
     final String url;
     final WatchType type;
     final String title;
     if (args.watchId != null) {
       final watch = await _watchOnce(args.watchId!);
-      if (id != _loadId) return;
+      if (!ref.mounted || id != _loadId) return;
       if (watch == null) {
         state = state._with(
           phase: ConfirmPhase.failed,
@@ -136,6 +152,7 @@ class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
       state = state._with(
         phase: ConfirmPhase.failed,
         errorText: ConfirmCopy.boardsLater,
+        retry: false,
       );
       return;
     } else {
@@ -144,6 +161,7 @@ class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
         state = state._with(
           phase: ConfirmPhase.failed,
           errorText: ConfirmCopy.nothingToConfirm,
+          retry: false,
         );
         return;
       }
@@ -152,7 +170,7 @@ class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
     final result = await ref
         .read(sourceRepositoryProvider)
         .candidates(url, type);
-    if (id != _loadId) return;
+    if (!ref.mounted || id != _loadId) return;
     switch (result) {
       case CandidatesFound(:final candidates):
         // A value not written in the page is never offered, let alone
@@ -225,6 +243,8 @@ class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
     if (state.phase != ConfirmPhase.ready || c == null) return;
     state = state.copyWith(phase: ConfirmPhase.saving, errorText: () => null);
     final repo = ref.read(watchRepositoryProvider);
+    // Read before any await: the screen may close while saving.
+    final draftNotifier = ref.read(pendingDraftProvider.notifier);
     try {
       final String savedId;
       if (args.watchId != null) {
@@ -246,10 +266,13 @@ class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
           return;
         }
         savedId = await repo.create(draft, c);
-        ref.read(pendingDraftProvider.notifier).set(null);
+        // The watch exists now: never let a second Save create it again.
+        draftNotifier.set(null);
       }
+      if (!ref.mounted) return;
       state = state.copyWith(phase: ConfirmPhase.saved, savedWatchId: savedId);
-    } on WatchRepositoryException {
+    } on Object {
+      if (!ref.mounted) return;
       state = state.copyWith(
         phase: ConfirmPhase.ready,
         errorText: () => CommonCopy.noConnection,
