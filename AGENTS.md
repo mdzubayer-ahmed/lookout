@@ -38,6 +38,8 @@ Alerts: `flutter_local_notifications`. Charts: `fl_chart`. No Firebase Storage.
 - Ask the owner before deploying rules, creating Firebase projects, or changing SPEC.md / the proposal scope.
 - Run `bash ops/scripts/gate.sh` (analyze + test + architecture guard + secret scan) before saying a task is done.
 - firestore.rules lives in the repo, and every rule has an emulator test.
+- Never change GitHub or Firebase billing, plans or spending limits (the owner keeps Actions at a $0
+  spending limit). Keep CI minutes lean.
 - Never put API keys, tokens or passwords in code, tests, logs or commits. The Ticketmaster key is typed by
   the user in Settings and stored with flutter_secure_storage.
 - AI privacy boundary (ADR-0003): request text, page text and model prompts never leave the device. The
