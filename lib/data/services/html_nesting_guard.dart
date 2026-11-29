@@ -15,6 +15,7 @@ abstract final class HtmlNestingGuard {
   static String cut(
     String html, {
     int maxDepth = 256,
+    int maxFormatting = 16,
     int maxStartTags = 20000,
   }) {
     final n = html.length;
@@ -58,12 +59,16 @@ abstract final class HtmlNestingGuard {
         j++;
       }
       final name = html.substring(p, j - p > 32 ? p + 32 : j).toLowerCase();
+      var selfClose = false;
       // Skip the attributes like the tokenizer: a leading "=" is part of a
       // name, and a quote opens a value only right after "name=".
       while (j < n) {
         final d = html.codeUnitAt(j);
         if (d == 0x3E) break;
         if (_isSpace(d) || d == 0x2F) {
+          if (d == 0x2F && j + 1 < n && html.codeUnitAt(j + 1) == 0x3E) {
+            selfClose = true;
+          }
           j++;
           continue;
         }
@@ -97,13 +102,13 @@ abstract final class HtmlNestingGuard {
         }
       }
       if (j >= n) return html;
-      final selfClose = html.codeUnitAt(j - 1) == 0x2F;
       i = j + 1;
 
       if (closing) {
-        _end(stack, name);
         final open = formatting[name] ?? 0;
-        if (open > 0) {
+        final counts = open > 0 && _closesFormatting(stack, name);
+        _end(stack, name);
+        if (counts) {
           formatting[name] = open - 1;
           formattingOpen--;
         }
@@ -113,7 +118,7 @@ abstract final class HtmlNestingGuard {
       if (++startTags > maxStartTags) return html.substring(0, lt);
       if (_formatting.contains(name)) {
         formatting[name] = (formatting[name] ?? 0) + 1;
-        if (++formattingOpen > maxDepth) return html.substring(0, lt);
+        if (++formattingOpen > maxFormatting) return html.substring(0, lt);
       }
       if (_void.contains(name)) continue;
       final foreign = (selfClose || _raw.contains(name)) && _inForeign(stack);
@@ -145,6 +150,21 @@ abstract final class HtmlNestingGuard {
       c == 0x20 || c == 0x09 || c == 0x0A || c == 0x0C || c == 0x0D;
   static bool _endsAttrName(int c) => _endsName(c) || c == 0x3D;
   static bool _endsName(int c) => _isSpace(c) || c == 0x2F || c == 0x3E;
+
+  /// False when a marker (cell, caption, object, ...) sits above the nearest
+  /// [name] on the stack: there the parser ignores `</name>` and keeps the
+  /// element, so it must stay counted.
+  static bool _closesFormatting(List<String> stack, String name) {
+    for (var k = stack.length - 1; k >= 0; k--) {
+      if (stack[k] == name) return true;
+      if (_markers.contains(stack[k])) return false;
+    }
+    return true;
+  }
+
+  static const _markers = {
+    'td', 'th', 'caption', 'object', 'marquee', 'applet', 'template', //
+  };
 
   static bool _inForeign(List<String> stack) =>
       stack.contains('svg') || stack.contains('math');
