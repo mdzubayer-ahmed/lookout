@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lookout/data/repositories/sample_data.dart';
+import 'package:lookout/domain/models/check.dart';
 import 'package:lookout/ui/core/watch_presentation.dart';
 import 'package:lookout/ui/core/check_providers.dart';
 import 'package:lookout/ui/watch_details/view_models/watch_details_view_model.dart';
@@ -66,6 +69,26 @@ void main() {
     vm().select(WatchFilter.deals);
     final state = container.read(watchesViewModelProvider);
     expect(state.cards.map((c) => c.id), [SampleData.sonyId]);
+  });
+
+  test('while checks load, a card keeps its score-free status', () async {
+    final loading = ProviderContainer(
+      overrides: [
+        ...fakes.overrides,
+        watchChecksProvider(SampleData.sonyId)
+            .overrideWith((ref) => StreamController<List<Check>>().stream),
+      ],
+    );
+    addTearDown(loading.dispose);
+    loading.listen(watchesViewModelProvider, (_, _) {});
+    await loading.read(watchListProvider.future);
+    await Future<void>.delayed(Duration.zero);
+    final sony = loading
+        .read(watchesViewModelProvider)
+        .cards
+        .firstWhere((c) => c.id == SampleData.sonyId);
+    // No score yet: the target-met status, never a stale Good deal.
+    expect(sony.statusLine, r'$129.99 · Target met');
   });
 
   test('pause shows "Paused" on the card, resume restores it', () async {
