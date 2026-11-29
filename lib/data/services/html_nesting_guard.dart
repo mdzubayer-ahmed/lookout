@@ -20,10 +20,36 @@ abstract final class HtmlNestingGuard {
   }) {
     final n = html.length;
     final stack = <String>[];
-    // Open formatting elements by name. The parser re-opens these after an
-    // unrelated end tag, so only their own end tag counts them down.
-    final formatting = <String, int>{};
+    // For each stack entry: its formatting key if it counts towards the
+    // formatting limit, else null.
+    final keys = <String?>[];
+    // Formatting elements the parser may rebuild: open ones, and ones popped
+    // by an unrelated end tag (orphans). A marker element (cell, caption,
+    // object, ...) starts a new level, as the parser's list of active
+    // formatting elements does.
+    final levels = <_Level>[_Level(-1, 0)];
     var formattingOpen = 0;
+
+    // Shortens the stack to [newLen]. Levels of popped markers are dropped
+    // (their formatting elements are gone); formatting elements popped at
+    // the surviving level stay counted as orphans.
+    void shrink(int newLen) {
+      final oldLen = stack.length;
+      if (newLen >= oldLen) return;
+      var lowest = oldLen;
+      while (levels.length > 1 && levels.last.index >= newLen) {
+        final dropped = levels.removeLast();
+        formattingOpen = dropped.base;
+        lowest = dropped.index;
+      }
+      for (var k = newLen; k < lowest; k++) {
+        final key = keys[k];
+        if (key != null) levels.last.orphans.add((stack[k], key));
+      }
+      stack.length = newLen;
+      keys.length = newLen;
+    }
+
     var startTags = 0;
     var i = 0;
     while (true) {
@@ -59,6 +85,7 @@ abstract final class HtmlNestingGuard {
         j++;
       }
       final name = html.substring(p, j - p > 32 ? p + 32 : j).toLowerCase();
+      final nameEnd = j;
       var selfClose = false;
       // Skip the attributes like the tokenizer: a leading "=" is part of a
       // name, and a quote opens a value only right after "name=".
@@ -105,21 +132,44 @@ abstract final class HtmlNestingGuard {
       i = j + 1;
 
       if (closing) {
-        final open = formatting[name] ?? 0;
-        final counts = open > 0 && _closesFormatting(stack, name);
-        _end(stack, name);
-        if (counts) {
-          formatting[name] = open - 1;
-          formattingOpen--;
+        if (_formatting.contains(name)) {
+          final level = levels.last;
+          if (stack.isNotEmpty && stack.last == name) {
+            // Only the current node counts down: it is what a well-formed
+            // page closes. Any other end tag never decrements.
+            final key = keys.last;
+            if (key != null) {
+              level.keyCounts[key] = level.keyCounts[key]! - 1;
+              formattingOpen--;
+            }
+            stack.removeLast();
+            keys.removeLast();
+            continue;
+          }
+          var onStack = false;
+          for (var k = stack.length - 1; k > level.index; k--) {
+            if (stack[k] == name) {
+              onStack = true;
+              break;
+            }
+          }
+          if (!onStack) {
+            // Popped earlier: the parser drops it from its list now.
+            final at = level.orphans.lastIndexWhere((o) => o.$1 == name);
+            if (at >= 0) {
+              final key = level.orphans.removeAt(at).$2;
+              level.keyCounts[key] = level.keyCounts[key]! - 1;
+              formattingOpen--;
+            }
+            continue;
+          }
         }
+        final to = _end(stack, name);
+        if (to != null) shrink(to);
         continue;
       }
       // Whatever the parser does, the page never builds a bigger tree.
       if (++startTags > maxStartTags) return html.substring(0, lt);
-      if (_formatting.contains(name)) {
-        formatting[name] = (formatting[name] ?? 0) + 1;
-        if (++formattingOpen > maxFormatting) return html.substring(0, lt);
-      }
       if (_void.contains(name)) continue;
       final foreign = (selfClose || _raw.contains(name)) && _inForeign(stack);
       if (selfClose && foreign) continue;
@@ -135,11 +185,30 @@ abstract final class HtmlNestingGuard {
       }
       final closes = _autoClose[name];
       if (closes != null) {
-        while (stack.isNotEmpty && closes.contains(stack.last)) {
-          stack.removeLast();
+        var to = stack.length;
+        while (to > 0 && closes.contains(stack[to - 1])) {
+          to--;
+        }
+        shrink(to);
+      }
+      if (_markers.contains(name)) {
+        levels.add(_Level(stack.length, formattingOpen));
+      }
+      String? key;
+      if (_formatting.contains(name)) {
+        // At most three identical elements are tracked per level, like the
+        // parser's list; the rest are not counted.
+        final k = '$name|${html.substring(nameEnd, j).trim()}';
+        final level = levels.last;
+        final seen = level.keyCounts[k] ?? 0;
+        if (seen < 3) {
+          level.keyCounts[k] = seen + 1;
+          key = k;
+          if (++formattingOpen > maxFormatting) return html.substring(0, lt);
         }
       }
       stack.add(name);
+      keys.add(key);
       if (stack.length > maxDepth) return html.substring(0, lt);
     }
   }
@@ -151,17 +220,6 @@ abstract final class HtmlNestingGuard {
   static bool _endsAttrName(int c) => _endsName(c) || c == 0x3D;
   static bool _endsName(int c) => _isSpace(c) || c == 0x2F || c == 0x3E;
 
-  /// False when a marker (cell, caption, object, ...) sits above the nearest
-  /// [name] on the stack: there the parser ignores `</name>` and keeps the
-  /// element, so it must stay counted.
-  static bool _closesFormatting(List<String> stack, String name) {
-    for (var k = stack.length - 1; k >= 0; k--) {
-      if (stack[k] == name) return true;
-      if (_markers.contains(stack[k])) return false;
-    }
-    return true;
-  }
-
   static const _markers = {
     'td', 'th', 'caption', 'object', 'marquee', 'applet', 'template', //
   };
@@ -169,27 +227,23 @@ abstract final class HtmlNestingGuard {
   static bool _inForeign(List<String> stack) =>
       stack.contains('svg') || stack.contains('math');
 
-  static void _end(List<String> stack, String name) {
+  /// The stack length after the end tag [name], or null if it is ignored.
+  static int? _end(List<String> stack, String name) {
     final tableLike = _tableEnd.contains(name);
     if (tableLike || _scoped.contains(name)) {
       final stops = tableLike ? _tableStops : _scopeStops;
       for (var k = stack.length - 1; k >= 0; k--) {
-        if (stack[k] == name) {
-          stack.length = k;
-          return;
-        }
-        if (stops.contains(stack[k])) return;
+        if (stack[k] == name) return k;
+        if (stops.contains(stack[k])) return null;
       }
-      return;
+      return null;
     }
     // Any other end tag: stops at the first special element.
     for (var k = stack.length - 1; k >= 0; k--) {
-      if (stack[k] == name) {
-        stack.length = k;
-        return;
-      }
-      if (_special.contains(stack[k])) return;
+      if (stack[k] == name) return k;
+      if (_special.contains(stack[k])) return null;
     }
+    return null;
   }
 
   static const _formatting = {
@@ -231,7 +285,8 @@ abstract final class HtmlNestingGuard {
   static const _tableStops = {'html', 'template'};
   static const _scopeStops = {
     'applet', 'caption', 'html', 'table', 'td', 'th', 'marquee', 'object',
-    'template', //
+    'template', 'svg', 'math', 'mi', 'mo', 'mn', 'ms', 'mtext',
+    'annotation-xml', 'foreignobject', 'desc', 'title', //
   };
 
   static const _scoped = {
@@ -254,6 +309,24 @@ abstract final class HtmlNestingGuard {
     'noframes', 'noscript', 'object', 'ol', 'p', 'param', 'plaintext', 'pre',
     'script', 'search', 'section', 'select', 'source', 'style', 'summary',
     'table', 'tbody', 'td', 'template', 'textarea', 'tfoot', 'th', 'thead',
-    'title', 'tr', 'track', 'ul', 'wbr', 'xmp', //
+    'title', 'tr', 'track', 'ul', 'wbr', 'xmp', 'svg', 'math', 'mi', 'mo',
+    'mn', 'ms', 'mtext', 'annotation-xml', 'foreignobject', 'desc', //
   };
+}
+
+/// One marker level of the formatting bookkeeping in [HtmlNestingGuard.cut].
+class _Level {
+  _Level(this.index, this.base);
+
+  /// Stack index of the marker element (-1 for the page itself).
+  final int index;
+
+  /// Formatting total when the level opened; restored when it closes.
+  final int base;
+
+  /// Tracked elements per (name, attributes) key, at most 3 each.
+  final Map<String, int> keyCounts = {};
+
+  /// Counted formatting elements popped by unrelated end tags: (name, key).
+  final List<(String, String)> orphans = [];
 }
