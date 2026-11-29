@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lookout/data/repositories/board_providers.dart';
@@ -283,23 +284,24 @@ void main() {
       expect(await vm.addMyCheck(SampleBoards.jazzId), isNull);
     });
 
-    test(
-      'the "seen by k today" lines refresh at the next UTC midnight',
-      () async {
+    test('the "seen by k today" lines refresh at the next UTC midnight', () {
+      // Virtual time: the rollover timer is 1.5 s (0.5 s to midnight + 1 s).
+      fakeAsync((async) {
         fakes.now = DateTime.utc(2026, 11, 29, 23, 59, 59, 500);
-        final (c, _) = await open(fakes.repo);
-        expect(
-          stateOf(c).target(SampleBoards.jazzId)!.line,
-          r'From $79 · seen by 3 today',
-        );
+        final c = ProviderContainer(overrides: fakes.overrides());
+        c.listen(boardDetailsViewModelProvider(bid), (_, _) {});
+        async.elapse(const Duration(milliseconds: 10));
+        String? line() => stateOf(c).target(SampleBoards.jazzId)?.line;
+        expect(line(), r'From $79 · seen by 3 today');
+
         fakes.now = DateTime.utc(2026, 11, 30, 0, 0, 1);
-        await Future<void>.delayed(const Duration(milliseconds: 1700));
-        expect(
-          stateOf(c).target(SampleBoards.jazzId)!.line,
-          BoardCopy.noChecksToday,
-        );
-      },
-    );
+        async.elapse(const Duration(milliseconds: 1400));
+        expect(line(), r'From $79 · seen by 3 today', reason: 'before timer');
+        async.elapse(const Duration(milliseconds: 200));
+        expect(line(), BoardCopy.noChecksToday);
+        c.dispose();
+      });
+    });
 
     test(
       'the same UTC day is still refused with the Checked today text',
