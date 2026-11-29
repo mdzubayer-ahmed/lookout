@@ -1,0 +1,206 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lookout/data/repositories/fake_board_repository.dart';
+import 'package:lookout/data/repositories/sample_boards.dart';
+import 'package:lookout/ui/board_details/view_models/board_details_view_model.dart';
+import 'package:lookout/ui/boards/board_copy.dart';
+import 'package:lookout/ui/core/common_copy.dart';
+
+import '../../helpers/board_fakes.dart';
+
+const bid = SampleBoards.concertsId;
+
+void main() {
+  late BoardFakes fakes;
+
+  /// A container acting as [repo]'s user, with the view model ready.
+  Future<(ProviderContainer, BoardDetailsViewModel)> open(
+    FakeBoardRepository repo, {
+    String id = bid,
+  }) async {
+    final c = ProviderContainer(overrides: fakes.overrides(as: repo));
+    addTearDown(c.dispose);
+    c.listen(boardDetailsViewModelProvider(id), (_, _) {});
+    for (var i = 0; i < 50; i++) {
+      final phase = c.read(boardDetailsViewModelProvider(id)).phase;
+      if (phase != BoardDetailsPhase.loading) break;
+      await Future<void>.delayed(Duration.zero);
+    }
+    return (c, c.read(boardDetailsViewModelProvider(id).notifier));
+  }
+
+  BoardDetailsState stateOf(ProviderContainer c, [String id = bid]) =>
+      c.read(boardDetailsViewModelProvider(id));
+
+  Future<void> settle() async {
+    for (var i = 0; i < 10; i++) {
+      await Future<void>.delayed(Duration.zero);
+    }
+  }
+
+  /// A second user who joined Concerts with the code from the wireframe.
+  Future<FakeBoardRepository> joinedMember() async {
+    final repo = fakes.repo.asUser('u-new');
+    await repo.joinWithCode('K7P-29Q', 'Sam');
+    return repo;
+  }
+
+  setUp(() => fakes = BoardFakes());
+
+  group('owner', () {
+    test('sees the wireframe 8 board with computed target lines', () async {
+      final (c, _) = await open(fakes.repo);
+      final s = stateOf(c);
+      expect(s.phase, BoardDetailsPhase.ready);
+      expect(s.isOwner, isTrue);
+      expect(s.board!.joinCode, 'K7P-29Q');
+      expect(s.members, hasLength(8));
+      expect(s.targets.map((t) => t.line), [
+        r'From $79 · seen by 3 today',
+        'Not on sale yet · seen by 2 today',
+        r'From $52 · seen by 1 today',
+      ]);
+      expect(
+        s.targets.first.semanticsLabel,
+        "Jazz night, Mary Brown's Ctr, From \$79, seen by 3 today. "
+        'Opens shared history.',
+      );
+    });
+
+    test('the jazz target alerts: 3 members on sale today', () async {
+      final (c, vm) = await open(fakes.repo);
+      final alerts = stateOf(c).alerts;
+      expect(alerts.single.reason, 'Jazz night on sale. Seen by 3 members.');
+      expect(alerts.single.dedupeKey, startsWith('board:b-concerts:t-jazz:'));
+      expect(vm.evaluateAlerts(alerted: {alerts.single.dedupeKey}), isEmpty);
+    });
+
+    test('the chart is the median of each day\'s member values', () async {
+      final (c, _) = await open(fakes.repo);
+      final jazz = stateOf(c).target(SampleBoards.jazzId)!;
+      expect(jazz.chart!.points.map((p) => p.value), [89, 85, 79, 79]);
+      expect(jazz.chart!.summary, startsWith('Shared history, 4 days.'));
+      // Comedy never had a value: no chart.
+      expect(stateOf(c).target(SampleBoards.comedyId)!.chart, isNull);
+    });
+
+    test(
+      'owner commands: delete check, remove target, remove member',
+      () async {
+        final (c, vm) = await open(fakes.repo);
+        final row = stateOf(c).target('t-jazz')!.rows.first;
+        expect(await vm.deleteCheck('t-jazz', row.check.id), isNull);
+        await settle();
+        expect(stateOf(c).target('t-jazz')!.rows, hasLength(7));
+
+        final before = fakes.repo.allChecks.length;
+        final comedyChecks = fakes.repo.allChecks
+            .where((x) => x.targetId == 't-comedy')
+            .length;
+        expect(await vm.removeTarget('t-comedy'), isNull);
+        await settle();
+        expect(stateOf(c).targets, hasLength(2));
+        expect(fakes.repo.allChecks.length, before - comedyChecks);
+
+        final checksBefore = fakes.repo.allChecks.length;
+        expect(await vm.removeMember('u-maya'), isNull);
+        await settle();
+        expect(stateOf(c).members, hasLength(7));
+        expect(fakes.repo.allChecks.length, checksBefore); // past checks stay
+        // Checks of the removed member now show a neutral name.
+        final names = stateOf(c).target('t-jazz')!.rows.map((r) => r.name);
+        expect(names, contains(BoardCopy.formerMember));
+      },
+    );
+
+    test('the owner cannot leave', () async {
+      final (c, vm) = await open(fakes.repo);
+      expect(await vm.leave(), BoardCopy.notAllowed);
+      expect(stateOf(c).phase, BoardDetailsPhase.ready);
+    });
+
+    test('share copies the exact SPEC text', () async {
+      final (_, vm) = await open(fakes.repo);
+      await vm.share();
+      expect(fakes.share.shared, [
+        'Join my Lookout board "Concerts in St. John\'s" with code K7P-29Q.',
+      ]);
+    });
+  });
+
+  group('member who joined with K7P-29Q', () {
+    test('is not the owner and may not use owner actions', () async {
+      final (c, vm) = await open(await joinedMember());
+      expect(stateOf(c).isOwner, isFalse);
+      expect(stateOf(c).members, hasLength(9));
+      expect(await vm.removeMember('u-maya'), BoardCopy.notAllowed);
+      expect(await vm.removeTarget('t-jazz'), BoardCopy.notAllowed);
+      expect(await vm.deleteCheck('t-jazz', 'x'), BoardCopy.notAllowed);
+      await settle();
+      expect(stateOf(c).members, hasLength(9));
+      expect(stateOf(c).targets, hasLength(3));
+    });
+
+    test('Add my check once per UTC day, id uid_yyyy-MM-dd', () async {
+      final (c, vm) = await open(await joinedMember());
+      expect(stateOf(c).target('t-jazz')!.checkedToday, isFalse);
+      expect(await vm.addMyCheck('t-jazz'), isNull);
+      await settle();
+      final jazz = stateOf(c).target('t-jazz')!;
+      expect(jazz.checkedToday, isTrue);
+      expect(jazz.seenToday, 4);
+      expect(
+        fakes.repo.allChecks.where((x) => x.id == 'u-new_2026-11-29'),
+        hasLength(1),
+      );
+
+      // The second call the same day is refused and writes nothing.
+      expect(await vm.addMyCheck('t-jazz'), BoardCopy.checkedToday);
+      expect(fakes.repo.allChecks.where((x) => x.uid == 'u-new'), hasLength(1));
+    });
+
+    test('23:59 in St. John\'s counts as the next UTC day', () async {
+      final repo = await joinedMember();
+      await repo.addMyCheck(bid, 't-jazz', value: 79, inStock: true);
+      // 23:59 NST on 29 Nov is 03:29 UTC on 30 Nov: a new check is allowed.
+      fakes.now = DateTime.utc(2026, 11, 30, 3, 29);
+      final (c, vm) = await open(repo);
+      expect(stateOf(c).target('t-jazz')!.checkedToday, isFalse);
+      expect(await vm.addMyCheck('t-jazz'), isNull);
+      expect(
+        fakes.repo.allChecks.where((x) => x.id == 'u-new_2026-11-30'),
+        hasLength(1),
+      );
+    });
+
+    test('leave removes the member; the board is then not theirs', () async {
+      final repo = await joinedMember();
+      final (c, vm) = await open(repo);
+      expect(await vm.leave(), isNull);
+      await settle();
+      expect(stateOf(c).phase, BoardDetailsPhase.notMember);
+    });
+  });
+
+  test('a user who is not on the board gets notMember', () async {
+    final (c, _) = await open(fakes.repo.asUser('stranger'));
+    expect(stateOf(c).phase, BoardDetailsPhase.notMember);
+  });
+
+  test('an unknown board id is notMember too', () async {
+    final (c, _) = await open(fakes.repo, id: 'nope');
+    expect(stateOf(c, 'nope').phase, BoardDetailsPhase.notMember);
+  });
+
+  test('a failing repository maps to the error phase', () async {
+    final (c, _) = await open(FailingBoardRepository(fakes.repo));
+    expect(stateOf(c).phase, BoardDetailsPhase.error);
+  });
+
+  test('the dropped-connection text is the shared one', () async {
+    final repo = FailingBoardRepository(fakes.repo, onlyWrites: true);
+    final (c, vm) = await open(repo);
+    expect(stateOf(c).phase, BoardDetailsPhase.ready);
+    expect(await vm.removeTarget('t-jazz'), CommonCopy.noConnection);
+  });
+}

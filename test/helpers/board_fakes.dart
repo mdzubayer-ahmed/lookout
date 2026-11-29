@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:lookout/data/repositories/board_providers.dart';
+import 'package:lookout/data/repositories/board_repository.dart';
+import 'package:lookout/domain/models/board.dart';
 import 'package:lookout/data/repositories/fake_board_repository.dart';
 import 'package:lookout/data/repositories/fake_auth_repository.dart';
 import 'package:lookout/data/repositories/repository_providers.dart';
@@ -24,7 +26,26 @@ class BoardFakes {
   List<Override> overrides({FakeBoardRepository? as}) => [
     authRepositoryProvider.overrideWithValue(auth),
     clockProvider.overrideWithValue(() => now),
+    currentUidProvider.overrideWithValue((as ?? repo).uid),
     boardRepositoryProvider.overrideWithValue(as ?? repo),
     shareServiceProvider.overrideWithValue(share),
   ];
+}
+
+/// A repository that fails: every read ([onlyWrites] false) or every write.
+class FailingBoardRepository extends FakeBoardRepository {
+  FailingBoardRepository(FakeBoardRepository base, {this.onlyWrites = false})
+    : super(uid: base.uid, data: base.data);
+
+  final bool onlyWrites;
+
+  static const _down = BoardRepositoryException(BoardError.network);
+
+  @override
+  Stream<Board?> board(String boardId) =>
+      onlyWrites ? super.board(boardId) : Stream.error(_down);
+
+  @override
+  Future<void> removeTarget(String boardId, String targetId) =>
+      Future.error(_down);
 }

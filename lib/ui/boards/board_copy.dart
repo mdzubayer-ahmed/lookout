@@ -51,6 +51,7 @@ abstract final class BoardCopy {
 
   // Invented (no SPEC wording).
   static const noChecksToday = 'No checks today';
+  static const noValueToday = 'No value today';
   static const formerMember = 'Former member';
   static const shareCopied = 'Join text copied. Paste it into a message.';
   static const notAllowed = 'Only the owner can do that.';
