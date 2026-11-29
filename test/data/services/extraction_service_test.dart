@@ -272,9 +272,15 @@ void main() {
     });
 
     test('bidi and control characters are stripped from context (SEC-8)', () {
-      final html = '<p>‮evil⁦ ​text\u0007 \$7.00 ${'x ' * 60}</p>';
+      final html =
+          '<p>\u202Eevil\u2066 \u200Btext\u0007 \$7.00 ${'x ' * 60}</p>';
       final c = service.extract(html, WatchType.price).single;
-      expect(c.context, isNot(matches(RegExp('[‪-‮⁦-⁩​-‏\u0007]'))));
+      expect(
+        c.context,
+        isNot(
+          matches(RegExp('[\u202A-\u202E\u2066-\u2069\u200B-\u200F\u0007]')),
+        ),
+      );
       expect(c.context.length, lessThanOrEqualTo(60));
     });
 
