@@ -10,6 +10,9 @@ abstract class CheckRepository {
   /// How many checks [forWatch] would return now.
   Future<int> count(String watchId, {required DateTime since});
 
+  /// Saves one new check. Checks are never edited afterwards.
+  Future<void> add(Check check);
+
   /// Deletes every check of [watchId] (used by [WatchRepository.delete]).
   Future<void> deleteForWatch(String watchId);
 }

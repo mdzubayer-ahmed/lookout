@@ -1,8 +1,12 @@
 import 'dart:async';
 
+import '../../domain/models/candidate.dart';
+import '../../domain/models/check.dart';
 import '../../domain/models/condition.dart';
 import '../../domain/models/enums.dart';
+import '../../domain/models/locator.dart';
 import '../../domain/models/watch.dart';
+import '../../domain/models/watch_draft.dart';
 import 'check_repository.dart';
 import 'watch_repository.dart';
 
@@ -11,13 +15,17 @@ class FakeWatchRepository implements WatchRepository {
   FakeWatchRepository({
     required CheckRepository checks,
     Iterable<Watch> watches = const [],
-  }) : _checkRepository = checks {
+    DateTime Function()? clock,
+  }) : _checkRepository = checks,
+       _clock = clock ?? DateTime.now {
     for (final w in watches) {
       _watches[w.id] = w;
     }
   }
 
   final CheckRepository _checkRepository;
+  final DateTime Function() _clock;
+  int _nextId = 1;
   final Map<String, Watch> _watches = {};
   final StreamController<void> _changes = StreamController<void>.broadcast();
 
@@ -70,6 +78,72 @@ class FakeWatchRepository implements WatchRepository {
     required Condition condition,
   }) async {
     _watches[id] = _require(id).copyWith(title: title, condition: condition);
+    _changes.add(null);
+  }
+
+  @override
+  Future<String> create(WatchDraft draft, Candidate candidate) async {
+    if (failing) throw const WatchRepositoryException();
+    var id = 'w${_nextId++}';
+    while (_watches.containsKey(id)) {
+      id = 'w${_nextId++}';
+    }
+    final now = _clock();
+    _watches[id] = Watch(
+      id: id,
+      type: draft.type,
+      title: draft.title,
+      sourceUrl: draft.sourceUrl,
+      sourceKind: candidate.sourceKind,
+      locator: candidate.locator,
+      condition: draft.condition,
+      status: WatchStatus.active,
+      createdAt: now,
+      lastCheckedAt: now,
+      lastValue: candidate.value,
+      lastInStock: candidate.inStock,
+    );
+    await _checkRepository.add(
+      Check(
+        id: '$id-first',
+        watchId: id,
+        checkedAt: now,
+        value: candidate.value,
+        inStock: candidate.inStock,
+      ),
+    );
+    _changes.add(null);
+    return id;
+  }
+
+  @override
+  Future<void> updateLocator(
+    String id,
+    SourceKind kind,
+    Locator locator, {
+    double? value,
+    bool? inStock,
+  }) async {
+    final watch = _require(id);
+    final now = _clock();
+    _watches[id] = watch.copyWith(
+      sourceKind: kind,
+      locator: locator,
+      status: WatchStatus.active,
+      statusBeforePause: () => null,
+      lastCheckedAt: now,
+      lastValue: value,
+      lastInStock: inStock,
+    );
+    await _checkRepository.add(
+      Check(
+        id: '$id-${now.microsecondsSinceEpoch}',
+        watchId: id,
+        checkedAt: now,
+        value: value,
+        inStock: inStock,
+      ),
+    );
     _changes.add(null);
   }
 

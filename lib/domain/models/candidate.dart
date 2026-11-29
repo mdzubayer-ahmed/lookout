@@ -17,6 +17,7 @@ class Candidate {
     this.inStock,
     this.wasValue,
     this.detail,
+    this.inPage = true,
   });
 
   /// 1-based, shown as "1.", "2.".
@@ -38,7 +39,11 @@ class Candidate {
   /// Extra line such as "In stock · Ships to NL", if the page shows one.
   final String? detail;
 
-  Candidate copyWith({int? number}) => Candidate(
+  /// The value is written in the page text (`PriceText.appearsInPage`). A
+  /// candidate where this is false is never highlighted or offered.
+  final bool inPage;
+
+  Candidate copyWith({int? number, bool? inPage}) => Candidate(
     number: number ?? this.number,
     value: value,
     currency: currency,
@@ -48,6 +53,7 @@ class Candidate {
     inStock: inStock,
     wasValue: wasValue,
     detail: detail,
+    inPage: inPage ?? this.inPage,
   );
 
   @override
@@ -61,7 +67,8 @@ class Candidate {
       other.locator == locator &&
       other.context == context &&
       other.wasValue == wasValue &&
-      other.detail == detail;
+      other.detail == detail &&
+      other.inPage == inPage;
 
   @override
   int get hashCode => Object.hash(
@@ -74,6 +81,7 @@ class Candidate {
     context,
     wasValue,
     detail,
+    inPage,
   );
 
   @override

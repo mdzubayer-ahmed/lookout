@@ -50,6 +50,13 @@ class ExtractionService {
     return out;
   }
 
+  /// The visible text of the whole page, whitespace collapsed (scripts and
+  /// styles removed). What [PriceText.appearsInPage] is checked against.
+  String visibleText(String html) {
+    final body = html_parser.parse(html).documentElement;
+    return body == null ? '' : _visibleTextOf(body);
+  }
+
   /// Finds the value a saved [locator] points at, or null if it is gone.
   Candidate? reread(String html, SourceKind kind, Locator locator) {
     final doc = html_parser.parse(html);

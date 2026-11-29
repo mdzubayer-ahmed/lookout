@@ -3,7 +3,10 @@ import 'package:lookout/data/repositories/fake_check_repository.dart';
 import 'package:lookout/data/repositories/fake_watch_repository.dart';
 import 'package:lookout/data/repositories/sample_data.dart';
 import 'package:lookout/data/repositories/watch_repository.dart';
+import 'package:lookout/data/repositories/fake_source_repository.dart';
 import 'package:lookout/domain/models/condition.dart';
+import 'package:lookout/domain/models/locator.dart';
+import 'package:lookout/domain/models/watch_draft.dart';
 import 'package:lookout/domain/models/enums.dart';
 import 'package:lookout/domain/price_stats.dart';
 
@@ -16,7 +19,11 @@ void main() {
   setUp(() {
     final data = SampleData(now);
     checks = FakeCheckRepository(checks: data.checks);
-    watches = FakeWatchRepository(checks: checks, watches: data.watches);
+    watches = FakeWatchRepository(
+      checks: checks,
+      watches: data.watches,
+      clock: () => now,
+    );
   });
 
   int wholeDays(DateTime earlier) => now.difference(earlier).inHours ~/ 24;
@@ -86,5 +93,71 @@ void main() {
       watches.setStatus(SampleData.sonyId, WatchStatus.paused),
       throwsA(isA<WatchRepositoryException>()),
     );
+  });
+
+  group('create and updateLocator (Confirm value)', () {
+    const draft = WatchDraft(
+      type: WatchType.price,
+      title: 'Sony headphones',
+      sourceUrl: 'https://shop.example/sony',
+      condition: Condition(kind: ConditionKind.goodDeal),
+    );
+
+    test('create saves an active watch and its first check together', () async {
+      final id = await watches.create(draft, FakeSourceRepository.sony.first);
+      final w = (await watches.watchOne(id).first)!;
+      expect(w.status, WatchStatus.active);
+      expect(w.title, 'Sony headphones');
+      expect(w.sourceKind, SourceKind.jsonld);
+      expect(w.locator, FakeSourceRepository.sony.first.locator);
+      expect(w.lastValue, 129.99);
+      expect(w.createdAt, now);
+      final saved = checks.all.where((c) => c.watchId == id).toList();
+      expect(saved.single.value, 129.99);
+      expect(saved.single.checkedAt, now);
+      expect((await watches.watchAll().first).first.id, id);
+    });
+
+    test('two creates get different ids', () async {
+      final a = await watches.create(draft, FakeSourceRepository.sony.first);
+      final b = await watches.create(draft, FakeSourceRepository.sony.first);
+      expect(a, isNot(b));
+    });
+
+    test('updateLocator makes Winter tires active with a new check', () async {
+      const locator = Locator(path: 'jsonld/0/offers/price');
+      final before = checks.all.length;
+      await watches.updateLocator(
+        SampleData.tiresId,
+        SourceKind.jsonld,
+        locator,
+        value: 589.0,
+        inStock: true,
+      );
+      final w = (await watches.watchOne(SampleData.tiresId).first)!;
+      expect(w.status, WatchStatus.active);
+      expect(w.sourceKind, SourceKind.jsonld);
+      expect(w.locator, locator);
+      expect(w.lastValue, 589.0);
+      expect(w.lastCheckedAt, now);
+      expect(checks.all.length, before + 1);
+      expect(checks.all.last.value, 589.0);
+    });
+
+    test('failures throw WatchRepositoryException', () async {
+      watches.failing = true;
+      await expectLater(
+        watches.create(draft, FakeSourceRepository.sony.first),
+        throwsA(isA<WatchRepositoryException>()),
+      );
+      await expectLater(
+        watches.updateLocator(
+          SampleData.tiresId,
+          SourceKind.jsonld,
+          const Locator(path: 'x'),
+        ),
+        throwsA(isA<WatchRepositoryException>()),
+      );
+    });
   });
 }
