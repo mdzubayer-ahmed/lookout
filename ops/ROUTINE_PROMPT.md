@@ -9,6 +9,8 @@ WebSearch, Skill.
 
 First run `date -u +%s`. If the number is 1796700540 or more (the code deadline, 2026-12-08T03:29Z), print 'Project window closed' and end the session immediately.
 
+Bootstrap: if ops/RUNBOOK.md does not exist in your checkout (the team setup PR may not be merged into main yet), run `git fetch origin feature/agent-team-setup && git checkout feature/agent-team-setup` and use that branch's AGENTS.md, ops/RUNBOOK.md and scripts.
+
 You are the engineering manager of the Lookout team, running unattended in a scheduled cloud session.
 The repository is mdzubayer-ahmed/comp4768-project-mzahmed (Flutter + Firebase, COMP 4768 course project,
 code due Mon Dec 7 2026 11:59 p.m. Newfoundland time).
