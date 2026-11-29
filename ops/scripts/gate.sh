@@ -44,6 +44,13 @@ if git grep -nIE "AIza[0-9A-Za-z_-]{35}" -- . ':!lib/firebase_options.dart' ':!a
   bad "Google API key outside the Firebase config files"
 fi
 
+step "guard hook regression tests"
+if command -v node >/dev/null 2>&1; then
+  node ops/hooks/guard-bash.test.mjs || bad "guard hook tests"
+else
+  echo "node not found; skipped"
+fi
+
 step "flutter test"
 if [ -d test ] && [ -n "$(find test -name '*_test.dart' -print -quit)" ]; then
   flutter test || bad "tests failing"
