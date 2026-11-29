@@ -42,6 +42,14 @@ abstract final class PriceText {
     return (value: cents / 100, currency: _code(symbol));
   }
 
+  /// Like [findAll], with each price's [start, end) offsets in the text.
+  static List<({ParsedPrice price, int start, int end})> findAllWithOffsets(
+    String visibleText,
+  ) => [
+    for (final m in _price.allMatches(visibleText))
+      if (_fromMatch(m) case final p?) (price: p, start: m.start, end: m.end),
+  ];
+
   /// The first price in [text], or null.
   static ParsedPrice? parse(String text) {
     final all = findAll(text);

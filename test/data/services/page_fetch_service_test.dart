@@ -34,13 +34,13 @@ class Harness {
     service = PageFetchService(
       resolve: (host) async {
         resolved.add(host);
-        final a = this.dns[host];
+        final a = dns[host];
         if (a == null) throw const SocketException('no such host');
         return a.map(ip).toList();
       },
       fetchHop: (url, pinned) async {
         pinnedUsed.add(pinned.address);
-        final r = this.pages['$url'];
+        final r = pages['$url'];
         if (r == null) throw const SocketException('refused');
         return r();
       },

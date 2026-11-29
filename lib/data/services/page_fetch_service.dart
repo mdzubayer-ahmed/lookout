@@ -29,7 +29,10 @@ class HopResponse {
 
 /// Sends one GET to [url] over a connection pinned to [pinned] (already
 /// vetted). Redirects are never followed here.
-typedef HopFetcher = Future<HopResponse> Function(Uri url, InternetAddress pinned);
+typedef HopFetcher = Future<HopResponse> Function(
+  Uri url,
+  InternetAddress pinned,
+);
 
 sealed class FetchResult {
   const FetchResult();
