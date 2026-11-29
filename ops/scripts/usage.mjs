@@ -7,8 +7,8 @@
 //   2. Estimate: weighted tokens used in the current 5-hour window (this run plus earlier runs since the
 //      last limit hit, from USAGE.tsv), compared with a budget learned from windows that ended in a limit
 //      hit. The weights only need to be consistent with each other; they are not prices.
-// Safety rules: the first decide of a run never says WRAP_UP (a limit stop is cheap because everything is
-// pushed), and any error means FULL_SPRINT, so a broken estimate can never stall the team.
+// Safety rules: with only an estimate, the first decide of a run never says WRAP_UP (a limit stop is cheap
+// because everything is pushed), and any error means FULL_SPRINT, so a broken estimate cannot stall the team.
 import { existsSync, readFileSync, readdirSync, statSync, appendFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { homedir } from 'node:os';
@@ -59,7 +59,7 @@ function probe() {
 // largest entry wins (streamed blocks repeat the id with growing output counts).
 function transcriptCost(since) {
   const base = join(CONFIG_DIR, 'projects');
-  const wanted = new Set([slug(ROOT), slug(MAIN)]);
+  const wanted = new Set([slug(ROOT), slug(MAIN), slug(resolve(MAIN, '..'))]);   // parent: sessions opened one folder up
   const files = [];
   const walk = (d, depth) => {
     let entries = [];
@@ -156,6 +156,7 @@ function status() {
 }
 
 function decide() {
+  if (now() >= DEADLINE - 3600) return ['WRAP_UP', 'less than an hour to the code deadline: no new work', {}];
   const s = status();
   const first = s.marks_this_run === 0;
   let verdict, why;
@@ -173,8 +174,7 @@ function decide() {
     else if (remaining >= s.median_sprint_cost * MINI_FRACTION) [verdict, why] = ['MINI_SPRINT', `estimate: ${Math.round(remaining)} units left, enough for one small task`];
     else [verdict, why] = ['WRAP_UP', `estimate: ${Math.max(0, Math.round(remaining))} units left, below a mini sprint`];
   }
-  if (now() >= DEADLINE - 3600) return ['WRAP_UP', 'less than an hour to the code deadline: no new work', s];
-  if (first && verdict === 'WRAP_UP') [verdict, why] = ['MINI_SPRINT', `${why}; but this is the run's first check, so try one small task (a limit stop is cheap)`];
+  if (first && verdict === 'WRAP_UP' && s.source === 'estimate') [verdict, why] = ['MINI_SPRINT', `${why}; but this is the run's first check, so try one small task (a limit stop is cheap)`];
   return [verdict, why, s];
 }
 
@@ -197,6 +197,9 @@ try {
     console.error('usage: usage.sh status | mark <event> | decide'); process.exit(2);
   }
 } catch (e) {
-  if (cmd === 'decide') { console.log(`FULL_SPRINT: usage check failed (${e.message}); keep going`); process.exit(0); }
+  if (cmd === 'decide') {
+    console.log(now() >= DEADLINE - 3600 ? 'WRAP_UP: less than an hour to the code deadline' : `FULL_SPRINT: usage check failed (${e.message}); keep going`);
+    process.exit(0);
+  }
   throw e;
 }

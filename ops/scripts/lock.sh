@@ -79,6 +79,16 @@ commit_and_push() {
 }
 
 cmd="${1:-show}"
+# One lock.sh at a time on this machine (the background heartbeat and the manager's own heartbeat share
+# the .ops-state worktree). mkdir is atomic everywhere, including Git Bash, which has no flock.
+MUTEX="$COMMON_DIR/ops-lock.mutex"
+for _ in $(seq 1 60); do
+  if mkdir "$MUTEX" 2>/dev/null; then trap 'rmdir "$MUTEX" 2>/dev/null' EXIT; break; fi
+  # A mutex older than 5 minutes was left by a killed process.
+  if [ -n "$(find "$MUTEX" -maxdepth 0 -mmin +5 2>/dev/null)" ]; then rmdir "$MUTEX" 2>/dev/null; continue; fi
+  sleep 1
+done
+[ -d "$MUTEX" ] || { echo "lock.sh busy (another lock.sh is running); try again"; exit 5; }
 fetch_state
 ensure_worktree
 read_remote_lock

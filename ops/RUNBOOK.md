@@ -18,7 +18,7 @@ check says stop (ADR-0005).
 Run `bash ops/scripts/lock.sh heartbeat` after every push and after every agent hand-off, and at least every
 45 minutes: before a long parallel batch, start a bounded background heartbeat with the Bash tool
 (`run_in_background`): `for i in 1 2 3 4; do sleep 1200; bash ops/scripts/lock.sh heartbeat || break; done`.
-If heartbeat exits non-zero, push your feature branch and stop. If a usage limit stops the session, the StopFailure
+If heartbeat exits 3 or 4, push your feature branch and stop; on any other code, retry once, then stop. If a usage limit stops the session, the StopFailure
 hook releases the lock for you.
 
 ## 2. Environment (cloud only, ~3 min the first time)
@@ -93,8 +93,9 @@ agent mistakes (facts only). Branch rules: at least 3 meaningful commits; push a
 **H. Release** (release-manager; one PR at a time, oldest track first)
 1. `git fetch origin`, then `git merge origin/main` into the branch (normal merge, never rebase a pushed
    branch), gate again.
-2. `bash ops/scripts/pr.sh open "<title>" <body-file>`: what it does, how it was tested, emulator steps,
-   reviewer verdicts (one line each).
+2. From the project root (never `cd` into a worktree for pr.sh):
+   `bash ops/scripts/pr.sh open "<title>" <body-file> feature/<name>`: what it does, how it was tested,
+   emulator steps, reviewer verdicts (one line each).
 3. `bash ops/scripts/pr.sh wait <n>` (repeat if it times out), then `bash ops/scripts/pr.sh merge <n>`.
    The script refuses when `ops/POLICY` is not `auto`, CI is not green, or the PR touches protected
    paths (`.github/`, `.claude/`, `ops/scripts/`, `ops/hooks/`, `ops/POLICY`, `.gitleaks.toml`,
