@@ -1,0 +1,14 @@
+title = "Lookout gitleaks config (gitleaks >= 8.25)"
+
+[extend]
+useDefault = true
+
+# Firebase client config files contain public API keys by design (protected by Security Rules).
+# Only the GCP API key rule is relaxed, and only for these two exact files.
+[[allowlists]]
+description = "Generated Firebase client configuration"
+targetRules = ["gcp-api-key"]
+paths = [
+  '''^lib/firebase_options\.dart$''',
+  '''^android/app/google-services\.json$''',
+]

@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "dart": {
+      "command": "cmd",
+      "args": ["/c", "dart", "mcp-server"]
+    },
+    "firebase": {
+      "command": "cmd",
+      "args": ["/c", "npx", "-y", "firebase-tools@15.32.1", "mcp", "--dir", "."]
+    }
+  }
+}

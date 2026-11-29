@@ -46,3 +46,22 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Ops loop (autonomous agents)
+.ops-state/
+.ops-run-id
+# On-device model files are downloaded at runtime, never committed
+*.task
+*.litertlm
+*.tflite
+# Firebase emulator data and rules-test deps
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+test/rules/node_modules/
+# Local secrets
+.env
+*.keystore
+*.jks
+key.properties
