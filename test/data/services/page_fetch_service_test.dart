@@ -608,6 +608,8 @@ void main() {
         '192.88.99.1',
         '2001:db8::1',
         '2001:db8:ffff::1',
+        '3fff::1',
+        '3fff:0fff::1',
         '::ffff:192.0.2.1',
       ]) {
         expect(PageFetchService.isPublicAddress(ip(a)), isFalse, reason: a);

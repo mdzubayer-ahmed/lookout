@@ -273,6 +273,17 @@ void main() {
       expect(lost, isA<ValueLost>());
     });
 
+    test('a split locator price is lost, not read as the whole part', () async {
+      final read = await repoHtml('<p>\$129<sup>.99</sup></p>').read(
+        watch(
+          WatchType.price,
+          SourceKind.locator,
+          const Locator(path: 'html>body:1>p:1'),
+        ),
+      );
+      expect((read as ValueLost).reason, SourceFailure.locatorMissed);
+    });
+
     test('a windows-1252 page keeps its prices and text (B20)', () async {
       final bytes = [
         ...'<p>Prix 129.99\$ '.codeUnits,

@@ -290,6 +290,8 @@ class PageFetchService {
     if (b[0] == 0x20 && b[1] == 0x02) return _publicV4(b.sublist(2, 6));
     // Teredo 2001::/32 embeds addresses we cannot trust.
     if (b[0] == 0x20 && b[1] == 0x01 && b[2] == 0 && b[3] == 0) return false;
+    // 3fff::/20 documentation.
+    if (b[0] == 0x3f && b[1] == 0xff && (b[2] & 0xf0) == 0) return false;
     // 2001:db8::/32 documentation.
     if (b[0] == 0x20 && b[1] == 0x01 && b[2] == 0x0d && b[3] == 0xb8) {
       return false;
