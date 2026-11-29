@@ -56,8 +56,6 @@ void main() {
   });
 
   const newArgs = (watchId: null, boardId: null);
-  ConfirmValueState read(ConfirmArgs a) =>
-      container.read(confirmValueViewModelProvider(a));
   ConfirmValueViewModel vm(ConfirmArgs a) =>
       container.read(confirmValueViewModelProvider(a).notifier);
 
