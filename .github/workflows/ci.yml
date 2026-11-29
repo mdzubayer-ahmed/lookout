@@ -13,14 +13,17 @@ concurrency:
 permissions:
   contents: read
 
+# Third-party actions are pinned to full commit SHAs (tag in the comment).
 jobs:
   quality:
     name: analyze-test-guards
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
           channel: stable
           flutter-version: 3.47.7
@@ -33,36 +36,51 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - id: detect
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Detect rules tests
+        id: detect
         run: |
-          if [ -f test/rules/package.json ] && [ -f firestore.rules ]; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
-      - if: steps.detect.outputs.run == 'true'
-        uses: actions/setup-java@v4
+          if [ -f test/rules/package.json ] && [ -f firestore.rules ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Set up Java
+        if: steps.detect.outputs.run == 'true'
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: '21'
-      - if: steps.detect.outputs.run == 'true'
-        uses: actions/setup-node@v4
+      - name: Set up Node
+        if: steps.detect.outputs.run == 'true'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
-      - if: steps.detect.outputs.run == 'true'
-        name: Rules tests on the emulator
+      - name: Rules tests on the emulator
+        if: steps.detect.outputs.run == 'true'
         run: |
-          npm install -g firebase-tools@15
+          npm install -g firebase-tools@15.32.1
           npm --prefix test/rules ci
           firebase emulators:exec --only firestore --project demo-lookout "npm --prefix test/rules test"
-      - if: steps.detect.outputs.run != 'true'
-        run: echo "No firestore.rules / test/rules yet - skipped."
+      - name: Skip notice
+        if: steps.detect.outputs.run != 'true'
+        run: echo "No firestore.rules or test/rules yet, so this job is skipped."
 
   secrets:
     name: secret-scan
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v2
+          persist-credentials: false
+      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_VERSION: 8.30.1
