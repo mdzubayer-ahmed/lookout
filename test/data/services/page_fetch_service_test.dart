@@ -38,7 +38,7 @@ class Harness {
         if (a == null) throw const SocketException('no such host');
         return a.map(ip).toList();
       },
-      fetchHop: (url, pinned) async {
+      fetchHop: (url, pinned, _) async {
         pinnedUsed.add(pinned.address);
         final r = pages['$url'];
         if (r == null) throw const SocketException('refused');
@@ -494,6 +494,132 @@ void main() {
         await h.service.fetch(Uri.parse('https://a.example/')),
         isA<FetchOk>(),
       );
+    });
+  });
+
+  group('cancellation, size and charset', () {
+    HopResponse bytesOf(
+      List<int> b, {
+      String type = 'text/html',
+      int? length,
+      void Function()? onClose,
+    }) => HopResponse(
+      statusCode: 200,
+      contentType: type,
+      contentLength: length,
+      body: Stream.value(b),
+      close: onClose ?? () {},
+    );
+
+    PageFetchService serviceWith(
+      HopFetcher hop, {
+      Duration timeout = const Duration(seconds: 10),
+      int maxBytes = 2 * 1024 * 1024,
+    }) => PageFetchService(
+      resolve: (_) async => [ip('93.184.216.34')],
+      fetchHop: hop,
+      timeout: timeout,
+      maxBytes: maxBytes,
+    );
+
+    test(
+      'a hop that never completes is cancelled on timeout (SEC-4)',
+      () async {
+        var closed = 0;
+        final s = serviceWith((url, pinned, onCancel) {
+          onCancel(() => closed++);
+          return Completer<HopResponse>().future;
+        }, timeout: const Duration(milliseconds: 30));
+        final r = await s.fetch(Uri.parse('https://a.example/'));
+        expect((r as FetchFailure).reason, SourceFailure.timeout);
+        expect(closed, 1);
+      },
+    );
+
+    test('a hop answering after the timeout is closed, body unread', () async {
+      var closed = false;
+      var pulled = false;
+      final late = Completer<HopResponse>();
+      final s = serviceWith(
+        (url, pinned, onCancel) => late.future,
+        timeout: const Duration(milliseconds: 20),
+      );
+      final r = await s.fetch(Uri.parse('https://a.example/'));
+      expect(r, isA<FetchFailure>());
+      late.complete(
+        HopResponse(
+          statusCode: 200,
+          contentType: 'text/html',
+          body: (StreamController<List<int>>(onListen: () => pulled = true))
+              .stream,
+          close: () => closed = true,
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(closed, isTrue);
+      expect(pulled, isFalse);
+    });
+
+    test(
+      'a declared Content-Length over the cap aborts before reading',
+      () async {
+        var pulled = false;
+        final s = serviceWith((url, pinned, onCancel) async {
+          return HopResponse(
+            statusCode: 200,
+            contentType: 'text/html',
+            contentLength: 5000,
+            body: (StreamController<List<int>>(onListen: () => pulled = true))
+                .stream,
+            close: () {},
+          );
+        }, maxBytes: 1000);
+        final r = await s.fetch(Uri.parse('https://a.example/'));
+        expect((r as FetchFailure).reason, SourceFailure.tooLarge);
+        expect(pulled, isFalse);
+      },
+    );
+
+    test('charset: windows-1252, latin1 and utf-8 default (B20)', () async {
+      Future<String> body(List<int> b, String type) async {
+        final s = serviceWith(
+          (url, pinned, onCancel) async => bytesOf(b, type: type),
+        );
+        return ((await s.fetch(
+          Uri.parse('https://a.example/'),
+        )) as FetchOk).body;
+      }
+
+      expect(
+        await body([0x80, 0x93, 0x94], 'text/html; charset=windows-1252'),
+        '€“”',
+      );
+      expect(await body([0xE9], 'text/html; charset="ISO-8859-1"'), 'é');
+      expect(await body([0xC3, 0xA9], 'text/html'), 'é');
+      expect(await body([0xC3, 0xA9], 'text/html; charset=utf-8'), 'é');
+      expect(await body([0xFF, 0x41], 'text/html; charset=bogus'), '�A');
+    });
+
+    test('documentation ranges are not public (SEC-6)', () {
+      for (final a in [
+        '192.0.2.1',
+        '198.51.100.7',
+        '203.0.113.200',
+        '192.88.99.1',
+        '2001:db8::1',
+        '2001:db8:ffff::1',
+        '::ffff:192.0.2.1',
+      ]) {
+        expect(PageFetchService.isPublicAddress(ip(a)), isFalse, reason: a);
+      }
+      for (final a in [
+        '192.0.3.1',
+        '198.51.101.1',
+        '203.0.114.1',
+        '2001:db9::1',
+      ]) {
+        expect(PageFetchService.isPublicAddress(ip(a)), isTrue, reason: a);
+      }
     });
   });
 }

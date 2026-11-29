@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import '../../domain/models/source_read.dart';
 
@@ -16,11 +17,15 @@ class HopResponse {
     required this.close,
     this.location,
     this.contentType,
+    this.contentLength,
   });
 
   final int statusCode;
   final String? location;
   final String? contentType;
+
+  /// The Content-Length header, if the server sent one.
+  final int? contentLength;
   final Stream<List<int>> body;
 
   /// Aborts the exchange and frees the socket. Safe to call twice.
@@ -29,9 +34,14 @@ class HopResponse {
 
 /// Sends one GET to [url] over a connection pinned to [pinned] (already
 /// vetted). Redirects are never followed here.
+///
+/// Before any I/O the fetcher calls `onCancel` with a function that aborts
+/// the exchange, so a timed-out fetch can free the socket even while the
+/// hop is still connecting.
 typedef HopFetcher = Future<HopResponse> Function(
   Uri url,
   InternetAddress pinned,
+  void Function(void Function() cancel) onCancel,
 );
 
 sealed class FetchResult {
@@ -68,7 +78,9 @@ class PageFetchService {
     this.maxBytes = 2 * 1024 * 1024,
     this.maxRedirects = 3,
   }) : _resolve = resolve ?? InternetAddress.lookup,
-       _fetchHop = fetchHop ?? _ioHop;
+       _fetchHop =
+           fetchHop ??
+           ((url, pinned, cancel) => _ioHop(url, pinned, cancel, timeout));
 
   final HostResolver _resolve;
   final HopFetcher _fetchHop;
@@ -78,11 +90,29 @@ class PageFetchService {
 
   static const _userAgent = 'Mozilla/5.0 (Android) Lookout/1.0';
 
-  /// Fetches [url]; never throws.
+  /// Fetches [url]; never throws. On timeout every open connection is closed
+  /// and the abandoned work stops at its next step.
   Future<FetchResult> fetch(Uri url) async {
-    final open = <void Function()>[];
+    final cancels = <void Function()>[];
+    var cancelled = false;
+    void register(void Function() cancel) {
+      if (cancelled) {
+        _quiet(cancel);
+      } else {
+        cancels.add(cancel);
+      }
+    }
+
+    void cancelAll() {
+      cancelled = true;
+      for (final c in cancels) {
+        _quiet(c);
+      }
+      cancels.clear();
+    }
+
     try {
-      return await _run(url, open).timeout(timeout);
+      return await _run(url, register, () => cancelled).timeout(timeout);
     } on TimeoutException {
       return const FetchFailure(SourceFailure.timeout);
     } on _Stop catch (e) {
@@ -90,18 +120,34 @@ class PageFetchService {
     } on Object {
       return const FetchFailure(SourceFailure.network);
     } finally {
-      for (final close in open) {
-        close();
-      }
+      cancelAll();
     }
   }
 
-  Future<FetchResult> _run(Uri start, List<void Function()> open) async {
+  static void _quiet(void Function() f) {
+    try {
+      f();
+    } on Object {
+      // Closing a dead socket must never throw.
+    }
+  }
+
+  Future<FetchResult> _run(
+    Uri start,
+    void Function(void Function()) register,
+    bool Function() isCancelled,
+  ) async {
+    void alive() {
+      if (isCancelled()) throw const _Stop(SourceFailure.timeout);
+    }
+
     var url = start;
     for (var hop = 0; ; hop++) {
       final pinned = await _vet(url);
-      final response = await _fetchHop(url, pinned);
-      open.add(response.close);
+      alive();
+      final response = await _fetchHop(url, pinned, register);
+      register(response.close);
+      alive();
       final code = response.statusCode;
       if (const {301, 302, 303, 307, 308}.contains(code)) {
         final location = response.location;
@@ -128,19 +174,64 @@ class PageFetchService {
           (type.startsWith('text/html') ||
               type.startsWith('application/xhtml+xml'));
       if (!isHtml) throw const _Stop(SourceFailure.notHtml);
-      final bytes = <int>[];
+      final declared = response.contentLength;
+      if (declared != null && declared > maxBytes) {
+        throw const _Stop(SourceFailure.tooLarge);
+      }
+      final bytes = BytesBuilder(copy: false);
       await for (final chunk in response.body) {
-        bytes.addAll(chunk);
+        alive();
+        bytes.add(chunk);
         if (bytes.length > maxBytes) {
           throw const _Stop(SourceFailure.tooLarge);
         }
       }
       return FetchOk(
         finalUrl: url,
-        body: utf8.decode(bytes, allowMalformed: true),
+        body: decodeBody(bytes.takeBytes(), response.contentType),
         contentType: response.contentType,
       );
     }
+  }
+
+  static final RegExp _charset = RegExp(
+    r'charset\s*=\s*"?([A-Za-z0-9_.:-]{1,40})',
+    caseSensitive: false,
+  );
+
+  // windows-1252 code points for bytes 0x80..0x9F (undefined bytes map to
+  // the matching C1 control, as browsers do).
+  static const _cp1252 = [
+    0x20AC, 0x0081, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, //
+    0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0x008D, 0x017D, 0x008F, //
+    0x0090, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, //
+    0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x009D, 0x017E, 0x0178,
+  ];
+
+  /// Decodes [bytes] by the `charset=` of [contentType]: windows-1252 (also
+  /// what browsers use for iso-8859-1, latin1 and us-ascii) or UTF-8, which
+  /// is the default and never throws on bad bytes.
+  static String decodeBody(List<int> bytes, String? contentType) {
+    final label = contentType == null
+        ? null
+        : _charset.firstMatch(contentType)?.group(1)?.toLowerCase();
+    const single = {
+      'windows-1252',
+      'cp1252',
+      'iso-8859-1',
+      'iso8859-1',
+      'latin1',
+      'latin-1',
+      'l1',
+      'us-ascii',
+      'ascii',
+    };
+    if (label == null || !single.contains(label)) {
+      return utf8.decode(bytes, allowMalformed: true);
+    }
+    return String.fromCharCodes([
+      for (final b in bytes) b >= 0x80 && b <= 0x9F ? _cp1252[b - 0x80] : b,
+    ]);
   }
 
   /// Checks scheme, port, user info and every resolved address of [url];
@@ -199,6 +290,10 @@ class PageFetchService {
     if (b[0] == 0x20 && b[1] == 0x02) return _publicV4(b.sublist(2, 6));
     // Teredo 2001::/32 embeds addresses we cannot trust.
     if (b[0] == 0x20 && b[1] == 0x01 && b[2] == 0 && b[3] == 0) return false;
+    // 2001:db8::/32 documentation.
+    if (b[0] == 0x20 && b[1] == 0x01 && b[2] == 0x0d && b[3] == 0xb8) {
+      return false;
+    }
     if ((b[0] & 0xfe) == 0xfc) return false; // fc00::/7 unique local
     if (b[0] == 0xfe && (b[1] & 0xc0) == 0x80) return false; // fe80::/10
     if (b[0] == 0xfe && (b[1] & 0xc0) == 0xc0) return false; // fec0::/10
@@ -214,16 +309,26 @@ class PageFetchService {
     if (a == 169 && c == 254) return false;
     if (a == 172 && c >= 16 && c <= 31) return false;
     if (a == 192 && c == 0 && b[2] == 0) return false; // 192.0.0.0/24
+    if (a == 192 && c == 0 && b[2] == 2) return false; // TEST-NET-1
+    if (a == 192 && c == 88 && b[2] == 99) return false; // 6to4 relay anycast
     if (a == 192 && c == 168) return false;
     if (a == 198 && (c == 18 || c == 19)) return false;
+    if (a == 198 && c == 51 && b[2] == 100) return false; // TEST-NET-2
+    if (a == 203 && c == 0 && b[2] == 113) return false; // TEST-NET-3
     if (a >= 224) return false; // multicast, reserved, broadcast
     return true;
   }
 
   /// The real exchange: a fresh client per hop whose only route is the
   /// vetted address, with TLS checked against the host name.
-  static Future<HopResponse> _ioHop(Uri url, InternetAddress pinned) async {
+  static Future<HopResponse> _ioHop(
+    Uri url,
+    InternetAddress pinned,
+    void Function(void Function()) onCancel,
+    Duration timeout,
+  ) async {
     final client = HttpClient()
+      ..connectionTimeout = timeout
       ..findProxy = ((_) => 'DIRECT')
       ..autoUncompress = true
       ..userAgent = _userAgent
@@ -239,6 +344,7 @@ class PageFetchService {
           plain.cancel,
         );
       };
+    onCancel(() => client.close(force: true));
     try {
       final request = await client.getUrl(url);
       request.followRedirects = false;
@@ -251,6 +357,9 @@ class PageFetchService {
         statusCode: response.statusCode,
         location: response.headers.value(HttpHeaders.locationHeader),
         contentType: response.headers.value(HttpHeaders.contentTypeHeader),
+        contentLength: response.contentLength < 0
+            ? null
+            : response.contentLength,
         body: response,
         close: () => client.close(force: true),
       );
