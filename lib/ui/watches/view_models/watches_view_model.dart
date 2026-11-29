@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../data/repositories/repository_providers.dart';
 import '../../../domain/models/enums.dart';
 import '../../../domain/models/watch.dart';
+import '../../core/check_providers.dart';
 import '../../core/watch_presentation.dart';
 
 /// The filter chips on Watches (SPEC screen 2).
@@ -97,10 +98,17 @@ class WatchesViewModel extends Notifier<WatchesState> {
     if (list == null) return WatchesState(filter: filter, loading: true);
 
     final now = ref.watch(clockProvider)();
-    final cards = [
+    final presentations = [
       for (final watch in list)
-        if (_matches(filter, WatchPresentation(watch, now: now)))
-          _card(WatchPresentation(watch, now: now)),
+        WatchPresentation(
+          watch,
+          now: now,
+          isGoodDeal: dealScoreFor(ref, watch, now)?.isGoodDeal ?? false,
+        ),
+    ];
+    final cards = [
+      for (final p in presentations)
+        if (_matches(filter, p)) _card(p),
     ];
     return WatchesState(
       filter: filter,

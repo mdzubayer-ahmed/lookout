@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lookout/data/repositories/sample_data.dart';
 import 'package:lookout/domain/models/enums.dart';
 import 'package:lookout/ui/core/watch_presentation.dart';
+import 'package:lookout/ui/core/check_providers.dart';
 import 'package:lookout/ui/watch_details/view_models/watch_details_view_model.dart';
 
 import '../../helpers/watch_fakes.dart';
@@ -20,7 +21,7 @@ void main() {
   Future<WatchDetailsState> load(String id) async {
     container.listen(watchDetailsViewModelProvider(id), (_, _) {});
     await container.read(watchByIdProvider(id).future);
-    await container.read(windowChecksProvider(id).future);
+    await container.read(watchChecksProvider(id).future);
     return container.read(watchDetailsViewModelProvider(id));
   }
 
@@ -31,7 +32,7 @@ void main() {
         (_, _) {},
       );
       await container.read(watchByIdProvider(id).future);
-      await container.read(windowChecksProvider(id).future);
+      await container.read(watchChecksProvider(id).future);
       final state = container.read(watchDetailsViewModelProvider(id));
       sub.close();
       // Let autoDispose drop the providers.

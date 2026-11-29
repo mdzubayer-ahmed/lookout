@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lookout/data/repositories/sample_data.dart';
 import 'package:lookout/ui/core/watch_presentation.dart';
+import 'package:lookout/ui/core/check_providers.dart';
 import 'package:lookout/ui/watch_details/view_models/watch_details_view_model.dart';
 import 'package:lookout/ui/watches/view_models/watches_view_model.dart';
 
@@ -28,7 +29,7 @@ void main() {
   Future<void> details(String id) async {
     container.listen(watchDetailsViewModelProvider(id), (_, _) {});
     await container.read(watchByIdProvider(id).future);
-    await container.read(windowChecksProvider(id).future);
+    await container.read(watchChecksProvider(id).future);
   }
 
   WatchesViewModel vm() => container.read(watchesViewModelProvider.notifier);

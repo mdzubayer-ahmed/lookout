@@ -3,11 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/repositories/repository_providers.dart';
 import '../../../data/repositories/watch_repository.dart';
+import '../../../domain/deal_score.dart';
 import '../../../domain/models/check.dart';
 import '../../../domain/models/condition.dart';
 import '../../../domain/models/enums.dart';
 import '../../../domain/models/watch.dart';
 import '../../../domain/price_stats.dart';
+import '../../core/check_providers.dart';
 import '../../core/watch_presentation.dart';
 import '../../core/common_copy.dart';
 
@@ -84,7 +86,7 @@ class WatchDetailsState {
   /// [WatchCopy.fewChecks] instead of the chart.
   final bool fewChecks;
 
-  /// "Why: ..." (placeholder until the deal score, T05), or null.
+  /// "Why: ...", or null.
   final String? why;
 
   /// "Last check: today 8:12 a.m.".
@@ -115,15 +117,6 @@ final watchByIdProvider = StreamProvider.autoDispose.family<Watch?, String>(
   (ref, id) => ref.watch(watchRepositoryProvider).watchOne(id),
 );
 
-/// The watch's checks in the 60-day window, live. The window start comes
-/// from the clock each time the provider builds; the view model narrows it
-/// again on every build, so a long-open screen never counts stale checks.
-final windowChecksProvider = StreamProvider.autoDispose
-    .family<List<Check>, String>((ref, id) {
-      final since = ref.watch(clockProvider)().subtract(chartWindow);
-      return ref.watch(checkRepositoryProvider).forWatch(id, since: since);
-    });
-
 /// Watch details view model: the watch, its checks, Pause, Resume, Edit
 /// and Delete (SPEC screen 5).
 class WatchDetailsViewModel extends Notifier<WatchDetailsState> {
@@ -134,7 +127,7 @@ class WatchDetailsViewModel extends Notifier<WatchDetailsState> {
   @override
   WatchDetailsState build() {
     final watch = ref.watch(watchByIdProvider(watchId));
-    final checks = ref.watch(windowChecksProvider(watchId));
+    final checks = ref.watch(watchChecksProvider(watchId));
     if (watch.hasError || checks.hasError) {
       return const WatchDetailsState(phase: DetailsPhase.error);
     }
@@ -155,7 +148,12 @@ class WatchDetailsViewModel extends Notifier<WatchDetailsState> {
     List<Check> allChecks,
     DateTime now,
   ) {
-    final p = WatchPresentation(w, now: now);
+    final score = DealScore.from(allChecks, now);
+    final p = WatchPresentation(
+      w,
+      now: now,
+      isGoodDeal: w.type.hasChart && score.isGoodDeal,
+    );
     final start = now.subtract(chartWindow);
     // The edge is included (SPEC 4.3).
     final checks = [
@@ -185,7 +183,7 @@ class WatchDetailsViewModel extends Notifier<WatchDetailsState> {
           latestTone: p.tone,
         );
       }
-      why = _whyPlaceholder(w, valued.length);
+      why = _why(w, score);
     }
     final checkedAt = w.lastCheckedAt;
     final changedAt = w.lastChangedAt;
@@ -210,21 +208,16 @@ class WatchDetailsViewModel extends Notifier<WatchDetailsState> {
     );
   }
 
-  /// SPEC 4.3 "Why" lines that need no deal score. The good-deal and
-  /// median lines arrive with `DealScore` (T05).
-  static String? _whyPlaceholder(Watch w, int n) {
+  /// The "Why: ..." line from the deal score (SPEC 4.3).
+  static String _why(Watch w, DealScore score) {
     final target = w.condition.threshold;
-    if (w.targetMet && target != null) {
-      return 'Why: at or below your ${formatShortPrice(target)} target.';
-    }
-    if (n < 7) return 'Why: Not enough history yet ($n of 7 checks).';
-    return null;
+    return 'Why: ${score.why(target: w.targetMet ? target : null)}';
   }
 
   /// Retry after a load error.
   void retry() {
     ref.invalidate(watchByIdProvider(watchId));
-    ref.invalidate(windowChecksProvider(watchId));
+    ref.invalidate(watchChecksProvider(watchId));
   }
 
   WatchRepository get _watches => ref.read(watchRepositoryProvider);
