@@ -61,7 +61,7 @@ void main() {
       expect(s.members, hasLength(8));
       expect(s.targets.map((t) => t.line), [
         r'From $79 · seen by 3 today',
-        'Not on sale yet · seen by 2 today',
+        'Not on sale yet · seen by 2',
         r'From $52 · seen by 1 today',
       ]);
       expect(
@@ -283,29 +283,36 @@ void main() {
       expect(await vm.addMyCheck(SampleBoards.jazzId), isNull);
     });
 
-    test('the "seen by k today" lines refresh at the next UTC midnight',
-        () async {
-      fakes.now = DateTime.utc(2026, 11, 29, 23, 59, 59, 500);
-      final (c, _) = await open(fakes.repo);
-      expect(
-        stateOf(c).target(SampleBoards.jazzId)!.line,
-        r'From $79 · seen by 3 today',
-      );
-      fakes.now = DateTime.utc(2026, 11, 30, 0, 0, 1);
-      await Future<void>.delayed(const Duration(milliseconds: 1700));
-      expect(
-        stateOf(c).target(SampleBoards.jazzId)!.line,
-        BoardCopy.noChecksToday,
-      );
-    });
+    test(
+      'the "seen by k today" lines refresh at the next UTC midnight',
+      () async {
+        fakes.now = DateTime.utc(2026, 11, 29, 23, 59, 59, 500);
+        final (c, _) = await open(fakes.repo);
+        expect(
+          stateOf(c).target(SampleBoards.jazzId)!.line,
+          r'From $79 · seen by 3 today',
+        );
+        fakes.now = DateTime.utc(2026, 11, 30, 0, 0, 1);
+        await Future<void>.delayed(const Duration(milliseconds: 1700));
+        expect(
+          stateOf(c).target(SampleBoards.jazzId)!.line,
+          BoardCopy.noChecksToday,
+        );
+      },
+    );
 
-    test('the same UTC day is still refused with the Checked today text',
-        () async {
-      final (_, vm) = await open(fakes.repo);
-      expect(await vm.addMyCheck(SampleBoards.jazzId), isNull);
-      await settle();
-      expect(await vm.addMyCheck(SampleBoards.jazzId), BoardCopy.checkedToday);
-    });
+    test(
+      'the same UTC day is still refused with the Checked today text',
+      () async {
+        final (_, vm) = await open(fakes.repo);
+        expect(await vm.addMyCheck(SampleBoards.jazzId), isNull);
+        await settle();
+        expect(
+          await vm.addMyCheck(SampleBoards.jazzId),
+          BoardCopy.checkedToday,
+        );
+      },
+    );
 
     // Regression for B-T10-3: a double tap ran the reader twice.
     test('a double tap reads once and reports no error', () async {

@@ -291,8 +291,11 @@ class BoardDetailsViewModel extends Notifier<BoardDetailsState> {
         tone = StatusTone.good;
       }
     }
+    // SPEC 6 / wireframe 8: "Not on sale yet · seen by 2" has no "today".
     final line = head == null
         ? BoardCopy.noChecksToday
+        : head == BoardCopy.notOnSale
+        ? '$head · seen by $seen'
         : '$head · seen by $seen today';
 
     // Daily series: the median of each day's member values.

@@ -52,7 +52,7 @@ void main() {
     expect(find.text("Jazz night, Mary Brown's Ctr"), findsOneWidget);
     expect(find.text(r'From $79 · seen by 3 today'), findsOneWidget);
     expect(find.text('Comedy show, Arts & Culture'), findsOneWidget);
-    expect(find.text('Not on sale yet · seen by 2 today'), findsOneWidget);
+    expect(find.text('Not on sale yet · seen by 2'), findsOneWidget);
     expect(find.text('Members (8)'), findsOneWidget);
     expect(find.text(BoardCopy.ownerNote), findsOneWidget);
     expect(find.text('+ Add target'), findsOneWidget);
