@@ -79,6 +79,7 @@ Subagents cannot start other subagents, so all delegation goes through the manag
 | code-reviewer | Pre-merge review against course rules and this file |
 | release-manager | Branches, PRs, merge commits, CI, release APK, submission checklist |
 | docs-writer | README, run/test docs, architecture docs (never the AI write-up) |
+| scrum-master | Sprint records, stand-ups, review, retrospective, metrics, owner briefs (never code) |
 
 Guardrails: `.claude/settings.json` deny rules, the Bash guard hook `ops/hooks/guard-bash.mjs`, and the git
 pre-push hook `ops/hooks/pre-push` (fast-forward pushes to `feature/*` and `ops/state` only). Changes to
@@ -89,7 +90,8 @@ Quality gates before any merge: (1) gate.sh green, (2) code-reviewer approve, (3
 approve for anything touching rules, auth, network, storage or the model, (4) PLAN.md slice ticked.
 
 ## Autonomous delivery
-A Claude Code cloud routine runs the manager every hour (ADR-0004). State lives on the `ops/state`
+Two Claude Code cloud routines (:17 and :47) start the manager (ADR-0004). Each run takes the lock first,
+then runs back-to-back Scrum sprints sized to the 5-hour usage window (ADR-0005, ops/RUNBOOK.md section 4). State lives on the `ops/state`
 branch (`STATE.md`, `RUNLOG.md`, `LOCK`), so a run that stops on a usage limit is picked up by the next
 run after the limit resets. Owner-only tasks (Firebase console, emulator demo, video, write-up) are in
 `docs/HUMAN_TASKS.md`; the manager works around them and never blocks on them.
