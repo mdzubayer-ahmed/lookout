@@ -228,8 +228,16 @@ class WatchCheckRunner {
     if (daily && still.status == WatchStatus.paused) {
       return const CheckSkipped(SkipReason.paused);
     }
+    // Bounded read (not the whole history): the 60-day window plus the
+    // earliest and latest-lower checks the deal score reaches back for.
     final earlier = await _first(
-      checks.forWatch(watch.id, since: DateTime.utc(2000)),
+      Stream.fromFuture(
+        checks.scoreHistory(
+          watch.id,
+          windowStart: now.subtract(const Duration(days: 60)),
+          below: read.value,
+        ),
+      ),
     );
     final id = daily
         ? CheckIds.daily(watch.id, now)

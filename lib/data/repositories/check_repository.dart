@@ -7,6 +7,17 @@ abstract class CheckRepository {
   /// first; emits again on every change.
   Stream<List<Check>> forWatch(String watchId, {required DateTime since});
 
+  /// What the deal score and the alert rules need, without the whole history
+  /// (oldest first, no duplicates): every check at or after [windowStart],
+  /// the earliest check with a value, the newest check older than
+  /// [windowStart] whose value is below [below] (whole cents), and the newest
+  /// check of all (the "previous" reading). Read once, not a stream.
+  Future<List<Check>> scoreHistory(
+    String watchId, {
+    required DateTime windowStart,
+    double? below,
+  });
+
   /// How many checks [forWatch] would return now.
   Future<int> count(String watchId, {required DateTime since});
 

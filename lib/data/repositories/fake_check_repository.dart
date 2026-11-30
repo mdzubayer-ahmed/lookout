@@ -38,6 +38,31 @@ class FakeCheckRepository implements CheckRepository {
   }
 
   @override
+  Future<List<Check>> scoreHistory(
+    String watchId, {
+    required DateTime windowStart,
+    double? below,
+  }) async {
+    final all = _select(watchId, DateTime.utc(1970));
+    final keep = <Check>{
+      ...all.where((c) => !c.checkedAt.isBefore(windowStart)),
+    };
+    final valued = all.where((c) => c.value != null);
+    if (valued.isNotEmpty) keep.add(valued.first);
+    if (below != null) {
+      final cents = (below * 100).round();
+      final lower = valued.where(
+        (c) =>
+            c.checkedAt.isBefore(windowStart) &&
+            (c.value! * 100).round() < cents,
+      );
+      if (lower.isNotEmpty) keep.add(lower.last);
+    }
+    if (all.isNotEmpty) keep.add(all.last);
+    return keep.toList()..sort((a, b) => a.checkedAt.compareTo(b.checkedAt));
+  }
+
+  @override
   Future<int> count(String watchId, {required DateTime since}) async =>
       _select(watchId, since).length;
 
