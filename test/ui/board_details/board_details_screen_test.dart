@@ -77,6 +77,12 @@ void main() {
     expect(find.text(BoardCopy.shareCopied), findsOneWidget);
   });
 
+  testWidgets('a member does not see + Add target', (tester) async {
+    await openConcerts(tester, as: await member());
+    expect(find.byType(BoardDetailsScreen), findsOneWidget);
+    expect(find.byKey(BoardDetailsScreen.addTargetKey), findsNothing);
+  });
+
   testWidgets('+ Add target opens New watch for this board', (tester) async {
     await openConcerts(tester);
     await tester.tap(find.byKey(BoardDetailsScreen.addTargetKey));

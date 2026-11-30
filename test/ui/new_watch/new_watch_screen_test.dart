@@ -325,7 +325,7 @@ void main() {
   testWidgets('?board= is New target, no page type, Next keeps the board', (
     tester,
   ) async {
-    await pump(tester, query: '?board=b1');
+    await pump(tester, query: '?board=b-concerts');
     expect(find.text(NewWatchCopy.boardTitle), findsOneWidget);
     await enter(tester, request: _wireframe, link: _bestBuy);
     await create(tester);
@@ -341,9 +341,9 @@ void main() {
     await tester.ensureVisible(next);
     await tester.tap(next);
     await tester.pumpAndSettle();
-    // Confirm value in board mode (the save belongs to the boards slice).
+    // Confirm value in board mode: the owner can add the target.
     expect(find.text(ConfirmCopy.title), findsOneWidget);
-    expect(find.text(ConfirmCopy.boardsLater), findsOneWidget);
+    expect(find.text(ConfirmCopy.addTarget), findsOneWidget);
   });
 
   testWidgets('?link= starts with the Link field filled', (tester) async {
