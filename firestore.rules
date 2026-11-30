@@ -37,6 +37,7 @@ service cloud.firestore {
       return s is string && s.size() >= 1 && s.size() <= maxCodePoints
         && s == s.trim()
         && !s.matches('(?s).*  .*')
+        && !s.matches('^[\\p{M}]+$')
         && !s.matches('(?s).*[\\p{Cc}\\p{Cf}\\p{Cs}\\p{Co}\\x{034F}\\x{115F}\\x{1160}\\x{2800}\\x{3164}\\x{FE00}-\\x{FE0F}\\x{FFA0}\\x{E0100}-\\x{E01EF}].*');
     }
 
