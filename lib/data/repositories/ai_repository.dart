@@ -39,7 +39,7 @@ abstract class AiRepository {
   Stream<ModelStatus> modelStatusChanges();
 
   /// Downloads the model files for this phone. With [wifiOnly] and no Wi-Fi
-  /// nothing is requested and the result has `ModelIssue.needsWifi`.
+  /// nothing is requested and the result has `ModelStatus.issue == ModelIssue.needsWifi`.
   /// Returns the status when the download ends. Never throws.
   Future<ModelStatus> downloadModel({required bool wifiOnly});
 }

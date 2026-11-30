@@ -118,9 +118,11 @@ void main() {
 
     await tester.tap(navTab('Settings'));
     await tester.pumpAndSettle();
+    final signOut = find.widgetWithText(TextButton, 'Sign out');
+    await tester.ensureVisible(signOut);
     expect(find.text(email), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(TextButton, 'Sign out'));
+    await tester.tap(signOut);
     await tester.pumpAndSettle();
 
     expect(find.byType(SignInScreen), findsOneWidget);
@@ -134,7 +136,9 @@ void main() {
     await tester.pumpAndSettle();
 
     auth.offline = true;
-    await tester.tap(find.widgetWithText(TextButton, 'Sign out'));
+    final signOut = find.widgetWithText(TextButton, 'Sign out');
+    await tester.ensureVisible(signOut);
+    await tester.tap(signOut);
     await tester.pumpAndSettle();
 
     expect(find.text('No connection. Try again.'), findsOneWidget);
