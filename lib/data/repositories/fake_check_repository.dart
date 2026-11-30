@@ -42,6 +42,12 @@ class FakeCheckRepository implements CheckRepository {
       _select(watchId, since).length;
 
   @override
+  Future<void> add(Check check) async {
+    _checks.add(check);
+    _changes.add(null);
+  }
+
+  @override
   Future<void> deleteForWatch(String watchId) async {
     _checks.removeWhere((c) => c.watchId == watchId);
     _changes.add(null);

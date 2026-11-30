@@ -56,6 +56,7 @@ final watchRepositoryProvider = Provider<WatchRepository>((ref) {
   final uid = ref.watch(currentUidProvider);
   final repository = FakeWatchRepository(
     checks: ref.watch(checkRepositoryProvider),
+    clock: ref.read(clockProvider),
     watches: uid == null
         ? const []
         : SampleData(ref.read(clockProvider)()).watches,
