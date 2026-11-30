@@ -1,13 +1,17 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lookout/data/repositories/alert_center.dart';
 import 'package:lookout/data/repositories/board_alert_runner.dart';
 import 'package:lookout/data/repositories/board_check_runner.dart';
+import 'package:lookout/data/repositories/board_providers.dart';
+import 'package:lookout/data/repositories/check_runner_providers.dart';
 import 'package:lookout/data/repositories/fake_board_repository.dart';
 import 'package:lookout/data/repositories/fake_notification_repository.dart';
 import 'package:lookout/data/repositories/fake_settings_repository.dart';
 import 'package:lookout/data/repositories/fake_source_repository.dart';
+import 'package:lookout/data/repositories/repository_providers.dart';
 import 'package:lookout/domain/models/alert_settings.dart';
 import 'package:lookout/domain/models/board.dart';
 import 'package:lookout/domain/models/board_check.dart';
@@ -156,4 +160,64 @@ void main() {
   test('B42 Unicode line and paragraph separators become spaces', () {
     expect(NoticeText.clean('Jazz night Ctr'), 'Jazz night Ctr');
   });
+
+  // BUG: B43 - boardDailyRunProvider calls BoardAlertRunner.runAll() without
+  // `started`, so the new alert-runner start cutoff never applies in the
+  // daily run: board alerts are still evaluated after the 7.5-minute cutoff.
+  test(
+    'B43 the daily run evaluates no board alerts after the start cutoff',
+    () async {
+      final data = FakeBoardData(
+        boards: [_board('b1', 'me')],
+        members: {
+          'b1': [
+            _member('me', role: MemberRole.owner),
+            _member('a'),
+            _member('b'),
+          ],
+        },
+        targets: [_target('t1', 'b1')],
+        checks: [
+          for (final u in ['a', 'b'])
+            BoardCheck(
+              id: BoardCheck.idFor(u, DateTime.utc(2026, 11, 29, 9)),
+              targetId: 't1',
+              uid: u,
+              checkedAt: DateTime.utc(2026, 11, 29, 9),
+              value: 60,
+              inStock: true,
+            ),
+        ],
+      );
+      final notifications = FakeNotificationRepository();
+      final container = ProviderContainer(
+        overrides: [
+          currentUidProvider.overrideWithValue('me'),
+          clockProvider.overrideWithValue(() => now),
+          boardRepositoryProvider.overrideWithValue(
+            FakeBoardRepository(uid: 'me', data: data, clock: () => now),
+          ),
+          runnerSourceProvider.overrideWithValue(FakeSourceRepository()),
+          alertCenterProvider.overrideWithValue(
+            AlertCenter(
+              settings: FakeSettingsRepository(
+                settings: const AlertSettings(
+                  quietStartMinute: 0,
+                  quietEndMinute: 0,
+                ),
+              ),
+              notifications: notifications,
+              clock: () => now,
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      await container.read(boardDailyRunProvider)(
+        now.subtract(const Duration(minutes: 9)),
+      );
+      expect(notifications.shown, isEmpty);
+      expect(notifications.scheduled, isEmpty);
+    },
+  );
 }
