@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../../domain/intent_parser.dart';
+import '../../domain/models/candidate.dart';
 import '../../domain/models/model_status.dart';
 import '../../domain/models/watch_card.dart';
 import '../../domain/watch_draft_validator.dart';
@@ -10,9 +11,21 @@ import 'ai_repository.dart';
 /// The real [AiRepository]: Tier 0 parser, then the model for the fields
 /// Tier 0 could not fill (ADR-0001). Nothing here touches the network.
 class CascadeAiRepository implements AiRepository {
-  CascadeAiRepository(this._llm);
+  CascadeAiRepository(
+    this._llm, {
+    this.fillBudget = const Duration(seconds: 20),
+    this.refindBudget = const Duration(seconds: 10),
+  });
 
   final LlmService _llm;
+
+  /// After this the New watch screen gets the Tier 0 card (slow emulator).
+  final Duration fillBudget;
+
+  /// After this Confirm value keeps the top candidate (D30).
+  final Duration refindBudget;
+
+  static const maxRefind = 8;
 
   /// Fields the model may be asked for. The link is the user's own.
   static const _askable = {
@@ -61,6 +74,42 @@ class CascadeAiRepository implements AiRepository {
   }
 
   @override
+  Future<int?> refind(
+    List<Candidate> candidates, {
+    required String oldTitle,
+    double? oldValue,
+    String oldCurrency = 'CAD',
+  }) async {
+    try {
+      if (candidates.isEmpty) return null;
+      if (!(await modelStatus()).isReady) return null;
+      final shown = candidates.take(maxRefind).toList();
+      final options = <CandidateOption>[
+        for (var i = 0; i < shown.length; i++)
+          (
+            number: i + 1,
+            value: shown[i].value,
+            currency: shown[i].currency,
+            inStock: shown[i].inStock,
+            context: shown[i].context,
+          ),
+      ];
+      final n = await _llm
+          .pickCandidate(
+            options: options,
+            oldTitle: oldTitle,
+            oldValue: oldValue,
+            oldCurrency: oldCurrency,
+          )
+          .timeout(refindBudget, onTimeout: () => null);
+      if (n == null || n < 1 || n > shown.length) return null;
+      return n - 1;
+    } on Object {
+      return null;
+    }
+  }
+
+  @override
   Future<DraftResult> draftWatch(String request, {String? link}) async {
     final parse = IntentParser.parse(request, link: link);
     try {
@@ -75,7 +124,7 @@ class CascadeAiRepository implements AiRepository {
         parse.card,
         ask,
         parse.currencyNamed,
-      );
+      ).timeout(fillBudget, onTimeout: () => DraftFilled(parse.card));
     } on Object {
       return DraftFailed(parse.card);
     }
@@ -90,6 +139,11 @@ class CascadeAiRepository implements AiRepository {
     var card = base;
     var remaining = ask;
     String? previousError;
+    // Attempt 1 is Tier 1. The one retry goes to Tier 2 when this phone has
+    // it (arm64), else to Tier 1 again (x86_64 never asks Tier 2).
+    final retryTier = _llm.tiers.contains(ModelTier.tier2)
+        ? ModelTier.tier2
+        : ModelTier.tier1;
     for (var attempt = 0; attempt < 2; attempt++) {
       Map<String, Object?>? answer;
       try {
@@ -98,6 +152,8 @@ class CascadeAiRepository implements AiRepository {
           link: base.link,
           ask: remaining,
           previousError: previousError,
+          known: card,
+          tier: attempt == 0 ? ModelTier.tier1 : retryTier,
         );
       } on Object {
         answer = null;

@@ -1,5 +1,7 @@
 import 'dart:ffi' show Abi;
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 /// Which engine reads a model file (ADR-0001, ADR-0008).
 enum ModelFormat {
   /// MediaPipe `.task`: CPU on x86_64 and arm64.
@@ -49,6 +51,10 @@ class ModelFile {
 /// The model files for this phone's ABI (D5, D29).
 class ModelCatalog {
   const ModelCatalog._(this.abi, this.files, this.displayName);
+
+  /// A catalog with test files (fake engine tests).
+  @visibleForTesting
+  const ModelCatalog.test(this.abi, this.files, this.displayName);
 
   /// x86_64 -> FunctionGemma only. arm64 -> FunctionGemma + Qwen3 0.6B.
   /// Anything else -> no model (unsupported).
