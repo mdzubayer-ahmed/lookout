@@ -253,7 +253,7 @@ exact key set and types from section 2. **Signed-out: deny on every cell. Any pa
 Name reservation (T13): `boards/{bid}/names/{key}` holds `{uid}`, create-only. The member create must
 `getAfter` the names doc `nameKey` with `uid == me`; the names create must `getAfter` the member doc with
 `nameKey == key`, so each member has exactly one name doc, created in the same batch. The doc is deleted in
-the batch that removes or lets the member leave. Rename stays denied in v1 (no member update).
+the batch that removes or lets the member leave (T12: the repository writes `nameKey = DisplayName.key(name)` on join and the create batch, and every leave or remove batch deletes `names/{nameKey}` together with the member doc; rules refuse the member delete otherwise). Rename stays denied in v1 (no member update).
 
 Notes for the T13 rules author: rules see the state before the batch, so in the board-creation batch the
 creator is still an "other signed-in user" (no board, no member record yet). The owner's member record

@@ -118,3 +118,12 @@ board repository). Tick each item when its rule and test exist.
 - Watch and target type must match the alert kind (SPEC 4.1). Check ids are `uid_yyyy-MM-dd` checked by
   size, prefix and date, without building a regex from the uid.
 - Accepted risks: no member-count cap; a removed member can rejoin with the code (D4).
+
+## T13 round 2
+
+- Leave or removal must delete the member's name doc in the same batch (member delete requires
+  `!existsAfter(names/$(nameKey))`). A stale name doc (member gone) may be deleted by its uid or the owner.
+- For printable-ASCII names rules require `nameKey == name.lower()` (this equals `DisplayName.key`, since a
+  clean name has no edge or double spaces). Accepted risk: for non-ASCII names rules cannot compute NFKD, so a
+  client can pick a `nameKey` unrelated to its name (limited to one reservation doc per member).
+- `nameKey` may not contain `/` or control characters.
