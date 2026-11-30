@@ -18,6 +18,7 @@ abstract final class ConfirmCopy {
   static const addTarget = 'Yes, add target';
   static const pickAnother = 'Pick another value';
   static const watchSaved = 'Watch saved';
+  static const saving = 'Saving'; // semantics only (D12)
   static const inStock = 'In stock';
   static const outOfStock = 'Out of stock';
 

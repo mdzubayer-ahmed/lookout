@@ -168,10 +168,12 @@ class _Failed extends StatelessWidget {
           liveRegion: true,
           child: Column(
             children: [
-              Icon(
-                Icons.error_outline,
-                size: LookoutSpacing.touchTarget,
-                color: theme.colorScheme.error,
+              ExcludeSemantics(
+                child: Icon(
+                  Icons.error_outline,
+                  size: LookoutSpacing.touchTarget,
+                  color: theme.colorScheme.error,
+                ),
               ),
               const SizedBox(height: LookoutSpacing.lg),
               Text(
@@ -350,10 +352,13 @@ class _Ready extends StatelessWidget {
           key: ConfirmValueScreen.saveKey,
           onPressed: saving ? null : onSave,
           child: saving
-              ? const SizedBox(
-                  width: LookoutSpacing.lg + LookoutSpacing.xs,
-                  height: LookoutSpacing.lg + LookoutSpacing.xs,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+              ? Semantics(
+                  label: ConfirmCopy.saving,
+                  child: const SizedBox(
+                    width: LookoutSpacing.lg + LookoutSpacing.xs,
+                    height: LookoutSpacing.lg + LookoutSpacing.xs,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
                 )
               : Text(label),
         ),
