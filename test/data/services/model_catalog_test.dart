@@ -1,7 +1,13 @@
 import 'dart:ffi' show Abi;
 
 import 'package:flutter_test/flutter_test.dart';
+
+import 'dart:io';
+
 import 'package:lookout/data/services/model_catalog.dart';
+import 'package:lookout/data/services/model_downloader.dart';
+
+import '../../helpers/fake_model_http.dart';
 
 void main() {
   test('x86_64 gets FunctionGemma .task only (D5)', () {
@@ -42,5 +48,47 @@ void main() {
     // Recorded in ADR-0008: Qwen3 is pinned, FunctionGemma is not yet.
     expect(ModelCatalog.qwen3.isPinned, isTrue);
     expect(ModelCatalog.functionGemma.isPinned, isFalse);
+  });
+
+  test('unpinned catalog files: only the recorded dev-only exception, and '
+      'a release build refuses it before any request', () async {
+    final all = {
+      ...ModelCatalog.forAbi(Abi.androidX64).files,
+      ...ModelCatalog.forAbi(Abi.androidArm64).files,
+    };
+    final unpinned = [
+      for (final f in all)
+        if (!f.isPinned) f.fileName,
+    ];
+    // ADR-0008: FunctionGemma could not be pinned from the agent sandbox
+    // (huggingface.co blocked). Remove it from this list when it is pinned;
+    // any other unpinned file fails here.
+    expect(unpinned, ['functiongemma-270M-it.task']);
+
+    final tmp = Directory.systemTemp.createTempSync('lookout_pin_');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+    final http = FakeModelHttp({
+      ModelCatalog.functionGemma.url: List.filled(10, 1),
+    });
+    final release = ModelDownloader(
+      http: http,
+      directory: () async => tmp,
+      isOnWifi: () async => true,
+      allowUnpinned: false,
+    );
+    final r = await release.download([
+      ModelCatalog.functionGemma,
+    ], wifiOnly: false);
+    expect(r.result, DownloadResult.checksum);
+    expect(http.requests, isEmpty);
+
+    // A file left by a debug build is never ready in release.
+    final dir = Directory('${tmp.path}/models')..createSync();
+    final bytes = List.filled(10, 1);
+    File('${dir.path}/functiongemma-270M-it.task').writeAsBytesSync(bytes);
+    File('${dir.path}/functiongemma-270M-it.task.sha256')
+        .writeAsStringSync('${sha256Hex(bytes)} 10');
+    final local = await release.inspect([ModelCatalog.functionGemma]);
+    expect(local.verified, isEmpty);
   });
 }

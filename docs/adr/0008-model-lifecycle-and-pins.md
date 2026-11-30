@@ -36,10 +36,18 @@ litertlm 1.22.1 accepts core `>=2.7.0 <2.9.0`, so core cannot move to 2.9 withou
 | arm64-v8a | FunctionGemma `.task` + Qwen3 0.6B `wi4b32_afp32.litertlm` (Tier 2), ~629 MB (D29) | "Qwen3 0.6B" |
 | other | none | unsupported |
 Qwen3: pinned revision `e6687177...`, 344,671,744 bytes, SHA-256 `03e7da1e...2856` (from the litertlm
-1.22.1 generated catalog). FunctionGemma: **not pinned yet** (huggingface.co unreachable from the agent
-sandbox). Until pinned, the downloader caps the size, records the computed hash and reports it as
-`ModelStatus.pinReport` (and the eval harness prints `PIN ...`); the owner copies it into
-`ModelCatalog.functionGemma` (owner task).
+1.22.1 generated catalog). FunctionGemma: **not pinned yet**. On 2026-11-30 the agent tried the public
+Hugging Face metadata API (`/api/models/<repo>/revision/main`, `/tree/<sha>`); the sandbox egress policy
+refused huggingface.co (403), so no commit, size or hash could be read, and the URL still uses `main`.
+
+**Dev-only exception (unpinned files).** `ModelDownloader.allowUnpinned` defaults to `!kReleaseMode`:
+- debug/profile builds may download an unpinned file (size-capped), record its computed hash and report
+  it as `ModelStatus.pinReport`; the eval harness prints it as a `PIN ...` line;
+- release builds refuse an unpinned file before any request (`DownloadResult.checksum`) and never
+  report one as ready, even if a debug build left it on disk.
+The exception ends when the owner pins FunctionGemma (commit URL, exact size, SHA-256 in
+`ModelCatalog.functionGemma`) and removes it from the list in `model_catalog_test.dart`; it must end
+before the release APK (T16). Until then a release build has Tier 0 only on x86_64.
 
 ## Lifecycle
 - Download: Settings only, Wi-Fi only by default (D26, `connectivity_plus`; Wi-Fi or Ethernet counts),

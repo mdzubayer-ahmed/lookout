@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show kReleaseMode;
 
 import 'model_catalog.dart';
 
@@ -114,12 +115,19 @@ class ModelDownloader {
     required this._directory,
     required this._isOnWifi,
     Future<String> Function(String path)? hasher,
-  }) : _hasher = hasher ?? _isolateSha256;
+    bool? allowUnpinned,
+  }) : _hasher = hasher ?? _isolateSha256,
+       allowUnpinned = allowUnpinned ?? !kReleaseMode;
 
   final ModelHttp _http;
   final Future<Directory> Function() _directory;
   final Future<bool> Function() _isOnWifi;
   final Future<String> Function(String path) _hasher;
+
+  /// Debug/profile only (ADR-0008): a file with no SHA-256 pin may be
+  /// downloaded so the owner can read its hash and pin it. Release builds
+  /// refuse unpinned files before any request and never treat one as ready.
+  final bool allowUnpinned;
 
   static const _maxRedirects = 5;
 
@@ -163,6 +171,7 @@ class ModelDownloader {
 
   /// The sidecar hash when it checks out, else null.
   Future<String?> _recordedHash(String path, ModelFile f) async {
+    if (!f.isPinned && !allowUnpinned) return null;
     final file = File(path);
     final side = File('$path.sha256');
     if (!await file.exists() || !await side.exists()) return null;
@@ -232,6 +241,7 @@ class ModelDownloader {
     String path,
     void Function(int) report,
   ) async {
+    if (!f.isPinned && !allowUnpinned) return DownloadResult.checksum;
     final part = File('$path.part');
     // A hostile or wrong host must not fill the disk.
     final cap = f.isPinned
@@ -329,6 +339,10 @@ class ModelDownloader {
       length = await part.length();
     } on Object {
       return DownloadResult.storage;
+    }
+    if (!f.isPinned && !allowUnpinned) {
+      await _delete(part);
+      return DownloadResult.checksum;
     }
     if (f.isPinned && (hash != f.sha256 || length != f.sizeBytes)) {
       await _delete(part);
