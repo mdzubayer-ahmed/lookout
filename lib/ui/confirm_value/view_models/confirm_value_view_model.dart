@@ -155,16 +155,27 @@ class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
       (url, type, title) = (watch.sourceUrl, watch.type, watch.title);
     } else {
       final boardId = args.boardId;
-      if (boardId != null && !await _isOwner(boardId)) {
+      if (boardId != null) {
+        final owner = await _isOwner(boardId);
         if (!ref.mounted || id != _loadId) return;
-        // Only the owner adds targets: a member who reaches this route by a
-        // link gets no way to save one.
-        state = state._with(
-          phase: ConfirmPhase.failed,
-          errorText: BoardCopy.notAllowed,
-          retry: false,
-        );
-        return;
+        if (owner == null) {
+          // The board could not be read: a temporary problem, Try again.
+          state = state._with(
+            phase: ConfirmPhase.failed,
+            errorText: CommonCopy.noConnection,
+          );
+          return;
+        }
+        if (!owner) {
+          // Only the owner adds targets: a member who reaches this route by
+          // a link gets no way to save one.
+          state = state._with(
+            phase: ConfirmPhase.failed,
+            errorText: BoardCopy.notAllowed,
+            retry: false,
+          );
+          return;
+        }
       }
       if (!ref.mounted || id != _loadId) return;
       final draft = ref.read(pendingDraftProvider);
@@ -218,15 +229,16 @@ class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
     }
   }
 
-  /// True when the signed-in user owns board [boardId].
-  Future<bool> _isOwner(String boardId) async {
+  /// True when the signed-in user owns board [boardId], false when they do
+  /// not (or the board is gone), null when it could not be read.
+  Future<bool?> _isOwner(String boardId) async {
     try {
       final board = await firstValue(
         ref.read(boardRepositoryProvider).board(boardId),
-      );
+      ).timeout(const Duration(seconds: 15));
       return board != null && board.ownerId == ref.read(currentUidProvider);
     } on Object {
-      return false;
+      return null;
     }
   }
 

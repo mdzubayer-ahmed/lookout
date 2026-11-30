@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lookout/data/repositories/fake_board_repository.dart';
 import 'package:lookout/data/repositories/fake_source_repository.dart';
 import 'package:lookout/data/repositories/sample_boards.dart';
 import 'package:lookout/data/repositories/source_providers.dart';
@@ -10,6 +11,7 @@ import 'package:lookout/domain/models/enums.dart';
 import 'package:lookout/domain/models/watch_draft.dart';
 import 'package:lookout/ui/boards/board_copy.dart';
 import 'package:lookout/ui/confirm_value/confirm_copy.dart';
+import 'package:lookout/ui/core/common_copy.dart';
 import 'package:lookout/ui/confirm_value/widgets/confirm_value_screen.dart';
 import 'package:lookout/ui/core/pending_draft.dart';
 
@@ -30,6 +32,7 @@ void main() {
   Future<ProviderContainer> pump(
     WidgetTester tester, {
     String uid = 'me',
+    FakeBoardRepository? repo,
   }) async {
     final router = GoRouter(
       initialLocation: '/start',
@@ -59,7 +62,9 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          ...fakes.overrides(as: uid == 'me' ? null : fakes.repo.asUser(uid)),
+          ...fakes.overrides(
+            as: repo ?? (uid == 'me' ? null : fakes.repo.asUser(uid)),
+          ),
           sourceRepositoryProvider.overrideWithValue(
             FakeSourceRepository(latency: const Duration(milliseconds: 50)),
           ),
@@ -93,7 +98,18 @@ void main() {
     expect(targets.where((t) => t.title == 'Comedy night'), hasLength(1));
     expect(targets, hasLength(4));
     expect(find.text('Board page $_bid'), findsOneWidget);
+    final router = GoRouter.of(tester.element(find.text('Board page $_bid')));
+    expect(router.routeInformationProvider.value.uri.path, '/boards/$_bid');
     expect(container.read(pendingDraftProvider), isNull);
+  });
+
+  testWidgets('a board that cannot be read says so and offers Try again', (
+    tester,
+  ) async {
+    await pump(tester, repo: FailingBoardRepository(fakes.repo));
+    expect(find.text(CommonCopy.noConnection), findsOneWidget);
+    expect(find.text(BoardCopy.notAllowed), findsNothing);
+    expect(find.byKey(ConfirmValueScreen.retryKey), findsOneWidget);
   });
 
   testWidgets('member: Confirm value refuses and offers only Back', (
