@@ -21,17 +21,15 @@ typedef LlmLog = void Function(String line);
 class EdgeLlmService implements LlmService {
   EdgeLlmService({
     required this.catalog,
-    required ModelDownloader downloader,
-    required LlmEngine engine,
+    required this._downloader,
+    required this._engine,
     this.idle = const Duration(seconds: 60),
     this.loadTimeout = const Duration(seconds: 20),
     Duration? generateTimeout,
     LlmLog? log,
     Stopwatch Function()? stopwatch,
     Timer Function(Duration, void Function())? timer,
-  }) : _downloader = downloader,
-       _engine = engine,
-       generateTimeout =
+  }) : generateTimeout =
            generateTimeout ??
            // x86_64 emulator CPU is slow; arm64 phones answer faster.
            (catalog.files.length > 1

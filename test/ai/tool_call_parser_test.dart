@@ -154,7 +154,7 @@ void main() {
       expect(
         _fill(
           const EngineToolCall('fill_watch_card', {
-            'title': 'Comedy‮ show\u0007',
+            'title': 'Comedy\u202E show\u0007',
           }),
         ),
         {'title': 'Comedy show'},
