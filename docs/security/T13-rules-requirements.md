@@ -106,3 +106,15 @@ board repository). Tick each item when its rule and test exist.
   backoff after 5 failed joins, code rotation in v1.1.
 - D4: a removed member can rejoin with the code.
 - Self-reported check values: two accounts can trigger a board alert.
+
+## T13 implementation notes (after the security audit)
+
+- Member docs carry `nameKey`. Member create requires `getAfter(names/$(nameKey)).uid == me`; names create
+  requires `getAfter(members/$(me)).nameKey == key`. This closes squatting (A1), joining with no name doc
+  (A2) and owner-undeletable squat docs (A17). Removal deletes member and name doc in one batch.
+- Rename is denied in v1 (PLAN: members and boards are never updated), stricter than the checklist above.
+- RE2 has no `\p{Cn}`: unassigned code points are only refused on the client. Rules also reject `\p{Zl}`,
+  `\p{Zp}`, leading, trailing or doubled `\p{Z}`, marks-only names and runs of three combining marks.
+- Watch and target type must match the alert kind (SPEC 4.1). Check ids are `uid_yyyy-MM-dd` checked by
+  size, prefix and date, without building a regex from the uid.
+- Accepted risks: no member-count cap; a removed member can rejoin with the code (D4).

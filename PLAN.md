@@ -185,7 +185,7 @@ member record. Never updated or deleted in v1.
 
 **`boards/{bid}/members/{uid}`** (id = member uid). Owner record created in the board batch; others
 created by the joining user's app with a valid code.
-| uid `String` (= id; collection-group query) | name `String` 1-30 | role `String` owner/member | code `String` join code used | joinedAt `DateTime` timestamp |
+| uid `String` (= id; collection-group query) | name `String` 1-30 | nameKey `String` (`DisplayName.key(name)`, lower-case, 1-120; id of the member's `names/{key}` doc) | role `String` owner/member | code `String` join code used | joinedAt `DateTime` timestamp |
 |---|---|---|---|---|
 
 **`joinCodes/{code}`** (id = code, e.g. `K7P-29Q`). Created in the board batch. Never updated or deleted.
@@ -249,6 +249,11 @@ exact key set and types from section 2. **Signed-out: deny on every cell. Any pa
 | board checks · create | allow on the member terms | allow if `member(bid)`, target exists, id `== me + '_' + utcDay`, keys `{value, inStock, checkedAt}`, `checkedAt == request.time`, inStock bool, value number in (0, 100000) or (null and `inStock == false`) | deny | deny |
 | board checks · update | deny (create-only) | deny | deny | deny |
 | board checks · delete | allow any check (bad checks) | deny (own too) | deny | deny |
+
+Name reservation (T13): `boards/{bid}/names/{key}` holds `{uid}`, create-only. The member create must
+`getAfter` the names doc `nameKey` with `uid == me`; the names create must `getAfter` the member doc with
+`nameKey == key`, so each member has exactly one name doc, created in the same batch. The doc is deleted in
+the batch that removes or lets the member leave. Rename stays denied in v1 (no member update).
 
 Notes for the T13 rules author: rules see the state before the batch, so in the board-creation batch the
 creator is still an "other signed-in user" (no board, no member record yet). The owner's member record
