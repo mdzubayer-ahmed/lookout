@@ -78,6 +78,6 @@ final boardDailyRunProvider = Provider<Future<void> Function(DateTime)>((ref) {
       boards: boards,
       alerts: alerts,
       clock: clock,
-    ).runAll();
+    ).runAll(started: started);
   };
 });
