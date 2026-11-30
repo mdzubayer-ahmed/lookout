@@ -217,16 +217,25 @@ void main() {
     });
   });
 
-  test('a model slower than the budget gives the Tier 0 card', () async {
-    final llm = _SlowLlm();
-    final result = await CascadeAiRepository(
-      llm,
-      fillBudget: const Duration(milliseconds: 20),
-    ).draftWatch(_vague, link: _link);
-    expect(result, isA<DraftFilled>());
-    expect((result as DraftFilled).usedModel, isFalse);
-    expect(result.card.link, _link);
-  });
+  test(
+    'a model slower than the budget: Tier 0 card, failed when untyped',
+    () async {
+      final repo = CascadeAiRepository(
+        _SlowLlm(),
+        fillBudget: const Duration(milliseconds: 20),
+      );
+      // Tier 0 cannot type this request: the error text, link kept.
+      final untyped = await repo.draftWatch(_vague, link: _link);
+      expect(untyped, isA<DraftFailed>());
+      expect(untyped.card.type, isNull);
+      expect(untyped.card.link, _link);
+      // Tier 0 typed it (stock) but left the title: the Tier 0 card.
+      final typed = await repo.draftWatch('back in stock', link: 'https://');
+      expect(typed, isA<DraftFilled>());
+      expect((typed as DraftFilled).usedModel, isFalse);
+      expect(typed.card.type, WatchType.stock);
+    },
+  );
 
   group('refind', () {
     test('no model: null without asking', () async {

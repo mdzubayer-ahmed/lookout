@@ -124,7 +124,13 @@ class CascadeAiRepository implements AiRepository {
         parse.card,
         ask,
         parse.currencyNamed,
-      ).timeout(fillBudget, onTimeout: () => DraftFilled(parse.card));
+      ).timeout(
+        fillBudget,
+        // Out of time: the Tier 0 card; with no type it is the error text.
+        onTimeout: () => parse.card.type == null
+            ? DraftFailed(parse.card)
+            : DraftFilled(parse.card),
+      );
     } on Object {
       return DraftFailed(parse.card);
     }
