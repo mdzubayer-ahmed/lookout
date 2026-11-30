@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../data/repositories/check_runner_providers.dart';
 import '../data/repositories/repository_providers.dart';
 import '../ui/board_details/widgets/board_details_screen.dart';
 import '../ui/boards/widgets/boards_screen.dart';
@@ -13,6 +14,7 @@ import '../ui/sign_in/widgets/sign_in_screen.dart';
 import '../ui/watch_details/widgets/watch_details_screen.dart';
 import '../ui/watches/widgets/watches_screen.dart';
 import 'auth_gate.dart';
+import 'deep_link.dart';
 import 'routes.dart';
 
 /// The app router. Screens 2, 7 and 9 live in the bottom-nav shell; screens
@@ -21,7 +23,18 @@ import 'routes.dart';
 final routerProvider = Provider<GoRouter>((ref) {
   final gate = AuthGate(ref.watch(authRepositoryProvider));
   final router = createRouter(gate: gate);
+  // Notification taps: warm (stream) and cold (the launching notification).
+  final notifications = ref.watch(notificationRepositoryProvider);
+  var disposed = false;
+  final taps = notifications.openedRoutes.listen(
+    (payload) => router.go(routeForPayload(payload)),
+  );
+  notifications.launchRoute().then((payload) {
+    if (payload != null && !disposed) router.go(routeForPayload(payload));
+  }, onError: (Object _) {});
   ref.onDispose(() {
+    disposed = true;
+    taps.cancel();
     router.dispose();
     gate.dispose();
   });
