@@ -7,6 +7,7 @@ import 'models/source_read.dart';
 import 'models/watch.dart';
 import 'board_alert_policy.dart';
 import 'money_text.dart';
+import 'notice_text.dart';
 import 'short_title.dart';
 
 /// Which failures mean "try again tomorrow" and not "the value is gone".
@@ -96,7 +97,7 @@ abstract final class AlertPolicy {
   static AlertNotice boardAlert(BoardAlert alert, String boardName) =>
       AlertNotice(
         kind: NoticeKind.boardAlert,
-        title: 'Board: $boardName',
+        title: 'Board: ${NoticeText.clean(boardName)}',
         body: alert.reason,
         route: '/boards/${alert.boardId}',
         repeatKey: 'board:${alert.boardId}:${alert.targetId}',
