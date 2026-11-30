@@ -108,7 +108,7 @@ slice 11. Tick a slice only when its done-check passes and `bash ops/scripts/gat
 - Done: emulator shows the three wireframe boards; Concerts matches wireframe 8; a second fake user joins
   with K7P-29Q and sees no owner-only actions.
 
-**[ ] Slice 9 · T11 `feature/settings`**
+**[x] Slice 9 · T11 `feature/settings`**
 - Screen 9. `SecureStoreService`, `TicketmasterService` (Discovery API adapter used by `SourceRepository`
   when a key is saved).
 - View model: `SettingsViewModel`. Repository: `SettingsRepository` `load()`, `save(...)`,

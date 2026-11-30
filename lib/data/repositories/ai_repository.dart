@@ -33,4 +33,13 @@ abstract class AiRepository {
   Future<DraftResult> draftWatch(String request, {String? link});
 
   Future<ModelStatus> modelStatus();
+
+  /// The current model status first, then every change (download progress,
+  /// ready, error). For Settings (T11). Never emits an error.
+  Stream<ModelStatus> modelStatusChanges();
+
+  /// Downloads the model files for this phone. With [wifiOnly] and no Wi-Fi
+  /// nothing is requested and the result has `ModelStatus.issue == ModelIssue.needsWifi`.
+  /// Returns the status when the download ends. Never throws.
+  Future<ModelStatus> downloadModel({required bool wifiOnly});
 }
