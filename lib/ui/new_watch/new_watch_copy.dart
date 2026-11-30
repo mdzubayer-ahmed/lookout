@@ -31,7 +31,6 @@ abstract final class NewWatchCopy {
   static const fieldTitle = 'Title';
   static const fieldAlert = 'Alert';
   static const fieldTarget = 'Target value';
-  static const linkBackLabel = 'Back';
 
   // Owner decision: validation lines (SPEC 4.7 limits).
   static const notHttps = 'Use an https link.';

@@ -24,6 +24,7 @@ class NewWatchState {
     this.editing = false,
     this.errors = const {},
     this.quickRulesOnly = false,
+    this.revision = 0,
     this.boardId,
   });
 
@@ -38,6 +39,10 @@ class NewWatchState {
   /// One error per blank or wrong card field.
   final Map<CardField, CardError> errors;
   final bool quickRulesOnly;
+
+  /// Bumped when the card is replaced as a whole (Create, Edit), so the
+  /// screen can rebuild its text fields from the new card.
+  final int revision;
   final String? boardId;
 
   bool get isBoard => boardId != null;
@@ -65,6 +70,7 @@ class NewWatchState {
     bool? editing,
     Map<CardField, CardError>? errors,
     bool? quickRulesOnly,
+    int? revision,
   }) => NewWatchState(
     request: request ?? this.request,
     link: link ?? this.link,
@@ -73,6 +79,7 @@ class NewWatchState {
     editing: editing ?? this.editing,
     errors: errors ?? this.errors,
     quickRulesOnly: quickRulesOnly ?? this.quickRulesOnly,
+    revision: revision ?? this.revision,
     boardId: boardId,
   );
 }
@@ -87,7 +94,11 @@ class NewWatchViewModel extends Notifier<NewWatchState> {
 
   @override
   NewWatchState build() =>
-      NewWatchState(link: args.link ?? '', boardId: args.boardId);
+      NewWatchState(link: _clampLink(args.link ?? ''), boardId: args.boardId);
+
+  // A link from outside the app only pre-fills the field; cap its size.
+  static String _clampLink(String link) =>
+      link.length > 2048 ? link.substring(0, 2048) : link;
 
   /// The request box. At most 300 characters (SPEC 4.7).
   void setRequest(String text) {
@@ -127,6 +138,7 @@ class NewWatchViewModel extends Notifier<NewWatchState> {
       editing: failed,
       errors: WatchDraftValidator.errorsOf(card, board: state.isBoard),
       quickRulesOnly: result is DraftFilled && result.quickRulesOnly,
+      revision: state.revision + 1,
     );
   }
 
@@ -136,6 +148,7 @@ class NewWatchViewModel extends Notifier<NewWatchState> {
     state = state.copyWith(
       phase: show ? NewWatchPhase.card : null,
       editing: !state.editing,
+      revision: state.revision + 1,
       errors: WatchDraftValidator.errorsOf(state.card, board: state.isBoard),
     );
   }

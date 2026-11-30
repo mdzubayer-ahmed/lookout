@@ -63,6 +63,7 @@ GoRouter createRouter({
                     parentNavigatorKey: rootKey,
                     builder: (context, state) => NewWatchScreen(
                       boardId: state.uri.queryParameters['board'],
+                      link: state.uri.queryParameters['link'],
                     ),
                     routes: [
                       GoRoute(
