@@ -6,7 +6,9 @@ import 'package:lookout/data/repositories/prefs_settings_repository.dart';
 import 'package:lookout/data/repositories/settings_repository.dart';
 import 'package:lookout/data/services/notification_service.dart';
 import 'package:lookout/domain/models/alert_notice.dart';
+import 'package:lookout/data/services/secure_store_service.dart';
 import 'package:lookout/domain/models/alert_settings.dart';
+import 'package:lookout/domain/ticketmaster_key.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
@@ -59,6 +61,32 @@ void contract(String name, SettingsRepository Function() make) {
       expect(await r.notificationPermissionAsked(), isTrue);
     });
 
+    test('Wi-Fi only defaults to true and is saved', () async {
+      final r = make();
+      expect(await r.modelWifiOnly(), isTrue);
+      await r.setModelWifiOnly(false);
+      expect(await r.modelWifiOnly(), isFalse);
+    });
+
+    test('Ticketmaster key: trimmed, validated, removable', () async {
+      final r = make();
+      expect(await r.hasTicketmasterKey(), isFalse);
+      await expectLater(
+        r.setTicketmasterKey('short'),
+        throwsA(isA<InvalidTicketmasterKey>()),
+      );
+      await expectLater(
+        r.setTicketmasterKey('TESTKEY 12345678'),
+        throwsA(isA<InvalidTicketmasterKey>()),
+      );
+      expect(await r.hasTicketmasterKey(), isFalse);
+      await r.setTicketmasterKey('  ${'ab12' * 3} ');
+      expect(await r.hasTicketmasterKey(), isTrue);
+      expect(await r.ticketmasterKey(), 'ab12' * 3);
+      await r.clearTicketmasterKey();
+      expect(await r.hasTicketmasterKey(), isFalse);
+    });
+
     test('prune forgets old keys only', () async {
       final r = make();
       await r.markAlerted('board:b:t:2026-11-01', DateTime.utc(2026, 11, 1));
@@ -75,7 +103,34 @@ void main() {
   contract('PrefsSettingsRepository', () {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
-    return PrefsSettingsRepository();
+    return PrefsSettingsRepository(secure: FakeSecureStoreService());
+  });
+
+  test(
+    'a second repository on the same prefs sees saved alert settings',
+    () async {
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.empty();
+      final app = PrefsSettingsRepository(secure: FakeSecureStoreService());
+      final background = PrefsSettingsRepository(
+        secure: FakeSecureStoreService(),
+      );
+      await app.saveAlertSettings(
+        const AlertSettings(quietStartMinute: 23 * 60, repeatAfterDays: 5),
+      );
+      final seen = await background.alertSettings();
+      expect(seen.quietStartMinute, 23 * 60);
+      expect(seen.repeatAfterDays, 5);
+    },
+  );
+
+  test('a stored repeat outside 1, 2, 3, 5, 7 falls back to 3', () async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.withData({
+          'settings.repeatAfterDays': 4,
+        });
+    final repo = PrefsSettingsRepository(secure: FakeSecureStoreService());
+    expect((await repo.alertSettings()).repeatAfterDays, 3);
   });
 
   test('permission is requested once, then only reported', () async {
