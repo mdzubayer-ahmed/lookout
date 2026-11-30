@@ -29,6 +29,23 @@ class BoardTarget {
   final Condition condition;
   final DateTime createdAt;
 
+  /// The document body stored at `boards/{bid}/targets/{tid}`: exactly the
+  /// keys firestore.rules allows on create (the id and board id are in the
+  /// path).
+  Map<String, Object?> toMap() => {
+    'title': title,
+    'type': type.name,
+    'sourceUrl': sourceUrl,
+    'sourceKind': sourceKind.name,
+    'locator': {'path': locator.path, 'index': locator.index},
+    'condition': {
+      'kind': condition.kind.name,
+      if (condition.threshold != null) 'threshold': condition.threshold,
+      'currency': condition.currency,
+    },
+    'createdAt': createdAt,
+  };
+
   @override
   bool operator ==(Object other) =>
       other is BoardTarget &&

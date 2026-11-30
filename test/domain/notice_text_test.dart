@@ -6,10 +6,10 @@ import 'package:lookout/domain/notice_text.dart';
 import 'package:lookout/domain/short_title.dart';
 
 void main() {
-  const evil = 'Jazz‮night​\u0007⁦, Ctr';
+  const evil = 'Jazz\u202Enight\u200B\u0007\u2066, Ctr';
 
   test('clean strips control and bidi characters and collapses spaces', () {
-    expect(NoticeText.clean('a‮b\u0000c\n d‏'), 'abc d');
+    expect(NoticeText.clean('a\u202Eb\u0000c\n d\u200F'), 'abc d');
   });
 
   test('shortTitle strips control and bidi characters', () {
@@ -24,7 +24,7 @@ void main() {
       seenBy: 3,
       reason: '${shortTitle(evil)} on sale. Seen by 3 members.',
     );
-    final notice = AlertPolicy.boardAlert(alert, 'Con‮certs\u0085');
+    final notice = AlertPolicy.boardAlert(alert, 'Con\u202Ecerts\u0085');
     expect(notice.kind, NoticeKind.boardAlert);
     expect(notice.title, 'Board: Concerts');
     expect(notice.body, 'Jazznight on sale. Seen by 3 members.');
