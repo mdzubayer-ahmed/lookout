@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../domain/models/model_status.dart';
 import '../services/edge_engine.dart';
 import '../services/edge_llm_service.dart';
 import '../services/llm_service.dart';
@@ -20,13 +21,16 @@ final modelCatalogProvider = Provider<ModelCatalog>(
 );
 
 /// The on-device model. On Android x86_64/arm64 this is [EdgeLlmService];
-/// anywhere else (tests, desktop) there is no model and Tier 0 does the
-/// work. The engine is created lazily on the first model call, on the UI
+/// anywhere else (tests, desktop, other ABIs) the status is unsupported
+/// and Tier 0 does the work. The engine is created lazily on the first model call, on the UI
 /// isolate only: never read this provider in the background isolate.
 final llmServiceProvider = Provider<LlmService>((ref) {
   final catalog = ref.watch(modelCatalogProvider);
   if (kIsWeb || !Platform.isAndroid || !catalog.isSupported) {
-    return const UnavailableLlmService();
+    // ADR-0008: no model here, so Settings shows "not available".
+    return UnavailableLlmService(
+      ModelStatus(ModelState.unsupported, modelName: catalog.displayName),
+    );
   }
   final service = EdgeLlmService(
     catalog: catalog,

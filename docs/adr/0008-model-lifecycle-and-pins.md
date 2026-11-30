@@ -34,7 +34,7 @@ litertlm 1.22.1 accepts core `>=2.7.0 <2.9.0`, so core cannot move to 2.9 withou
 |---|---|---|
 | x86_64 (emulator) | FunctionGemma 270M `.task` (Tier 1), ~284 MB | "FunctionGemma 270M" |
 | arm64-v8a | FunctionGemma `.task` + Qwen3 0.6B `wi4b32_afp32.litertlm` (Tier 2), ~629 MB (D29) | "Qwen3 0.6B" |
-| other | none | unsupported |
+| other ABI, or not Android (tests, desktop) | none | unsupported (`UnavailableLlmService(unsupported)`) |
 Qwen3: pinned revision `e6687177...`, 344,671,744 bytes, SHA-256 `03e7da1e...2856` (from the litertlm
 1.22.1 generated catalog). FunctionGemma: **not pinned yet**. On 2026-11-30 the agent tried the public
 Hugging Face metadata API (`/api/models/<repo>/revision/main`, `/tree/<sha>`); the sandbox egress policy
@@ -54,7 +54,9 @@ before the release APK (T16). Until then a release build has Tier 0 only on x86_
   resumable `.part` + `Range`, https-only redirects, SHA-256 in an isolate, sidecar hash before rename
   (a restart is never "ready" for an unchecked file). Files live in the app support folder.
 - Load on first use, one model resident; switching tiers closes the other first. Load timeout 20 s.
-- Generate timeout 8 s on x86_64, 5 s on arm64, then `stopGeneration()` and close. Calls are serialized.
+- Generate timeout 8 s on x86_64, 5 s on arm64 (**D38**: the S03 research proposed 4 s; 5 s leaves room
+  for a FunctionGemma prefill on a mid-range arm64 CPU and still fits two calls in the 20 s budget;
+  revisit after the owner's on-device numbers), then `stopGeneration()` and close. Calls are serialized.
 - Idle close after 60 s. Never in the WorkManager isolate (`llm_boundary_test.dart` guards this).
 - Cascade: Tier 0 first; Tier 1 for the fields Tier 0 left blank; the one retry goes to Tier 2 on arm64,
   to Tier 1 on x86_64. 20 s total budget, then the Tier 0 card. Re-find: 10 s budget, then the top

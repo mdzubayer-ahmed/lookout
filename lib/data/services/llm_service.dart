@@ -47,21 +47,24 @@ abstract class LlmService {
   });
 }
 
-/// No model in this build or on this phone: Tier 0 does all the work.
+/// No model in this build or on this phone: Tier 0 does all the work. The
+/// app uses it with [ModelState.unsupported] off Android or on an ABI with
+/// no model; the default (notInstalled) is for tests.
 class UnavailableLlmService implements LlmService {
-  const UnavailableLlmService();
+  const UnavailableLlmService([
+    this._status = const ModelStatus(ModelState.notInstalled),
+  ]);
+
+  final ModelStatus _status;
 
   @override
-  Future<ModelStatus> status() async =>
-      const ModelStatus(ModelState.notInstalled);
+  Future<ModelStatus> status() async => _status;
 
   @override
-  Stream<ModelStatus> statusChanges() =>
-      Stream.value(const ModelStatus(ModelState.notInstalled));
+  Stream<ModelStatus> statusChanges() => Stream.value(_status);
 
   @override
-  Future<ModelStatus> download({required bool wifiOnly}) async =>
-      const ModelStatus(ModelState.notInstalled);
+  Future<ModelStatus> download({required bool wifiOnly}) async => _status;
 
   @override
   Set<ModelTier> get tiers => const {};
