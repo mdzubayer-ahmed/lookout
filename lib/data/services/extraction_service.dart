@@ -4,7 +4,6 @@ import 'dart:isolate';
 
 import 'package:crypto/crypto.dart';
 import 'package:html/dom.dart';
-import 'package:html/parser.dart' as html_parser;
 
 import '../../domain/models/candidate.dart';
 import '../../domain/models/enums.dart';
@@ -225,7 +224,7 @@ class ExtractionService {
   /// its selectors recurse, so the page is first cut where nesting passes
   /// [_maxParseDepth] (see [HtmlNestingGuard]; SEC-2).
   static Document _parse(String html) =>
-      html_parser.parse(HtmlNestingGuard.cut(html, maxDepth: _maxParseDepth));
+      HtmlNestingGuard.parse(html, maxDepth: _maxParseDepth);
 
   /// Candidates for [type], best source first, numbered from 1. Values are
   /// not yet checked against the page text: see [analyze].

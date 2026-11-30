@@ -26,29 +26,26 @@ new network package. Per request:
 - The proxy environment variables are ignored on purpose (`findProxy` is DIRECT).
 - Tests inject a resolver and a hop function; the real socket path has no network test in CI.
 - Ticketmaster (T11) is a separate JSON call and reuses steps 1 to 6 with a JSON content type.
-- Parsed pages are bounded by construction, not by chasing tree-builder rules. `HtmlNestingGuard` cuts the HTML before
-  `package:html` sees it: at most 20,000 start tags, element depth at most 256, and at most 16 open formatting elements
-  (a, b, big, code, em, font, i, nobr, s, small, strike, strong, tt, u), counted up on a start tag and down only by that
-  element's own end tag (and not at all when a cell, caption, object, marquee, applet or template marker sits in between,
-  where the parser ignores the end tag). The parser can rebuild open formatting elements after unrelated end tags, but
-  only the ones still open, so one start tag can add at most 16 rebuilt nodes. The tree therefore holds at most
-  17 x 20,000 = 340,000 nodes whatever the markup does, and the guard over-counts rather than under-counts where it
-  differs from the parser. Pages over 32 KB are analysed in a killable isolate; smaller pages are inline and bounded
-  by the same limits.
-- Formatting bookkeeping is conservative by construction. A formatting element is counted when it is pushed (at most three
-  identical tag-and-attribute pairs per level, like the parser's Noah's ark rule). The count goes down only when
-  `</name>` closes the guard's current node, or when the element was earlier popped by an unrelated end tag (an orphan the
-  parser then drops from its list) at the same marker level. Any other `</b>`, such as one behind a table, a cell or an
-  svg/math integration point, never decrements. Marker elements (td, th, caption, object, marquee, applet, template) open
-  a level; when one is popped, everything counted inside it is dropped, as the parser clears its list back to the marker.
-  Well-formed pages close the current node, so they are unaffected. Every mismatch over-counts, which only cuts earlier.
+- Parsed pages are bounded by construction, not by chasing tree-builder rules, and the guard does not re-implement the
+  HTML tokenizer or tree builder. `HtmlNestingGuard` runs the real `package:html` parser through a subclass of its own
+  `HtmlTokenizer` (imports from `package:html/src/`, with a justified `implementation_imports` ignore; `html` is pinned
+  to `^0.15.7`) that looks at the parser's tree builder between tokens. Tokenizer parity is therefore exact by
+  construction: raw text, script double-escape, bogus comments (`</` plus a non-letter), CDATA and foreign content with
+  its HTML integration points are decided by the parser itself, so no input can desynchronise a second tokenizer from
+  the real one (security review B1, round 7). The limits are read from the parser's own state: the document ends before
+  the token that takes the open-element depth past 256 (below the implied html and body) or the start-tag count past
+  20,000. Pages over 32 KB are analysed in a killable isolate; smaller pages are inline and bounded by the same limits.
+- Formatting elements are neutralised, not cut. When the parser's list of active formatting elements (a, b, big, code,
+  em, font, i, nobr, s, small, strike, strong, tt, u) reaches 16 entries, every later formatting start and end tag is
+  rewritten to `span` / `</span>` before the parser sees it, and `cut` writes the same rewrite into the returned text.
+  The list can then never grow, so one start tag rebuilds at most 16 formatting elements plus 1 for the start tag
+  itself: the per-start-tag bound is 17 nodes (the earlier 33 = 32 non-`a` + 1 `a` came from a signature backstop that
+  is no longer needed, because the list is read from the parser instead of mirrored). The tree holds at most
+  17 x 20,000 = 340,000 nodes. Text, scripts, JSON-LD and microdata after the trip survive; only the formatting
+  markup is lost. Well-formed pages close their formatting elements, which removes them from the list, so ordinary
+  store grids never reach the cap.
 - End tags can create nodes too (`</br>` makes a `<br>`, `</p>` makes an empty `<p>`), at about one node per 4 to 5 input
   bytes, which is linear in the input size and added to the 340,000-node bound above.
-- Backstop that does not depend on mirroring the parser: the guard also keeps a whole-document, never-decremented tally of
-  formatting signatures (tag plus attributes, `a` excluded, each signature counted at most 3 times) and cuts the input at
-  the start tag that takes the tally past 32. The parser's list of active formatting elements holds at most 3 per
-  signature, and `a` at most once per marker level, so whatever end-tag handling the guard gets wrong, one start tag can
-  rebuild at most 32 non-`a` nodes plus one `a` per open marker level. Typical bound: 20,000 x 33 = 660,000 nodes; worst
-  case needs 256 nested marker elements each holding an `a`. Orphan count-downs also require no default-scope boundary
-  above the marker level, `</li>` uses list-item scope (ol, ul stop) and `</p>` button scope, and `</td>` and friends
-  stop at an inner `table`.
+- `HtmlNestingGuard.parse` returns the parsed document directly (one pass, used by the extraction service);
+  `HtmlNestingGuard.cut` returns the equivalent text for tests. Offsets come from the tokenizer's source spans, which
+  are in UTF-16 code units, so emoji and CRLF do not shift the rewrite positions.

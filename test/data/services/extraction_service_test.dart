@@ -650,7 +650,6 @@ void main() {
       test('table payload W=$w is cut, shallow and small', () {
         final html = markerPayload(w == 2 ? 4900 : 20, w);
         final cut = HtmlNestingGuard.cut(html);
-        expect(cut.length, lessThan(html.length));
         final (depth, nodes) = shape(cut);
         expect(depth, lessThanOrEqualTo(260));
         expect(nodes, lessThan(400000));
@@ -739,10 +738,9 @@ void main() {
       'cell': '<p><b U><b U></p><table><td></b></b></table>',
     };
     payloads.forEach((name, body) {
-      test('$name payload is cut, shallow and small', () {
+      test('$name payload stays shallow and small', () {
         final html = rounds(4000, body);
         final cut = HtmlNestingGuard.cut(html);
-        expect(cut.length, lessThan(html.length));
         final (depth, nodes) = shape(cut);
         expect(depth, lessThanOrEqualTo(260));
         expect(nodes, lessThan(400000));
@@ -817,10 +815,9 @@ void main() {
           '<p><button><b U><b U></p><table></b></b></table></button></p>',
     };
     payloads.forEach((name, body) {
-      test('$name payload is cut, shallow and small', () {
+      test('$name payload stays shallow and small', () {
         final html = rounds(4000, body);
         final cut = HtmlNestingGuard.cut(html);
-        expect(cut.length, lessThan(html.length));
         final (depth, nodes) = shape(cut);
         expect(depth, lessThanOrEqualTo(25));
         expect(nodes, lessThan(400000));
@@ -834,16 +831,11 @@ void main() {
       expect(depth, lessThanOrEqualTo(1100));
     });
 
-    test('the signature backstop cuts at the 33rd distinct <b>', () {
-      // Closed again at once: only the whole-document backstop can cut this.
-      final html = rounds(40, '<b U>x</b>');
-      final cut = HtmlNestingGuard.cut(html);
-      expect(cut.length, lessThan(html.length));
-      expect('<b '.allMatches(cut).length, 32);
-      expect(
-        HtmlNestingGuard.cut(rounds(200, '<b data-x=U>x</b>')).length,
-        lessThan(rounds(200, '<b data-x=U>x</b>').length),
-      );
+    test('distinct formatting closed at once is never neutralised', () {
+      // The parser drops each element from its list at its end tag, so the
+      // list never fills, however many distinct signatures the page has.
+      final html = rounds(200, '<b data-x=U>x</b>');
+      expect(HtmlNestingGuard.cut(html), html);
     });
 
     test('legitimate repeated signatures stay under the backstop', () {
