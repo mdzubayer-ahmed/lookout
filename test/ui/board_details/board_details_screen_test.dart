@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lookout/app.dart';
+import 'package:lookout/data/repositories/board_providers.dart';
 import 'package:lookout/data/repositories/fake_board_repository.dart';
 import 'package:lookout/routing/router.dart';
 import 'package:lookout/ui/board_details/widgets/board_details_screen.dart';
@@ -18,10 +20,14 @@ void main() {
   Future<void> openConcerts(
     WidgetTester tester, {
     FakeBoardRepository? as,
+    List<Override> extra = const [],
   }) async {
     await tester.pumpWidget(
       ProviderScope(
-        overrides: fakes.overrides(as: as),
+        overrides: [
+          ...fakes.overrides(as: as),
+          ...extra,
+        ],
         child: const LookoutApp(),
       ),
     );
@@ -75,6 +81,36 @@ void main() {
       'Join my Lookout board "Concerts in St. John\'s" with code K7P-29Q.',
     ]);
     expect(find.text(BoardCopy.shareCopied), findsOneWidget);
+  });
+
+  testWidgets('a value that cannot be read is announced in a snack bar', (
+    tester,
+  ) async {
+    await openConcerts(
+      tester,
+      extra: [
+        boardValueReaderProvider.overrideWithValue(
+          (t, checks) async => throw const BoardValueLost(),
+        ),
+      ],
+    );
+    await tester.tap(find.text("Jazz night, Mary Brown's Ctr"));
+    await tester.pumpAndSettle();
+    final add = find.widgetWithText(FilledButton, 'Add my check');
+    await tester.ensureVisible(add);
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    expect(find.text(BoardCopy.couldNotRead), findsOneWidget);
+    // Announced: the text sits in a live region.
+    expect(
+      find.descendant(
+        of: find.byType(SnackBar),
+        matching: find.byWidgetPredicate(
+          (w) => w is Semantics && w.properties.liveRegion == true,
+        ),
+      ),
+      findsWidgets,
+    );
   });
 
   testWidgets('a member does not see + Add target', (tester) async {
