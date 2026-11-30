@@ -122,8 +122,9 @@ void main() {
 
   test('the model gets the cut, cleaned request only', () async {
     final llm = FakeLlmService();
-    await CascadeAiRepository(llm).draftWatch('${'x ' * 400}‮', link: _link);
+    await CascadeAiRepository(llm)
+        .draftWatch('${'x ' * 400}\u202E', link: _link);
     expect(llm.calls.first.request.length, 300);
-    expect(llm.calls.first.request, isNot(contains('‮')));
+    expect(llm.calls.first.request, isNot(contains('\u202E')));
   });
 }
