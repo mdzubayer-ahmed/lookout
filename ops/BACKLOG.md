@@ -78,7 +78,7 @@ notification permission on the first "Yes, save watch" (SPEC 2.4); T09 runs page
 `ExtractionService.analyzeReadAsync` (killable isolate); T07/T14 add a page name to `Candidate` so Confirm
 value shows the product or event name from the page instead of the watch title (SPEC 2.4); T14: the
 sibling-position text locator still shifts if a same-tag sibling is inserted before the watched element,
-and the nesting guard is not a full tree builder (pages <= 32 KB parse inline).
+the nesting guard now drives package:html 0.15.7 internals, so any html bump needs the parity tests re-checked (pages <= 16 KB parse inline).
 
 **T09 daily-checks.** WorkManager periodic task (~24 h, network constraint), top-level dispatcher,
 WatchCheckRunner with time budget, idempotent check ids, AlertPolicy (condition met, good deal, back in
