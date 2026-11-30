@@ -9,6 +9,11 @@ import 'model_catalog.dart';
 import 'model_downloader.dart';
 import 'tool_call_parser.dart';
 
+/// Registers [onPaused] to run when the app goes to the background and
+/// returns a function that unregisters it (an `AppLifecycleListener` in
+/// the app, a plain callback in tests).
+typedef AppPauseHook = void Function() Function(void Function() onPaused);
+
 /// One log line: tier, operation, milliseconds and outcome only. Request
 /// text, candidates and model output are never logged (ADR-0003).
 typedef LlmLog = void Function(String line);
@@ -29,6 +34,7 @@ class EdgeLlmService implements LlmService {
     LlmLog? log,
     Stopwatch Function()? stopwatch,
     Timer Function(Duration, void Function())? timer,
+    AppPauseHook? onAppPaused,
   }) : generateTimeout =
            generateTimeout ??
            // x86_64 emulator CPU is slow; arm64 phones answer faster.
@@ -37,7 +43,13 @@ class EdgeLlmService implements LlmService {
                : const Duration(seconds: 8)),
        _log = log ?? ((_) {}),
        _stopwatch = stopwatch ?? Stopwatch.new,
-       _timer = timer ?? Timer.new;
+       _timer = timer ?? Timer.new {
+    try {
+      _stopPauseHook = onAppPaused?.call(closeNow);
+    } on Object {
+      _stopPauseHook = null;
+    }
+  }
 
   final ModelCatalog catalog;
   final ModelDownloader _downloader;
@@ -56,6 +68,9 @@ class EdgeLlmService implements LlmService {
   double? _progress;
   ModelIssue? _issue;
   ModelStatus? _last;
+  bool _downloading = false;
+  int _generation = 0;
+  void Function()? _stopPauseHook;
 
   @override
   Set<ModelTier> get tiers => {for (final f in catalog.files) f.tier};
@@ -75,15 +90,7 @@ class EdgeLlmService implements LlmService {
       return ModelStatus(ModelState.unsupported, modelName: name);
     }
     final size = catalog.totalBytes;
-    final p = _progress;
-    if (_download != null && p != null) {
-      return ModelStatus(
-        ModelState.downloading,
-        modelName: name,
-        progress: p,
-        sizeBytes: size,
-      );
-    }
+    if (_downloading) return _downloadingStatus();
     final local = await _downloader.inspect(catalog.files);
     if (local.hasAll(catalog.files)) {
       return _issue == ModelIssue.engine
@@ -118,11 +125,24 @@ class EdgeLlmService implements LlmService {
     );
   }
 
-  Future<void> _emit() async {
-    final s = await status();
+  /// The status while downloading, built without touching the disk.
+  ModelStatus _downloadingStatus() => ModelStatus(
+    ModelState.downloading,
+    modelName: catalog.displayName,
+    progress: _progress ?? 0,
+    sizeBytes: catalog.totalBytes,
+  );
+
+  void _push(ModelStatus s) {
     if (s == _last) return;
     _last = s;
     _changes.add(s);
+  }
+
+  Future<void> _emit() async {
+    // During a download each percent is emitted from memory (no inspect).
+    if (_downloading) return _push(_downloadingStatus());
+    _push(await status());
   }
 
   @override
@@ -145,16 +165,24 @@ class EdgeLlmService implements LlmService {
     final watch = _stopwatch()..start();
     _issue = null;
     _progress = 0;
-    await _emit();
-    final r = await _downloader.download(
-      catalog.files,
-      wifiOnly: wifiOnly,
-      onProgress: (p) {
-        _progress = p;
-        unawaited(_emit());
-      },
-    );
-    _progress = null;
+    _downloading = true;
+    _push(_downloadingStatus());
+    ({DownloadResult result, String? pinReport}) r;
+    try {
+      r = await _downloader.download(
+        catalog.files,
+        wifiOnly: wifiOnly,
+        onProgress: (p) {
+          _progress = p;
+          _push(_downloadingStatus());
+        },
+      );
+    } on Object {
+      r = (result: DownloadResult.network, pinReport: null);
+    } finally {
+      _downloading = false;
+      _progress = null;
+    }
     _issue = switch (r.result) {
       DownloadResult.ready => null,
       DownloadResult.needsWifi => ModelIssue.needsWifi,
@@ -240,6 +268,7 @@ class EdgeLlmService implements LlmService {
   ) async {
     final watch = _stopwatch()..start();
     var outcome = 'ok';
+    _generation++;
     _idleTimer?.cancel();
     try {
       final file = catalog.fileFor(tier);
@@ -295,8 +324,12 @@ class EdgeLlmService implements LlmService {
 
   void _armIdle() {
     _idleTimer?.cancel();
+    final armedAt = _generation;
     _idleTimer = _timer(idle, () {
-      _queue = _queue.then((_) => _closeQuietly());
+      _queue = _queue.then((_) async {
+        // A run that started after this timer was armed keeps the model.
+        if (armedAt == _generation) await _closeQuietly();
+      });
     });
   }
 
@@ -308,11 +341,22 @@ class EdgeLlmService implements LlmService {
     }
   }
 
-  /// Frees the model now (app paused or signed out).
-  Future<void> dispose() async {
+  /// Frees the model now, after any running call (app paused).
+  Future<void> closeNow() {
     _idleTimer?.cancel();
     _queue = _queue.then((_) => _closeQuietly());
-    await _queue;
+    return _queue;
+  }
+
+  /// Frees the model and stops listening for app pauses.
+  Future<void> dispose() async {
+    try {
+      _stopPauseHook?.call();
+    } on Object {
+      // Already gone.
+    }
+    _stopPauseHook = null;
+    await closeNow();
   }
 
   static String? _host(String? link) {

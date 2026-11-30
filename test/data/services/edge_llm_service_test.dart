@@ -86,11 +86,18 @@ void main() {
     }
   }
 
+  void Function()? pauseCallback;
+  var pauseHookRemoved = false;
+
   EdgeLlmService make(
     ModelCatalog catalog, {
     bool wifi = true,
     Duration? generateTimeout,
   }) => EdgeLlmService(
+    onAppPaused: (onPaused) {
+      pauseCallback = onPaused;
+      return () => pauseHookRemoved = true;
+    },
     catalog: catalog,
     downloader: downloader(wifi: wifi),
     engine: engine,
@@ -135,6 +142,15 @@ void main() {
         expect(end.state, ModelState.ready);
         expect(end.modelName, 'Tier two');
         expect(seen.last, end);
+        // Progress comes from memory, in order, never backwards.
+        final progress = [
+          for (final s in seen)
+            if (s.state == ModelState.downloading) s.progress!,
+        ];
+        expect(progress.first, 0);
+        for (var i = 1; i < progress.length; i++) {
+          expect(progress[i], greaterThanOrEqualTo(progress[i - 1]));
+        }
         expect(http.requests.map((r) => r.url), [_t1.url, _t2.url]);
       },
     );
@@ -257,6 +273,41 @@ void main() {
       expect(engine.loaded, isNull);
       expect(engine.events, ['load tier1', 'close']);
     });
+
+    test('app paused closes the model; dispose removes the hook', () async {
+      install([_t1]);
+      engine.replies.add(_fill({'type': 'price'}));
+      final llm = make(_x86);
+      await llm.fillWatchCard(request: _request, ask: {CardField.type});
+      expect(engine.loaded, _t1);
+      pauseCallback!();
+      await pumpEventQueue();
+      expect(engine.loaded, isNull);
+      expect(engine.events, ['load tier1', 'close']);
+      await llm.dispose();
+      expect(pauseHookRemoved, isTrue);
+    });
+
+    test(
+      'an idle timer from an older run does not close a newer one',
+      () async {
+        install([_t1]);
+        engine.replies.addAll([
+          _fill({'type': 'price'}),
+          _fill({'type': 'price'}),
+        ]);
+        final llm = make(_x86);
+        await llm.fillWatchCard(request: _request, ask: {CardField.type});
+        final stale = idleFire!;
+        await llm.fillWatchCard(request: _request, ask: {CardField.type});
+        stale();
+        await pumpEventQueue();
+        expect(engine.loaded, _t1, reason: 'stale idle timer closed it');
+        idleFire!();
+        await pumpEventQueue();
+        expect(engine.loaded, isNull);
+      },
+    );
 
     test('one model resident: Tier 2 load closes Tier 1 first', () async {
       install([_t1, _t2]);

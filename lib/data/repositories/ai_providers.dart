@@ -2,6 +2,7 @@ import 'dart:ffi' show Abi;
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../services/edge_engine.dart';
@@ -36,6 +37,8 @@ final llmServiceProvider = Provider<LlmService>((ref) {
       wifiChanges: unmeteredNetworkChanges,
     ),
     engine: FlutterEdgeEngine(abi: catalog.abi),
+    // Close the model when the app goes to the background (ADR-0008).
+    onAppPaused: (onPaused) => AppLifecycleListener(onPause: onPaused).dispose,
     // Tier, ms and outcome only (ADR-0003); not printed in release.
     log: (line) {
       if (!kReleaseMode) debugPrint(line);
