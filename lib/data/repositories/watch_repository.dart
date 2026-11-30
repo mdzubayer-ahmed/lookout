@@ -1,4 +1,5 @@
 import '../../domain/models/candidate.dart';
+import '../../domain/models/check.dart';
 import '../../domain/models/condition.dart';
 import '../../domain/models/enums.dart';
 import '../../domain/models/locator.dart';
@@ -46,6 +47,13 @@ abstract class WatchRepository {
     double? value,
     bool? inStock,
   });
+
+  /// A scheduled or Check now reading: the watch's last check time and
+  /// value are updated from [check] (the check itself is saved with
+  /// [CheckRepository.add]). A needs-attention watch becomes active (SPEC
+  /// 4.4); a paused one stays paused. [changedAt] sets the page watch's
+  /// last change time.
+  Future<void> recordCheck(String id, Check check, {DateTime? changedAt});
 
   /// Deletes the watch's checks first, then the watch.
   Future<void> delete(String id);

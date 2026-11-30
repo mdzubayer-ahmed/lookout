@@ -43,6 +43,7 @@ class FakeCheckRepository implements CheckRepository {
 
   @override
   Future<void> add(Check check) async {
+    if (_checks.any((c) => c.id == check.id)) return;
     _checks.add(check);
     _changes.add(null);
   }

@@ -68,6 +68,7 @@ class Watch {
     DateTime? lastCheckedAt,
     double? Function()? lastValue,
     bool? Function()? lastInStock,
+    DateTime? lastChangedAt,
   }) => Watch(
     id: id,
     type: type,
@@ -81,7 +82,7 @@ class Watch {
     lastCheckedAt: lastCheckedAt ?? this.lastCheckedAt,
     lastValue: lastValue == null ? this.lastValue : lastValue(),
     lastInStock: lastInStock == null ? this.lastInStock : lastInStock(),
-    lastChangedAt: lastChangedAt,
+    lastChangedAt: lastChangedAt ?? this.lastChangedAt,
     statusBeforePause: statusBeforePause == null
         ? this.statusBeforePause
         : statusBeforePause(),
