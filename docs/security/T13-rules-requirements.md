@@ -112,6 +112,8 @@ board repository). Tick each item when its rule and test exist.
 
 ## T13 implementation notes (after the security audit)
 
+- Size caps in rules count code points; the client enforces grapheme caps: watch title 1-80 graphemes (rules 320 code points), target title 320, member name 120, board name 240.
+
 - Member docs carry `nameKey`. Member create requires `getAfter(names/$(nameKey)).uid == me`; names create
   requires `getAfter(members/$(me)).nameKey == key`. This closes squatting (A1), joining with no name doc
   (A2) and owner-undeletable squat docs (A17). Removal deletes member and name doc in one batch.

@@ -133,7 +133,7 @@ slice 11. Tick a slice only when its done-check passes and `bash ops/scripts/gat
   user A's cached data (test: sign out, sign in as another user, nothing left over); the fake auth
   repository is never used in a release build. A test per error mapping.
 
-**[ ] Slice 11 · T13 `feature/rules`** (deploy needs H7)
+**[x] Slice 11 · T13 `feature/rules`** (rules + 338 emulator tests done; deploy needs H7; CI job is owner-only, D24)
 - `firestore.rules` from section 3, deny by default; `test/rules/` emulator tests (section 4); CI job.
 - Done: `firebase emulators:exec --only firestore "npm --prefix test/rules test"` green; auditor findings
   fixed; deployed rules match the file after the owner approves.
@@ -160,7 +160,7 @@ Pause/Resume, Confirm again and the check runner.
 | Field | Dart | Firestore | Notes |
 |---|---|---|---|
 | type | `WatchType` | string | price, tickets, stock, page |
-| title | `String` | string | 1-80 chars |
+| title | `String` | string | 1-80 graphemes (client); rules cap 320 code points |
 | sourceUrl | `String` | string | starts with `https://`, max 2048; never changes |
 | sourceKind | `SourceKind` | string | ticketmaster, jsonld, microdata, locator |
 | locator | `Locator` | map | `{path: string <= 300, index: int >= 0}`; structure only, no page text |
