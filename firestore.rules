@@ -153,6 +153,10 @@ service cloud.firestore {
           && request.resource.data.nameKey is string
           && request.resource.data.nameKey == request.resource.data.nameKey.lower()
           && request.resource.data.nameKey.size() >= 1 && request.resource.data.nameKey.size() <= 120
+          && !request.resource.data.nameKey.matches('(?s).*[/\\p{Cc}].*')
+          // For printable ASCII names the key is exactly the lower-cased name (DisplayName.key).
+          && (!request.resource.data.name.matches('^[\\x20-\\x7E]+$')
+              || request.resource.data.nameKey == request.resource.data.name.lower())
           && getAfter(/databases/$(database)/documents/boards/$(bid)/names/$(request.resource.data.nameKey)).data.uid == me()
           && request.resource.data.code is string
           && request.resource.data.joinedAt == request.time
@@ -173,7 +177,9 @@ service cloud.firestore {
         // Leave (self, not owner) or removal (owner, not the owner record).
         allow delete: if signedIn()
           && resource.data.role != 'owner'
-          && (muid == me() || isOwner(bid));
+          && (muid == me() || isOwner(bid))
+          // Leave or removal must free the name in the same batch.
+          && !existsAfter(/databases/$(database)/documents/boards/$(bid)/names/$(resource.data.nameKey));
       }
 
       // Name reservation (one doc per normalised name, create-only).
@@ -185,7 +191,8 @@ service cloud.firestore {
           && getAfter(/databases/$(database)/documents/boards/$(bid)/members/$(me())).data.nameKey == key;
         // Freed on leave (self) or removal (owner) in the same batch as the member doc.
         allow delete: if signedIn()
-          && !existsAfter(/databases/$(database)/documents/boards/$(bid)/members/$(resource.data.uid))
+          && (!existsAfter(/databases/$(database)/documents/boards/$(bid)/members/$(resource.data.uid))
+              || getAfter(/databases/$(database)/documents/boards/$(bid)/members/$(resource.data.uid)).data.get('nameKey', null) != key)
           && (resource.data.uid == me() || isOwner(bid));
       }
 

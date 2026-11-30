@@ -223,6 +223,27 @@ describe('boards', () => {
       b.delete(doc(db, `boards/b1/names/${key}`));
       return b;
     }
+    it('members delete: leave without freeing the name doc denied', () => assertFails(deleteDoc(mref(as('mem'), 'mem'))));
+    it('members delete: owner removal without freeing the name doc denied', () => assertFails(deleteDoc(mref(as('owner'), 'mem'))));
+    it('names delete: stale name doc freed by the owner allowed', async () => {
+      await env.withSecurityRulesDisabled(async (c) => deleteDoc(doc(c.firestore(), 'boards/b1/members/mem')));
+      await assertSucceeds(deleteDoc(doc(as('owner'), 'boards/b1/names/max')));
+    });
+    it('names delete: stale name doc freed by its uid allowed', async () => {
+      await env.withSecurityRulesDisabled(async (c) => deleteDoc(doc(c.firestore(), 'boards/b1/members/mem')));
+      await assertSucceeds(deleteDoc(doc(as('mem'), 'boards/b1/names/max')));
+    });
+    it('names delete: after rejoining under a new name the owner can free the old name doc', async () => {
+      await env.withSecurityRulesDisabled(async (c) => deleteDoc(doc(c.firestore(), 'boards/b1/members/mem')));
+      await assertSucceeds(join(as('mem'), 'mem', 'Bob').commit());
+      await assertSucceeds(deleteDoc(doc(as('owner'), 'boards/b1/names/max')));
+    });
+    it('members create: name "Max" with unrelated nameKey "max x" denied', () =>
+      assertFails(join(as('stranger'), 'stranger', 'Max', { key: 'max x' }).commit()));
+    it('members create: ASCII name "Sam" with nameKey "sam" allowed', () =>
+      assertSucceeds(join(as('stranger'), 'stranger', 'Sam', { key: 'sam' }).commit()));
+    it('members create: nameKey containing a control char denied', () =>
+      assertFails(join(as('stranger'), 'stranger', 'J\u00F3', { key: 'a\u0001b' }).commit()));
     it('members delete: owner removes a member allowed', () => assertSucceeds(remove(as('owner'), 'mem', 'max').commit()));
     it('members delete: member leaves allowed', () => assertSucceeds(remove(as('mem'), 'mem', 'max').commit()));
     it('members delete: owner deleting own record denied', () => assertFails(remove(as('owner'), 'owner', 'olive').commit()));
