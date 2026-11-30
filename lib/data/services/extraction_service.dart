@@ -56,7 +56,7 @@ class ExtractionService {
   static const _skipTags = {'script', 'style', 'noscript', 'template'};
 
   /// Pages bigger than this are analysed in a killable background isolate.
-  static const isolateThreshold = 32 * 1024;
+  static const isolateThreshold = 16 * 1024;
 
   /// Tag names allowed in a locator path; anything else is written as "x" so
   /// page-chosen names never reach a saved locator (SEC-7).
@@ -263,7 +263,15 @@ class ExtractionService {
     WatchType type, {
     Duration timeout = const Duration(seconds: 20),
   }) async {
-    if (html.length <= isolateThreshold) return analyze(html, type);
+    if (html.length <= isolateThreshold) {
+      try {
+        return analyze(html, type);
+      } on Object {
+        // Same typed failure the isolate path gives (package:html can fail an
+        // internal assert in debug builds on odd markup).
+        throw StateError('analysis failed');
+      }
+    }
     return runKillable(
       () => const ExtractionService().analyze(html, type),
       timeout,
@@ -335,7 +343,11 @@ class ExtractionService {
     Duration timeout = const Duration(seconds: 20),
   }) async {
     if (html.length <= isolateThreshold) {
-      return analyzeRead(html, type, kind, locator);
+      try {
+        return analyzeRead(html, type, kind, locator);
+      } on Object {
+        throw StateError('analysis failed');
+      }
     }
     return runKillable(
       () => const ExtractionService().analyzeRead(html, type, kind, locator),
