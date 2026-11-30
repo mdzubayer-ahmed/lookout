@@ -21,7 +21,7 @@ state is in `ops/state:STATE.md`.
 | T10b | feature/board-targets | todo | T06, T07, T09 | flutter-developer, security-specialist |
 | T11 | feature/settings | todo | T08, T09 | flutter-developer, security-specialist |
 | T12 | feature/firebase | blocked:H3,H6 | T10, T11 | firebase-engineer |
-| T13 | feature/rules | todo | T01 (tests), T12 (deploy, H7) | firebase-engineer, security-specialist |
+| T13 | feature/rules | done | T01 (tests), T12 (deploy, H7) | firebase-engineer, security-specialist |
 | T14 | feature/hardening | todo | T12, T13 | security-specialist, performance-engineer, bug-hunter |
 | T15 | feature/optional-ask-lookout | todo | T14 | on-device-ai-engineer |
 | T16 | feature/release | todo | T14 | release-manager, docs-writer |
@@ -109,6 +109,9 @@ owner's project.
 **T13 rules.** `firestore.rules` from the access table; `test/rules` emulator tests (allowed + denied per
 cell, incl. join code list denied, check edit denied, backdated checkedAt denied, value bounds); CI job
 runs them; auditor findings fixed; deploy only after owner approval (H7).
+Status (S02): rules and 338 emulator tests done, security and code APPROVE. Left for the owner: add the CI
+job from docs/ci/rules-ci-job.md (D24) and approve the deploy (H7). T12 must write `nameKey` and free
+`names/{nameKey}` in every leave/remove batch.
 
 **T14 hardening.** Security audit (MASVS-lite) fixes; network_security_config; R8; performance budgets
 measured and met or documented; bug-hunter pass with all high/critical bugs fixed.
