@@ -29,15 +29,15 @@ new network package. Per request:
 - Parsed pages are bounded by construction, not by chasing tree-builder rules, and the guard does not re-implement the
   HTML tokenizer or tree builder. `HtmlNestingGuard` runs the real `package:html` parser through a subclass of its own
   `HtmlTokenizer` (imports from `package:html/src/`, with a justified `implementation_imports` ignore; `html` is pinned
-  to `^0.15.7`) that looks at the parser's tree builder between tokens. Tokenizer parity is therefore exact by
+  to exactly `0.15.7`, and a bump needs a parity re-check of the guard tests) that looks at the parser's tree builder between tokens. Tokenizer parity is therefore exact by
   construction: raw text, script double-escape, bogus comments (`</` plus a non-letter), CDATA and foreign content with
   its HTML integration points are decided by the parser itself, so no input can desynchronise a second tokenizer from
   the real one (security review B1, round 7). The limits are read from the parser's own state: the document ends before
   the token that takes the open-element depth past 256 (below the implied html and body) or the start-tag count past
-  20,000. Pages over 32 KB are analysed in a killable isolate; smaller pages are inline and bounded by the same limits.
+  20,000. Pages over 16 KB are analysed in a killable isolate; smaller pages are inline and bounded by the same limits.
 - Formatting elements are neutralised, not cut. When the parser's list of active formatting elements (a, b, big, code,
   em, font, i, nobr, s, small, strike, strong, tt, u) reaches 16 entries, every later formatting start and end tag is
-  rewritten to `span` / `</span>` before the parser sees it, and `cut` writes the same rewrite into the returned text.
+  rewritten to `span` / `</span>` before the parser sees it.
   The list can then never grow, so one start tag rebuilds at most 16 formatting elements plus 1 for the start tag
   itself: the per-start-tag bound is 17 nodes (the earlier 33 = 32 non-`a` + 1 `a` came from a signature backstop that
   is no longer needed, because the list is read from the parser instead of mirrored). The tree holds at most
@@ -46,6 +46,9 @@ new network package. Per request:
   store grids never reach the cap.
 - End tags can create nodes too (`</br>` makes a `<br>`, `</p>` makes an empty `<p>`), at about one node per 4 to 5 input
   bytes, which is linear in the input size and added to the 340,000-node bound above.
-- `HtmlNestingGuard.parse` returns the parsed document directly (one pass, used by the extraction service);
-  `HtmlNestingGuard.cut` returns the equivalent text for tests. Offsets come from the tokenizer's source spans, which
-  are in UTF-16 code units, so emoji and CRLF do not shift the rewrite positions.
+- `HtmlNestingGuard.parse` returns the parsed document directly (one pass, used by the extraction service and by every
+  test). There is no text-returning variant: source offsets shift when the parser normalises CRLF.
+- Total bound: at most 340,000 nodes plus about 0.4 nodes per input byte of the 2 MB cap (the end-tag-only `</p>x`
+  pattern), so well under a million nodes for any accepted page.
+- Inline analysis (pages up to 16 KB) maps any parser exception, including a failed internal assert in debug builds
+  (`innerHTMLMode` in `package:html` 0.15.7), to the same `StateError('analysis failed')` the isolate path gives.

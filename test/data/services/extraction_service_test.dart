@@ -10,6 +10,46 @@ import 'package:lookout/domain/models/candidate.dart';
 import 'package:lookout/domain/models/enums.dart';
 import 'package:lookout/domain/models/locator.dart';
 
+/// The guarded parse that production uses (never the plain parser).
+Document guarded(String html, {int? maxStartTags}) => maxStartTags == null
+    ? HtmlNestingGuard.parse(html)
+    : HtmlNestingGuard.parse(html, maxStartTags: maxStartTags);
+
+/// (deepest level, node count) of a tree; the document itself is level 0.
+(int, int) shapeOf(Node root) {
+  var deepest = 0;
+  var nodes = 0;
+  final stack = <(Node, int)>[(root, 0)];
+  while (stack.isNotEmpty) {
+    final (n, d) = stack.removeLast();
+    nodes++;
+    if (d > deepest) deepest = d;
+    for (final c in n.nodes) {
+      stack.add((c, d + 1));
+    }
+  }
+  return (deepest, nodes);
+}
+
+int count(Node root, String tag) {
+  var n = 0;
+  final stack = <Node>[root];
+  while (stack.isNotEmpty) {
+    final node = stack.removeLast();
+    if (node is Element && node.localName == tag) n++;
+    stack.addAll(node.nodes);
+  }
+  return n;
+}
+
+/// The guard left the page alone: same tree as the plain parser.
+void expectKept(String html, {int? maxStartTags}) {
+  expect(
+    guarded(html, maxStartTags: maxStartTags).outerHtml,
+    html_parser.parse(html).outerHtml,
+  );
+}
+
 String fixture(String name) => File('test/fixtures/$name').readAsStringSync();
 
 void main() {
@@ -452,14 +492,20 @@ void main() {
       const page =
           '<html><head><title><div></title></head><body><ul><li>a<li>b</ul>'
           '<p>x<p>y<!-- <div> --><script>"<div>"</script></body></html>';
-      expect(HtmlNestingGuard.cut(page), page);
+      expectKept(page);
       final deep = '<div>' * 300;
-      expect(HtmlNestingGuard.cut(deep, maxDepth: 256).length, 256 * 5);
+      final (depth, _) = shapeOf(HtmlNestingGuard.parse(deep, maxDepth: 256));
+      // document > html > body > divs: the document ends past 256 divs.
+      expect(depth, lessThanOrEqualTo(256 + 4));
+      expect(
+        count(HtmlNestingGuard.parse(deep, maxDepth: 256), 'div'),
+        lessThan(300),
+      );
       // Unclosed list items and cells are not nesting.
       final rows = '<table>${'<tr><td>a<td>b' * 2000}</table>';
-      expect(HtmlNestingGuard.cut(rows), rows);
+      expectKept(rows);
       final items = '<ul>${'<li>x' * 2000}</ul>';
-      expect(HtmlNestingGuard.cut(items), items);
+      expectKept(items);
     });
 
     test('a slow analysis is killed and becomes a failure', () async {
@@ -531,29 +577,19 @@ void main() {
       return b.toString();
     }
 
-    int depthOf(String html) {
-      var deepest = 0;
-      final stack = <(Node, int)>[(html_parser.parse(html), 0)];
-      while (stack.isNotEmpty) {
-        final (n, d) = stack.removeLast();
-        if (d > deepest) deepest = d;
-        for (final c in n.nodes) {
-          stack.add((c, d + 1));
-        }
-      }
-      return deepest;
-    }
-
     test('reconstructed formatting elements are cut (depth <= 260)', () {
       final html = payload(200); // ~ 500 KB
-      final cut = HtmlNestingGuard.cut(html);
-      expect(cut.length, lessThan(html.length));
-      expect(depthOf(cut), lessThanOrEqualTo(260));
+      final doc = guarded(html);
+      expect(shapeOf(doc).$1, lessThanOrEqualTo(260));
+      expect(count(doc, 'span'), greaterThan(0)); // neutralised, not rebuilt
     });
 
     test('unmatched end tags cannot cancel open formatting elements', () {
       final html = '${'<b>' * 300}${'</i>' * 300}';
-      expect(HtmlNestingGuard.cut(html).length, lessThan(html.length));
+      final doc = guarded(html);
+      // 300 <b> are bounded: Noah's Ark keeps 3, then the depth cut ends it.
+      expect(count(doc, 'b'), lessThan(300));
+      expect(shapeOf(doc).$1, lessThanOrEqualTo(260));
     });
 
     test('a 2 MB reconstruction payload finishes inside the timeout', () async {
@@ -570,24 +606,20 @@ void main() {
 
     test('a whole-document start tag cap bounds the tree', () {
       final html = '<p>1</p>' * 30000;
-      final cut = HtmlNestingGuard.cut(html);
-      expect(cut.length, lessThan(html.length));
-      expect('<p>'.allMatches(cut).length, 20000);
-      expect(HtmlNestingGuard.cut(html, maxStartTags: 100).length, 800);
+      expect(count(guarded(html), 'p'), 20000);
+      expect(count(guarded(html, maxStartTags: 100), 'p'), 100);
     });
 
     test('a stray quote after "=" does not hide nesting', () {
-      expect(
-        HtmlNestingGuard.cut('<div ="x>${'<b>' * 300}').length,
-        lessThan('<div ="x>${'<b>' * 300}'.length),
-      );
-      expect(
-        HtmlNestingGuard.cut('<div a=b=">${'<b>' * 300}').length,
-        lessThan('<div a=b=">${'<b>' * 300}'.length),
-      );
+      for (final head in ['<div ="x>', '<div a=b=">']) {
+        final doc = guarded('$head${'<b>' * 300}');
+        expect(count(doc, 'b'), lessThan(300));
+        expect(shapeOf(doc).$1, lessThanOrEqualTo(260));
+      }
       // A real quoted value still hides its ">" and "<".
       const ok = '<div title=">${'<b>'}" class=x>';
-      expect(HtmlNestingGuard.cut(ok), ok);
+      expectKept(ok);
+      expect(count(guarded(ok), 'b'), 0);
     });
 
     final tail = '${'<b>' * 9000}\$5.00 "';
@@ -631,26 +663,10 @@ void main() {
       return b.toString();
     }
 
-    (int, int) shape(String html) {
-      var deepest = 0;
-      var nodes = 0;
-      final stack = <(Node, int)>[(html_parser.parse(html), 0)];
-      while (stack.isNotEmpty) {
-        final (n, d) = stack.removeLast();
-        nodes++;
-        if (d > deepest) deepest = d;
-        for (final c in n.nodes) {
-          stack.add((c, d + 1));
-        }
-      }
-      return (deepest, nodes);
-    }
-
     for (final w in [2, 240]) {
       test('table payload W=$w is cut, shallow and small', () {
         final html = markerPayload(w == 2 ? 4900 : 20, w);
-        final cut = HtmlNestingGuard.cut(html);
-        final (depth, nodes) = shape(cut);
+        final (depth, nodes) = shapeOf(guarded(html));
         expect(depth, lessThanOrEqualTo(260));
         expect(nodes, lessThan(400000));
       });
@@ -661,14 +677,14 @@ void main() {
         final html = markerPayload(3000, 2, open: open);
         // An unclosed cell is closed by the next cell, which clears its
         // formatting: the guard may keep the page, but the tree stays small.
-        final (depth, nodes) = shape(HtmlNestingGuard.cut(html));
+        final (depth, nodes) = shapeOf(guarded(html));
         expect(depth, lessThanOrEqualTo(260));
         expect(nodes, lessThan(400000));
       });
     }
 
-    test('the inline 32 KB version is bounded', () {
-      final html = markerPayload(600, 2);
+    test('the inline 16 KB version is bounded', () {
+      final html = markerPayload(280, 2);
       expect(html.length, lessThan(ExtractionService.isolateThreshold));
       final s = Stopwatch()..start();
       expect(() => service.analyze(html, WatchType.price), returnsNormally);
@@ -679,19 +695,20 @@ void main() {
       final rows =
           '<table>${'<tr><td><a>x</a><b>y</b></td></tr>' * 5000}</table>';
       // 5,000 rows have 25,001 start tags: only the start tag cap may cut.
-      expect(HtmlNestingGuard.cut(rows, maxStartTags: 100000), rows);
+      expectKept(rows, maxStartTags: 100000);
       final fewer =
           '<table>${'<tr><td><a>x</a><b>y</b></td></tr>' * 4000}</table>';
-      expect(HtmlNestingGuard.cut(fewer), fewer);
+      expectKept(fewer);
       final paras = '<p><a><b>x</b></a></p>' * 5000;
-      expect(HtmlNestingGuard.cut(paras), paras);
+      expectKept(paras);
     });
 
     test('a slash ending an unquoted value does not self-close', () {
       final html = '<svg>${'<g a=/>' * 20000}';
-      expect(HtmlNestingGuard.cut(html).length, lessThan(html.length));
+      expect(count(guarded(html), 'g'), lessThan(20000));
+      expect(shapeOf(guarded(html)).$1, lessThanOrEqualTo(260));
       const closed = '<svg><g a=b /><g/></svg>';
-      expect(HtmlNestingGuard.cut(closed), closed);
+      expectKept(closed);
       final s = Stopwatch()..start();
       expect(() => service.analyze(html, WatchType.price), returnsNormally);
       expect(s.elapsedMilliseconds, lessThan(3000));
@@ -706,21 +723,6 @@ void main() {
         b.write(body.replaceAllMapped(RegExp('U'), (_) => 'u${u++}'));
       }
       return b.toString();
-    }
-
-    (int, int) shape(String html) {
-      var deepest = 0;
-      var nodes = 0;
-      final stack = <(Node, int)>[(html_parser.parse(html), 0)];
-      while (stack.isNotEmpty) {
-        final (n, d) = stack.removeLast();
-        nodes++;
-        if (d > deepest) deepest = d;
-        for (final c in n.nodes) {
-          stack.add((c, d + 1));
-        }
-      }
-      return (deepest, nodes);
     }
 
     const payloads = {
@@ -740,8 +742,7 @@ void main() {
     payloads.forEach((name, body) {
       test('$name payload stays shallow and small', () {
         final html = rounds(4000, body);
-        final cut = HtmlNestingGuard.cut(html);
-        final (depth, nodes) = shape(cut);
+        final (depth, nodes) = shapeOf(guarded(html));
         expect(depth, lessThanOrEqualTo(260));
         expect(nodes, lessThan(400000));
       });
@@ -759,8 +760,9 @@ void main() {
       expect(s.elapsedMilliseconds, lessThan(10000));
     });
 
-    test('the inline 32 KB table payload is bounded', () {
-      final html = rounds(700, payloads['table']!);
+    test('the inline 16 KB table payload is bounded', () {
+      final html = rounds(350, payloads['table']!);
+      expect(html.length, lessThan(ExtractionService.isolateThreshold));
       final s = Stopwatch()..start();
       expect(() => service.analyze(html, WatchType.price), returnsNormally);
       expect(s.elapsedMilliseconds, lessThan(3000));
@@ -768,18 +770,18 @@ void main() {
 
     test('legitimate pages are kept whole', () {
       final cells = '<table>${'<tr><td><b>Name</td></tr>' * 5000}</table>';
-      expect(HtmlNestingGuard.cut(cells), cells);
+      expectKept(cells);
       final links =
           '<table>${'<tr><td><a href=x>a</a></td><td><a href=y>b</a></td></tr>' * 3000}</table>';
-      expect(HtmlNestingGuard.cut(links, maxStartTags: 100000), links);
+      expectKept(links, maxStartTags: 100000);
       final paras = '<p><a><b>x</b></a></p>' * 5000;
-      expect(HtmlNestingGuard.cut(paras), paras);
+      expectKept(paras);
       final misnested = '<p><b>x</p></b>' * 50;
-      expect(HtmlNestingGuard.cut(misnested), misnested);
+      expectKept(misnested);
       final icons = '<a><svg><use/></svg></a>' * 2000;
-      expect(HtmlNestingGuard.cut(icons), icons);
+      expectKept(icons);
       final around = '<b>${'<table><tr><td>x</td></tr></table>' * 50}</b>';
-      expect(HtmlNestingGuard.cut(around), around);
+      expectKept(around);
     });
   });
 
@@ -793,21 +795,6 @@ void main() {
       return b.toString();
     }
 
-    (int, int) shape(String html) {
-      var deepest = 0;
-      var nodes = 0;
-      final stack = <(Node, int)>[(html_parser.parse(html), 0)];
-      while (stack.isNotEmpty) {
-        final (n, d) = stack.removeLast();
-        nodes++;
-        if (d > deepest) deepest = d;
-        for (final c in n.nodes) {
-          stack.add((c, d + 1));
-        }
-      }
-      return (deepest, nodes);
-    }
-
     const payloads = {
       'li/ul': '<li><ul><b U><b U></li><table></b></b></table></ul></li>',
       'li/ol': '<li><ol><b U><b U></li><table></b></b></table></ol></li>',
@@ -817,8 +804,7 @@ void main() {
     payloads.forEach((name, body) {
       test('$name payload stays shallow and small', () {
         final html = rounds(4000, body);
-        final cut = HtmlNestingGuard.cut(html);
-        final (depth, nodes) = shape(cut);
+        final (depth, nodes) = shapeOf(guarded(html));
         expect(depth, lessThanOrEqualTo(25));
         expect(nodes, lessThan(400000));
       });
@@ -826,8 +812,8 @@ void main() {
 
     test('nested tables closed by a stray </td> are cut', () {
       final html = '<table>${'<tr><td><table></td>' * 4000}';
-      expect(HtmlNestingGuard.cut(html).length, lessThan(html.length));
-      final (depth, _) = shape(HtmlNestingGuard.cut(html));
+      expect(count(guarded(html), 'table'), lessThan(4000));
+      final (depth, _) = shapeOf(guarded(html));
       expect(depth, lessThanOrEqualTo(1100));
     });
 
@@ -835,16 +821,17 @@ void main() {
       // The parser drops each element from its list at its end tag, so the
       // list never fills, however many distinct signatures the page has.
       final html = rounds(200, '<b data-x=U>x</b>');
-      expect(HtmlNestingGuard.cut(html), html);
+      expectKept(html);
+      expect(count(guarded(html), 'span'), 0);
     });
 
     test('legitimate repeated signatures stay under the backstop', () {
       final prices =
           '<p>${'<strong class="price">9</strong> ' * 30}</p>'
           '${[for (var i = 0; i < 10; i++) '<i class="icon-$i"></i>'].join()}';
-      expect(HtmlNestingGuard.cut(prices), prices);
+      expectKept(prices);
       final links = '<a href=x>a</a>' * 3000;
-      expect(HtmlNestingGuard.cut(links), links);
+      expectKept(links);
     });
   });
 
@@ -884,10 +871,9 @@ void main() {
     heads.forEach((name, head) {
       test('$name then 3000 <div>', () {
         final html = '$head${'<div>' * 3000}-->';
-        final cut = HtmlNestingGuard.cut(html);
-        expect(cut.length, lessThan(html.length));
-        expect(depthOf(html_parser.parse(cut)), lessThanOrEqualTo(260));
-        expect(depthOf(HtmlNestingGuard.parse(html)), lessThanOrEqualTo(260));
+        final doc = HtmlNestingGuard.parse(html);
+        expect(count(doc, 'div'), lessThan(3000));
+        expect(depthOf(doc), lessThanOrEqualTo(260));
       });
     });
 
@@ -905,19 +891,21 @@ void main() {
       final doc = HtmlNestingGuard.parse(html);
       expect(nodesOf(doc), lessThan(60000)); // was 600,600
       expect(depthOf(doc), lessThanOrEqualTo(260));
-      expect(
-        nodesOf(html_parser.parse(HtmlNestingGuard.cut(html))),
-        lessThan(60000),
-      );
       expect(s.elapsedMilliseconds, lessThan(3000));
     });
 
-    test('offsets stay right after emoji, CRLF and neutralised tags', () {
+    test('CRLF and emoji before neutralised tags parse cleanly', () {
       final html =
-          '<p>😀\r\n${'<b u=1>' * 20}x${'</b>' * 20}</p><div>end</div>';
-      final cut = HtmlNestingGuard.cut(html);
-      expect(cut, contains('<div>end</div>'));
-      expect(cut, startsWith('<p>😀\r\n'));
+          '<p>😀${'\r\n' * 3}${[for (var k = 0; k < 20; k++) '<b u=$k>'].join()}'
+          'x${'</b>' * 20}';
+      final doc = HtmlNestingGuard.parse(html);
+      expect(doc.body!.text, contains('x'));
+      expect(doc.body!.text, contains('😀'));
+      expect(count(doc, 'b'), 16);
+      expect(count(doc, 'span'), 4);
+      // Every start tag was rewritten whole: no half-written tag text.
+      expect(doc.outerHtml, isNot(contains('<span>b')));
+      expect(doc.outerHtml, isNot(contains('u=16')));
     });
   });
 
@@ -938,7 +926,7 @@ void main() {
 
     test('a well-formed grid is kept whole', () {
       final html = '${grid(48)}</body></html>';
-      expect(HtmlNestingGuard.cut(html), html);
+      expectKept(html);
     });
 
     test('text and JSON-LD after a formatting-heavy grid survive', () {
@@ -947,9 +935,13 @@ void main() {
           '<script type="application/ld+json">'
           '{"@type":"Product","offers":{"@type":"Offer","price":42.5,'
           '"priceCurrency":"CAD"}}</script></body></html>';
-      final cut = HtmlNestingGuard.cut(html);
-      expect(cut, contains('Item 49'));
-      expect(cut, contains('ld+json'));
+      final doc = HtmlNestingGuard.parse(html);
+      expect(doc.body!.text, contains('Item 49'));
+      expect(doc.body!.text, contains('Last item'));
+      expect(
+        doc.querySelector('script[type="application/ld+json"]'),
+        isNotNull,
+      );
       final candidates = service.extract(html, WatchType.price);
       expect(
         candidates.any(
@@ -964,11 +956,58 @@ void main() {
       final html =
           '${[for (var k = 0; k < 40; k++) '<b u=$k>'].join()}hello '
           '<i>world</i> \$5.00${'</b>' * 40}';
-      final cut = HtmlNestingGuard.cut(html);
-      expect(cut, contains('<span>'));
-      expect(cut, contains('hello'));
-      expect(cut, contains('\$5.00'));
-      expect('<b '.allMatches(cut).length, 16);
+      final doc = HtmlNestingGuard.parse(html);
+      expect(count(doc, 'span'), greaterThan(0));
+      expect(doc.body!.text, contains('hello'));
+      expect(doc.body!.text, contains('world'));
+      expect(doc.body!.text, contains('\$5.00'));
+      expect(count(doc, 'b'), 16);
     });
   });
+
+  group('inline failures and marker text', () {
+    test('an inline parser failure becomes the typed analysis failure', () {
+      const broken = _ThrowingService();
+      expect(
+        () => broken.analyzeAsync('<p>x</p>', WatchType.price),
+        throwsA(isA<StateError>()),
+      );
+      expect(
+        () => broken.analyzeReadAsync(
+          '<p>x</p>',
+          WatchType.price,
+          SourceKind.locator,
+          const Locator(path: 'p'),
+        ),
+        throwsA(isA<StateError>()),
+      );
+    });
+
+    for (final marker in ['<td>', '<object>']) {
+      test('16 nested $marker markers keep the text after them', () {
+        final html =
+            '<table>${'<tr>$marker<b u=1>' * 16}</b>'
+            '</table><p>Now \$5.00</p>';
+        final doc = HtmlNestingGuard.parse(html);
+        expect(doc.body!.text, contains('Now \$5.00'));
+        expect(shapeOf(doc).$1, lessThanOrEqualTo(260));
+      });
+    }
+  });
+}
+
+class _ThrowingService extends ExtractionService {
+  const _ThrowingService();
+
+  @override
+  PageAnalysis analyze(String html, WatchType type) =>
+      throw ArgumentError('assert');
+
+  @override
+  ReadAnalysis analyzeRead(
+    String html,
+    WatchType type,
+    SourceKind kind,
+    Locator locator,
+  ) => throw ArgumentError('assert');
 }
