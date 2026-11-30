@@ -11,7 +11,10 @@ abstract class CheckRepository {
   /// (oldest first, no duplicates): every check at or after [windowStart],
   /// the earliest check with a value, the newest check older than
   /// [windowStart] whose value is below [below] (whole cents), and the newest
-  /// check of all (the "previous" reading). Read once, not a stream.
+  /// check of all (the "previous" reading). When [below] is null (the new
+  /// reading has no value) the value of the newest valued check is the bound,
+  /// because that check is then the score's latest value. Read once, not a
+  /// stream.
   Future<List<Check>> scoreHistory(
     String watchId, {
     required DateTime windowStart,

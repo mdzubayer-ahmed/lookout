@@ -49,8 +49,9 @@ class FakeCheckRepository implements CheckRepository {
     };
     final valued = all.where((c) => c.value != null);
     if (valued.isNotEmpty) keep.add(valued.first);
-    if (below != null) {
-      final cents = (below * 100).round();
+    final bound = below ?? (valued.isEmpty ? null : valued.last.value);
+    if (bound != null) {
+      final cents = (bound * 100).round();
       final lower = valued.where(
         (c) =>
             c.checkedAt.isBefore(windowStart) &&
