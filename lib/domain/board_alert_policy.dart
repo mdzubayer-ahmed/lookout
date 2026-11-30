@@ -1,11 +1,11 @@
-import 'package:characters/characters.dart';
-
 import 'deal_score.dart';
 import 'models/board_check.dart';
 import 'models/board_target.dart';
 import 'models/check.dart';
 import 'models/enums.dart';
+import 'money_text.dart';
 import 'price_stats.dart';
+import 'short_title.dart';
 
 /// A board alert for one target on one UTC day (SPEC 4.6).
 class BoardAlert {
@@ -80,21 +80,10 @@ abstract final class BoardAlertPolicy {
       day: day,
       seenBy: seenBy,
       reason:
-          '${_shortTitle(target.title)} ${_phrase(target)}. '
+          '${shortTitle(target.title)} ${_phrase(target)}. '
           'Seen by $seenBy members.',
     );
     return alerted.contains(alert.dedupeKey) ? null : alert;
-  }
-
-  /// Longest short title (SPEC 6), in user-perceived characters.
-  static const shortTitleMax = 30;
-
-  /// "Jazz night, Mary Brown's Ctr" -> "Jazz night": up to the first comma,
-  /// at most [shortTitleMax] characters.
-  static String _shortTitle(String title) {
-    final comma = title.indexOf(',');
-    final head = (comma > 0 ? title.substring(0, comma) : title).trim();
-    return head.characters.take(shortTitleMax).toString().trim();
   }
 
   static String _phrase(BoardTarget t) => switch (t.condition.kind) {
@@ -104,13 +93,8 @@ abstract final class BoardAlertPolicy {
     ConditionKind.belowTarget || ConditionKind.pageChange =>
       t.condition.threshold == null
           ? 'met the target'
-          : 'is at or below ${_price(t.condition.threshold!)}',
+          : 'is at or below ${MoneyText.format(t.condition.threshold!)}',
   };
-
-  static String _price(double v) {
-    final c = (v * 100).round();
-    return c % 100 == 0 ? '\$${c ~/ 100}' : '\$${(c / 100).toStringAsFixed(2)}';
-  }
 
   /// Distinct members whose check on [day] meets the condition.
   static int _meeting(BoardTarget t, List<BoardCheck> checks, DateTime day) {

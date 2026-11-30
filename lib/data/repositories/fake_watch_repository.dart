@@ -166,6 +166,31 @@ class FakeWatchRepository implements WatchRepository {
   }
 
   @override
+  Future<void> recordCheck(
+    String id,
+    Check check, {
+    DateTime? changedAt,
+  }) async {
+    final watch = _require(id);
+    final status = watch.status == WatchStatus.needsAttention
+        ? WatchStatus.active
+        : watch.status;
+    // A paused watch that was in Needs attention returns to active too.
+    final before = watch.statusBeforePause == WatchStatus.needsAttention
+        ? WatchStatus.active
+        : watch.statusBeforePause;
+    _watches[id] = watch.copyWith(
+      status: status,
+      statusBeforePause: () => before,
+      lastCheckedAt: check.checkedAt,
+      lastValue: () => check.value ?? watch.lastValue,
+      lastInStock: () => check.inStock,
+      lastChangedAt: changedAt,
+    );
+    _changes.add(null);
+  }
+
+  @override
   Future<void> delete(String id) async {
     _require(id);
     // Checks first, so a failure never leaves checks without a watch.

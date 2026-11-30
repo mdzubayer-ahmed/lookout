@@ -80,7 +80,7 @@ slice 11. Tick a slice only when its done-check passes and `bash ops/scripts/gat
 - Done: emulator: download -> "ready"; "let me know if the comedy show gets cheaper" fills via Tier 1;
   latency logged; performance-engineer and security-specialist APPROVE.
 
-**[ ] Slice 7 · T09 `feature/daily-checks`**
+**[x] Slice 7 · T09 `feature/daily-checks`**
 - `BackgroundService` (workmanager, top-level dispatcher), `NotificationService`, `WatchCheckRunner`
   (`lib/data/repositories/`, repositories only), `lib/domain/alert_policy.dart`; deep links; Check now;
   notification permission after the first save.

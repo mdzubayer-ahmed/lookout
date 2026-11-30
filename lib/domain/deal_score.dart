@@ -1,4 +1,5 @@
 import 'models/check.dart';
+import 'money_text.dart';
 
 /// The deal score of one watch (SPEC 4.3). Pure Dart; computed on every view
 /// and check, never stored.
@@ -122,7 +123,9 @@ class DealScore {
           : '';
       return '$first$p% below the $windowDays-day median.';
     }
-    if (target != null) return 'at or below your ${_price(target)} target.';
+    if (target != null) {
+      return 'at or below your ${MoneyText.format(target)} target.';
+    }
     if (n < minChecks || p == null) {
       return 'Not enough history yet ($n of $minChecks checks).';
     }
@@ -140,12 +143,9 @@ class DealScore {
           : '';
       return '$first$p% below median';
     }
-    if (target != null) return 'At or below your ${_price(target)} target';
+    if (target != null) {
+      return 'At or below your ${MoneyText.format(target)} target';
+    }
     return null;
-  }
-
-  static String _price(double v) {
-    final c = _cents(v);
-    return c % 100 == 0 ? '\$${c ~/ 100}' : '\$${(c / 100).toStringAsFixed(2)}';
   }
 }

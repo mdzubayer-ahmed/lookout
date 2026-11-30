@@ -1,0 +1,82 @@
+import '../../domain/alert_policy.dart';
+import '../../domain/models/alert_notice.dart';
+import './notification_repository.dart';
+import './settings_repository.dart';
+
+/// What happened to a notice.
+sealed class AlertDelivery {
+  const AlertDelivery();
+}
+
+/// Shown now.
+final class Delivered extends AlertDelivery {
+  const Delivered();
+}
+
+/// Inside quiet hours: shown at [atUtc] (their end).
+final class Deferred extends AlertDelivery {
+  const Deferred(this.atUtc);
+
+  final DateTime atUtc;
+}
+
+/// Not shown: inside the repeat window, already alerted, or notifications
+/// are off.
+final class Suppressed extends AlertDelivery {
+  const Suppressed();
+}
+
+/// Applies Repeat alert after, once-per-target-day and quiet hours, then
+/// shows or holds a notice (SPEC 4.5). Last-alert times stay on the phone.
+class AlertCenter {
+  AlertCenter({
+    required this.settings,
+    required this.notifications,
+    required this.clock,
+  });
+
+  final SettingsRepository settings;
+  final NotificationRepository notifications;
+  final DateTime Function() clock;
+
+  /// True when the board target-day [dedupeKey] was alerted already.
+  Future<bool> alreadyAlerted(String dedupeKey) async =>
+      await settings.lastAlertAt(dedupeKey) != null;
+
+  /// Forgets last-alert times older than [before].
+  Future<void> pruneAlertKeys(DateTime before) =>
+      settings.pruneAlertKeys(before);
+
+  Future<AlertDelivery> deliver(AlertNotice notice) async {
+    final now = clock();
+    final prefs = await settings.alertSettings();
+    final dedupe = notice.dedupeKey;
+    if (dedupe != null && await alreadyAlerted(dedupe)) {
+      return const Suppressed();
+    }
+    final repeat = notice.repeatKey;
+    if (repeat != null &&
+        AlertPolicy.suppressed(
+          await settings.lastAlertAt(repeat),
+          now,
+          prefs.repeatAfterDays,
+        )) {
+      return const Suppressed();
+    }
+    if (!await notifications.enabled()) return const Suppressed();
+
+    final end = AlertPolicy.quietHoursEnd(now.toLocal(), prefs);
+    final AlertDelivery delivery;
+    if (end == null) {
+      await notifications.show(notice);
+      delivery = const Delivered();
+    } else {
+      final atUtc = end.toUtc();
+      await notifications.scheduleAt(notice, atUtc);
+      delivery = Deferred(atUtc);
+    }
+    if (repeat != null) await settings.markAlerted(repeat, now);
+    if (dedupe != null) await settings.markAlerted(dedupe, now);
+    return delivery;
+  }
+}

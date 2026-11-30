@@ -1,0 +1,55 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import './alert_center.dart';
+import './watch_check_runner.dart';
+import '../services/extraction_service.dart';
+import '../services/page_fetch_service.dart';
+import 'fake_notification_repository.dart';
+import 'fake_settings_repository.dart';
+import 'fake_source_repository.dart';
+import 'notification_repository.dart';
+import 'page_source_repository.dart';
+import 'repository_providers.dart';
+import 'settings_repository.dart';
+import 'source_repository.dart';
+
+/// Phone-local settings. The fake until `main` installs the real one.
+final settingsRepositoryProvider = Provider<SettingsRepository>(
+  (ref) => FakeSettingsRepository(),
+);
+
+/// Notifications. The fake until `main` installs the real one.
+final notificationRepositoryProvider = Provider<NotificationRepository>(
+  (ref) => FakeNotificationRepository(),
+);
+
+/// Build with `--dart-define=LOOKOUT_LIVE_SOURCES=true` to let the daily
+/// check read real pages; until the Firebase slice (D19) it defaults to the
+/// fake source.
+const liveSources = bool.fromEnvironment('LOOKOUT_LIVE_SOURCES');
+
+/// What the check runner reads pages with (never the model).
+final runnerSourceProvider = Provider<SourceRepository>(
+  (ref) => liveSources
+      ? PageSourceRepository(PageFetchService(), const ExtractionService())
+      : FakeSourceRepository(),
+);
+
+final alertCenterProvider = Provider<AlertCenter>(
+  (ref) => AlertCenter(
+    settings: ref.watch(settingsRepositoryProvider),
+    notifications: ref.watch(notificationRepositoryProvider),
+    clock: ref.watch(clockProvider),
+  ),
+);
+
+/// The runner behind the daily task and Check now.
+final watchCheckRunnerProvider = Provider<WatchCheckRunner>(
+  (ref) => WatchCheckRunner(
+    watches: ref.watch(watchRepositoryProvider),
+    checks: ref.watch(checkRepositoryProvider),
+    source: ref.watch(runnerSourceProvider),
+    alerts: ref.watch(alertCenterProvider),
+    clock: ref.watch(clockProvider),
+  ),
+);
