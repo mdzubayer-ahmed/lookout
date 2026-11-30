@@ -14,6 +14,9 @@ abstract final class WatchCopy {
   static const emptyNeedsAttention = 'Every watch is working.';
   static const loadError = 'Could not load your watches.';
   static const retry = 'Retry';
+  static const notificationsOff =
+      'Notifications are off, so Lookout cannot alert you.';
+  static const turnOn = 'Turn on';
 
   static const goodDeal = 'Good deal';
   static const targetMet = 'Target met';

@@ -1,6 +1,7 @@
 import 'package:unorm_dart/unorm_dart.dart' as unorm;
 
 import 'models/enums.dart';
+import 'notice_text.dart';
 import 'price_text.dart';
 import 'models/watch_card.dart';
 
@@ -52,15 +53,9 @@ abstract final class IntentParser {
     }
   }
 
-  static bool strippedRune(int c) =>
-      c < 0x20 ||
-      (c >= 0x7F && c <= 0x9F) ||
-      c == 0x061C ||
-      (c >= 0x200B && c <= 0x200F) ||
-      (c >= 0x202A && c <= 0x202E) ||
-      c == 0x2060 ||
-      (c >= 0x2066 && c <= 0x2069) ||
-      c == 0xFEFF;
+  /// Control, bidi, soft-hyphen and tag characters (see
+  /// [NoticeText.strippedRune], the one definition).
+  static bool strippedRune(int c) => NoticeText.strippedRune(c);
 
   /// Parses [request]; [link] (the Link field) wins over a link in the text.
   static IntentParse parse(String request, {String? link}) {

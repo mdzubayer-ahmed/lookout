@@ -1,6 +1,8 @@
 import 'package:characters/characters.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../data/repositories/watch_check_runner.dart';
+import '../../../data/repositories/check_runner_providers.dart';
 import '../../../data/repositories/repository_providers.dart';
 import '../../../data/repositories/watch_repository.dart';
 import '../../../domain/deal_score.dart';
@@ -12,6 +14,7 @@ import '../../../domain/price_stats.dart';
 import '../../core/check_providers.dart';
 import '../../core/watch_presentation.dart';
 import '../../core/common_copy.dart';
+import '../check_copy.dart';
 
 /// The chart window (SPEC 4.3): checks with checkedAt >= now - 60 days.
 const chartWindow = Duration(days: 60);
@@ -68,6 +71,7 @@ class WatchDetailsState {
     this.lastCheck,
     this.lastChange,
     this.source,
+    this.checking = false,
   });
 
   final DetailsPhase phase;
@@ -97,6 +101,23 @@ class WatchDetailsState {
 
   /// "Source: product data · 46 checks".
   final String? source;
+
+  /// A Check now is running (spinner on the button).
+  final bool checking;
+
+  WatchDetailsState withChecking(bool value) => WatchDetailsState(
+    phase: phase,
+    watch: watch,
+    bigValue: bigValue,
+    status: status,
+    chart: chart,
+    fewChecks: fewChecks,
+    why: why,
+    lastCheck: lastCheck,
+    lastChange: lastChange,
+    source: source,
+    checking: value,
+  );
 
   String get title => watch?.title ?? '';
   bool get isPaused => watch?.status == WatchStatus.paused;
@@ -140,7 +161,11 @@ class WatchDetailsViewModel extends Notifier<WatchDetailsState> {
     if (list == null) {
       return const WatchDetailsState(phase: DetailsPhase.loading);
     }
-    return _ready(w, list, ref.watch(clockProvider)());
+    return _ready(
+      w,
+      list,
+      ref.watch(clockProvider)(),
+    ).withChecking(ref.watch(checkingProvider(watchId)));
   }
 
   static WatchDetailsState _ready(
@@ -264,9 +289,74 @@ class WatchDetailsViewModel extends Notifier<WatchDetailsState> {
     );
   }
 
+  /// Check now: the same runner as the daily check, for this watch, at any
+  /// time. Returns null on success or the "Check failed: reason" text.
+  Future<String?> checkNow() async {
+    if (state.checking) return null;
+    // Cooldown: a repeat tap within a minute does nothing.
+    final lastTap = ref.read(lastCheckNowProvider)[watchId];
+    final now = ref.read(clockProvider)();
+    if (lastTap != null && now.difference(lastTap) < CheckCopy.cooldown) {
+      return null;
+    }
+    final flag = ref.read(checkingProvider(watchId).notifier);
+    final runner = ref.read(watchCheckRunnerProvider);
+    flag.set(true);
+    try {
+      final outcome = await runner.checkNow(watchId);
+      // Only a real read starts the cooldown; a failure can be retried.
+      if (outcome is CheckSaved || outcome is CheckLost) {
+        ref.read(lastCheckNowProvider.notifier).stamp(watchId, now);
+      }
+      return switch (outcome) {
+        CheckSaved() => null,
+        CheckLost() => CheckCopy.failed(CheckCopy.lost),
+        CheckFailed(:final reason) => CheckCopy.failed(
+          CheckCopy.reason(reason),
+        ),
+        CheckSkipped(why: SkipReason.missing) => CheckCopy.failed(
+          CheckCopy.missing,
+        ),
+        CheckSkipped() => null,
+      };
+    } finally {
+      if (ref.mounted) flag.set(false);
+    }
+  }
+
   /// Deletes the watch and its checks.
   Future<String?> delete() => _run(() => _watches.delete(watchId));
 }
+
+/// When Check now last started per watch (for the 60 s cooldown). Lives for
+/// the app, so leaving and re-opening the screen does not reset it.
+class LastCheckNowNotifier extends Notifier<Map<String, DateTime>> {
+  @override
+  Map<String, DateTime> build() => {};
+
+  void stamp(String watchId, DateTime at) => state = {...state, watchId: at};
+}
+
+final lastCheckNowProvider =
+    NotifierProvider<LastCheckNowNotifier, Map<String, DateTime>>(
+      LastCheckNowNotifier.new,
+    );
+
+/// True while a Check now runs for the watch. Kept apart from the view
+/// model because Riverpod rebuilds it whenever the watch changes.
+class CheckingNotifier extends Notifier<bool> {
+  CheckingNotifier(this.watchId);
+
+  final String watchId;
+
+  @override
+  bool build() => false;
+
+  void set(bool value) => state = value;
+}
+
+final checkingProvider = NotifierProvider.autoDispose
+    .family<CheckingNotifier, bool, String>(CheckingNotifier.new);
 
 final watchDetailsViewModelProvider = NotifierProvider.autoDispose
     .family<WatchDetailsViewModel, WatchDetailsState, String>(

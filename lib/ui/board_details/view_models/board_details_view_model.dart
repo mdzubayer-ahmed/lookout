@@ -2,10 +2,11 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../data/repositories/board_alert_runner.dart';
 import '../../../data/repositories/board_providers.dart';
 import '../../../data/repositories/board_repository.dart';
+import '../../../data/repositories/check_runner_providers.dart';
 import '../../../data/repositories/repository_providers.dart';
-import '../../../domain/board_alert_policy.dart';
 import '../../../domain/models/board.dart';
 import '../../../domain/models/board_check.dart';
 import '../../../domain/models/board_target.dart';
@@ -22,6 +23,15 @@ const boardChecksWindow = Duration(days: 60);
 
 /// What Board details shows.
 enum BoardDetailsPhase { loading, error, notMember, ready }
+
+/// Re-evaluates and delivers board alerts (SPEC 4.6). Tests replace it.
+final boardAlertRunnerProvider = Provider<BoardAlertRunner>(
+  (ref) => BoardAlertRunner(
+    boards: ref.watch(boardRepositoryProvider),
+    alerts: ref.watch(alertCenterProvider),
+    clock: ref.watch(clockProvider),
+  ),
+);
 
 typedef BoardTargetKey = ({String boardId, String targetId});
 
@@ -147,7 +157,6 @@ class BoardDetailsState {
     this.isOwner = false,
     this.targets = const [],
     this.members = const [],
-    this.alerts = const [],
   });
 
   final BoardDetailsPhase phase;
@@ -155,10 +164,6 @@ class BoardDetailsState {
   final bool isOwner;
   final List<TargetSummary> targets;
   final List<Member> members;
-
-  /// Board alerts that hold for today and the previous UTC day, before the
-  /// phone's already-alerted keys are applied (T09 stores those).
-  final List<BoardAlert> alerts;
 
   TargetSummary? target(String id) {
     for (final t in targets) {
@@ -214,6 +219,7 @@ class BoardDetailsViewModel extends Notifier<BoardDetailsState> {
       ref.invalidateSelf,
     );
     ref.onDispose(rollover.cancel);
+    _evaluateOnce();
     final names = {for (final m in memberList) m.uid: m.name};
     final summaries = [
       for (final t in targets.value!)
@@ -225,30 +231,25 @@ class BoardDetailsViewModel extends Notifier<BoardDetailsState> {
       isOwner: b.ownerId == uid,
       targets: summaries,
       members: memberList,
-      alerts: _alerts(summaries, now, const {}),
     );
   }
 
-  List<BoardAlert> _alerts(
-    List<TargetSummary> targets,
-    DateTime now,
-    Set<String> alerted,
-  ) => [
-    for (final t in targets)
-      ...BoardAlertPolicy.evaluateRecent(
-        boardId,
-        t.target,
-        t.checks,
-        now,
-        alerted: alerted,
-      ),
-  ];
+  bool _evaluated = false;
 
-  /// The alerts for today and the previous UTC day that are not in
-  /// [alerted] (the phone's dedupe keys, from T09). Run when the board
-  /// opens; showing a notification is the runner's job.
-  List<BoardAlert> evaluateAlerts({Set<String> alerted = const {}}) =>
-      _alerts(state.targets, ref.read(clockProvider)(), alerted);
+  /// Board alerts are re-evaluated once each time the board opens (SPEC 4.6);
+  /// later rebuilds do not run it again. The runner applies the dedupe key,
+  /// Repeat alert after and quiet hours, and shows the notice.
+  void _evaluateOnce() {
+    if (_evaluated) return;
+    _evaluated = true;
+    Future.microtask(() {
+      if (ref.mounted) unawaited(evaluateAlerts());
+    });
+  }
+
+  /// Runs the board alert evaluation now. Returns the notices raised.
+  Future<int> evaluateAlerts() =>
+      ref.read(boardAlertRunnerProvider).evaluateBoard(boardId);
 
   static TargetSummary _summary(
     BoardTarget t,
@@ -354,6 +355,8 @@ class BoardDetailsViewModel extends Notifier<BoardDetailsState> {
         BoardError.targetNotFound => BoardCopy.targetRemoved,
         _ => CommonCopy.noConnection,
       };
+    } on BoardValueLost {
+      return BoardCopy.couldNotRead;
     } catch (_) {
       // A value reader that throws, a rejected value: nothing was saved.
       return CommonCopy.noConnection;

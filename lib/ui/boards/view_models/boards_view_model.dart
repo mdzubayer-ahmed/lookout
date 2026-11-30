@@ -93,20 +93,52 @@ class BoardsState {
 
 /// Boards view model: the list, Join with code and Create board.
 class BoardsViewModel extends Notifier<BoardsState> {
+  // Kept on the instance: build() runs again on every boards emission and
+  // must not wipe a dialog's error.
+  String? _joinError;
+  String? _createError;
+
   @override
   BoardsState build() {
     final cards = ref.watch(boardCardsProvider);
     if (cards.hasError && !cards.hasValue) {
-      return const BoardsState(phase: BoardsPhase.error);
+      return BoardsState(
+        phase: BoardsPhase.error,
+        joinError: _joinError,
+        createError: _createError,
+      );
     }
     final list = cards.value;
-    if (list == null) return const BoardsState(phase: BoardsPhase.loading);
-    return BoardsState(phase: BoardsPhase.ready, cards: list);
+    if (list == null) {
+      return BoardsState(
+        phase: BoardsPhase.loading,
+        joinError: _joinError,
+        createError: _createError,
+      );
+    }
+    return BoardsState(
+      phase: BoardsPhase.ready,
+      cards: list,
+      joinError: _joinError,
+      createError: _createError,
+    );
+  }
+
+  void _setJoinError(String? text) {
+    _joinError = text;
+    state = state.copyWith(joinError: () => text);
+  }
+
+  void _setCreateError(String? text) {
+    _createError = text;
+    state = state.copyWith(createError: () => text);
   }
 
   /// A dialog opens: forget the previous error.
-  void clearErrors() =>
-      state = state.copyWith(joinError: () => null, createError: () => null);
+  void clearErrors() {
+    _setJoinError(null);
+    _setCreateError(null);
+  }
 
   /// Join by [code] under [name]. Returns the board id to open, or null with
   /// [BoardsState.joinError] set. "Already on this board" returns the id and
@@ -118,7 +150,7 @@ class BoardsViewModel extends Notifier<BoardsState> {
     if (myName == null) {
       return _joinFailed(BoardCopy.nameRequired);
     }
-    state = state.copyWith(joinError: () => null);
+    _setJoinError(null);
     try {
       final board = await ref
           .read(boardRepositoryProvider)
@@ -126,7 +158,7 @@ class BoardsViewModel extends Notifier<BoardsState> {
       return board.id;
     } on BoardRepositoryException catch (e) {
       if (e.error == BoardError.alreadyMember && e.boardId != null) {
-        state = state.copyWith(joinError: () => BoardCopy.alreadyMember);
+        _setJoinError(BoardCopy.alreadyMember);
         return e.boardId;
       }
       return _joinFailed(switch (e.error) {
@@ -138,7 +170,7 @@ class BoardsViewModel extends Notifier<BoardsState> {
   }
 
   String? _joinFailed(String text) {
-    state = state.copyWith(joinError: () => text);
+    _setJoinError(text);
     return null;
   }
 
@@ -154,15 +186,15 @@ class BoardsViewModel extends Notifier<BoardsState> {
       error = BoardCopy.nameRequired;
     }
     if (board == null || mine == null) {
-      state = state.copyWith(createError: () => error);
+      _setCreateError(error);
       return null;
     }
-    state = state.copyWith(createError: () => null);
+    _setCreateError(null);
     try {
       return (await ref.read(boardRepositoryProvider).createBoard(board, mine))
           .id;
     } on BoardRepositoryException {
-      state = state.copyWith(createError: () => CommonCopy.noConnection);
+      _setCreateError(CommonCopy.noConnection);
       return null;
     }
   }

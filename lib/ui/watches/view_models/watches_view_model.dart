@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../data/repositories/check_runner_providers.dart';
 import '../../../data/repositories/repository_providers.dart';
 import '../../../domain/models/enums.dart';
 import '../../../domain/models/watch.dart';
@@ -47,6 +48,7 @@ class WatchesState {
     this.cards = const [],
     this.loading = false,
     this.error,
+    this.notificationsOff = false,
   });
 
   final WatchFilter filter;
@@ -57,6 +59,9 @@ class WatchesState {
 
   /// SPEC error text, or null.
   final String? error;
+
+  /// Android notification permission is denied: show the banner.
+  final bool notificationsOff;
 
   /// The SPEC empty text for [filter] when there are no cards.
   String? get emptyText =>
@@ -85,17 +90,30 @@ final watchListProvider = StreamProvider<List<Watch>>(
   (ref) => ref.watch(watchRepositoryProvider).watchAll(),
 );
 
+/// Whether Android allows notifications now. Invalidated after asking and
+/// when the app comes back to the front.
+final notificationsEnabledProvider = FutureProvider.autoDispose<bool>(
+  (ref) => ref.watch(notificationRepositoryProvider).enabled(),
+);
+
 /// Watches view model: filters and cards (SPEC screen 2).
 class WatchesViewModel extends Notifier<WatchesState> {
   @override
   WatchesState build() {
     final filter = ref.watch(watchFilterProvider);
     final watches = ref.watch(watchListProvider);
+    final off = ref.watch(notificationsEnabledProvider).value == false;
     if (watches.hasError && !watches.hasValue) {
-      return WatchesState(filter: filter, error: WatchCopy.loadError);
+      return WatchesState(
+        filter: filter,
+        error: WatchCopy.loadError,
+        notificationsOff: off,
+      );
     }
     final list = watches.value;
-    if (list == null) return WatchesState(filter: filter, loading: true);
+    if (list == null) {
+      return WatchesState(filter: filter, loading: true, notificationsOff: off);
+    }
 
     final now = ref.watch(clockProvider)();
     final presentations = [
@@ -114,6 +132,7 @@ class WatchesViewModel extends Notifier<WatchesState> {
       filter: filter,
       cards: cards,
       error: watches.hasError ? WatchCopy.loadError : null,
+      notificationsOff: off,
     );
   }
 
@@ -138,6 +157,18 @@ class WatchesViewModel extends Notifier<WatchesState> {
 
   /// Retry after a load error.
   void retry() => ref.invalidate(watchListProvider);
+
+  /// Banner "Turn on": asks Android again, then re-reads the state.
+  Future<void> turnOnNotifications() async {
+    final repo = ref.read(notificationRepositoryProvider);
+    // Android stops showing its dialog after two refusals: then the only
+    // way is the app's notification settings.
+    if (!await repo.requestPermission()) await repo.openSettings();
+    if (ref.mounted) ref.invalidate(notificationsEnabledProvider);
+  }
+
+  /// Re-reads the permission (the user may have changed it in Settings).
+  void refreshNotifications() => ref.invalidate(notificationsEnabledProvider);
 }
 
 final watchesViewModelProvider =

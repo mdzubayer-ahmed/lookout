@@ -5,6 +5,7 @@ import '../../domain/models/condition.dart';
 import '../../domain/models/enums.dart';
 import '../../domain/models/locator.dart';
 import '../../domain/models/member.dart';
+import '../../domain/models/source_read.dart';
 
 /// The boards of SPEC section 6, for the signed-in user [uid]: owner of
 /// "Concerts in St. John's", member of the other two. Counts are 8/3, 12/5
@@ -33,6 +34,15 @@ class SampleBoards {
   static const jazzId = 't-jazz';
   static const comedyId = 't-comedy';
   static const hockeyId = 't-hockey';
+
+  /// What the fake page source answers for the Concerts targets, so "Add my
+  /// check" and the daily run record the numbers the board already shows:
+  /// Jazz night $79, Comedy not on sale, Hockey $52.
+  static const sourceReads = <String, SourceRead>{
+    'https://example.com/$jazzId': ValueRead(value: 79, inStock: true),
+    'https://example.com/$comedyId': ValueRead(inStock: false),
+    'https://example.com/$hockeyId': ValueRead(value: 52, inStock: true),
+  };
 
   static const _names = [
     'Maya', 'Liam', 'Noor', 'Chen', 'Sofia', 'Omar', 'Priya', 'Jon',

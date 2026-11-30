@@ -1,8 +1,46 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
+import 'data/repositories/check_runner_providers.dart';
+import 'data/repositories/notification_repository.dart';
+import 'data/repositories/prefs_settings_repository.dart';
+import 'data/services/background_dispatcher.dart';
+import 'data/services/background_service.dart';
+import 'data/services/notification_service.dart';
 
-void main() {
-  runApp(const ProviderScope(child: LookoutApp()));
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final settings = PrefsSettingsRepository();
+  final notifications = LocalNotificationRepository(
+    service: LocalNotificationService(),
+    settings: settings,
+  );
+  runApp(
+    ProviderScope(
+      overrides: [
+        settingsRepositoryProvider.overrideWithValue(settings),
+        notificationRepositoryProvider.overrideWithValue(notifications),
+      ],
+      child: const LookoutApp(),
+    ),
+  );
+  WidgetsBinding.instance.addPostFrameCallback(
+    (_) => unawaited(_startServices(notifications)),
+  );
+}
+
+/// Notification plugin, WorkManager and the daily registration: started after
+/// the first frame so they never delay start-up.
+Future<void> _startServices(LocalNotificationRepository notifications) async {
+  try {
+    await notifications.init();
+    final background = WorkmanagerBackgroundService(callbackDispatcher);
+    await background.initialize();
+    await background.registerDaily();
+  } on Object {
+    // No Android services here (tests, desktop): the app still runs.
+  }
 }

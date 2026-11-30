@@ -4,7 +4,11 @@ import 'package:lookout/data/repositories/board_providers.dart';
 import 'package:lookout/data/repositories/fake_auth_repository.dart';
 import 'package:lookout/data/repositories/repository_providers.dart';
 import 'package:lookout/data/repositories/sample_boards.dart';
+import 'package:lookout/data/repositories/fake_source_repository.dart';
+import 'package:lookout/domain/models/condition.dart';
+import 'package:lookout/domain/models/enums.dart';
 import 'package:lookout/domain/models/member.dart';
+import 'package:lookout/domain/models/watch_draft.dart';
 import 'package:lookout/ui/boards/board_copy.dart';
 import 'package:lookout/ui/boards/view_models/boards_view_model.dart';
 
@@ -47,6 +51,44 @@ void main() {
       '12 members · 5 targets',
       '21 members · 9 targets',
     ]);
+  });
+
+  test('a join error survives a boards emission', () async {
+    final vm = await vmOf(container);
+    expect(await vm.join('ZZZ-ZZZ', 'Sam'), isNull);
+    const text = 'That code does not match a board.';
+    expect(container.read(boardsViewModelProvider).joinError, text);
+    // Someone joins a board: the list emits again and rebuilds the model.
+    await fakes.repo.asUser('u-z').joinWithCode('K7P-29Q', 'Zed');
+    await container.read(boardCardsProvider.future);
+    await Future<void>.delayed(Duration.zero);
+    expect(container.read(boardsViewModelProvider).joinError, text);
+    expect(vm.runtimeType, BoardsViewModel);
+  });
+
+  test('card counts refresh when a member or a target is added', () async {
+    await vmOf(container);
+    String subtitle() => container
+        .read(boardsViewModelProvider)
+        .cards
+        .firstWhere((c) => c.id == SampleBoards.concertsId)
+        .subtitle;
+    expect(subtitle(), '8 members · 3 targets');
+    await fakes.repo.asUser('u-z').joinWithCode('K7P-29Q', 'Zed');
+    await pumpEventQueue();
+    expect(subtitle(), '9 members · 3 targets');
+    await fakes.repo.addTarget(
+      SampleBoards.concertsId,
+      const WatchDraft(
+        type: WatchType.tickets,
+        title: 'Comedy',
+        sourceUrl: 'https://t.example/c',
+        condition: Condition(kind: ConditionKind.onSale),
+      ),
+      FakeSourceRepository.sony.first,
+    );
+    await pumpEventQueue();
+    expect(subtitle(), '9 members · 4 targets');
   });
 
   test('is loading before the first emission', () {

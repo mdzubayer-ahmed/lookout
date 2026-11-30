@@ -1,0 +1,9 @@
+{
+  "name": "Sample Concert",
+  "id": "Z7r9jZ1A7abcd",
+  "dates": { "status": { "code": "onsale" } },
+  "priceRanges": [
+    { "type": "standard", "currency": "CAD", "min": 59.5, "max": 120.0 },
+    { "type": "resale", "currency": "CAD", "min": 42.25, "max": 99.0 }
+  ]
+}

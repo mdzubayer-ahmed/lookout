@@ -3,6 +3,10 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/repositories/ai_providers.dart';
+import '../../../data/repositories/board_providers.dart';
+import '../../../data/repositories/board_repository.dart';
+import '../../../data/repositories/check_runner_providers.dart';
+import '../../../data/repositories/first_value.dart';
 import '../../../data/repositories/repository_providers.dart';
 import '../../../data/repositories/source_providers.dart';
 import '../../../data/repositories/source_repository.dart';
@@ -10,6 +14,7 @@ import '../../../domain/models/candidate.dart';
 import '../../../domain/models/enums.dart';
 import '../../../domain/models/source_read.dart';
 import '../../../domain/models/watch.dart';
+import '../../boards/board_copy.dart';
 import '../../core/common_copy.dart';
 import '../../core/pending_draft.dart';
 import '../confirm_copy.dart';
@@ -153,14 +158,31 @@ class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
       }
       (url, type, title) = (watch.sourceUrl, watch.type, watch.title);
       again = watch;
-    } else if (args.boardId != null) {
-      state = state._with(
-        phase: ConfirmPhase.failed,
-        errorText: ConfirmCopy.boardsLater,
-        retry: false,
-      );
-      return;
     } else {
+      final boardId = args.boardId;
+      if (boardId != null) {
+        final owner = await _isOwner(boardId);
+        if (!ref.mounted || id != _loadId) return;
+        if (owner == null) {
+          // The board could not be read: a temporary problem, Try again.
+          state = state._with(
+            phase: ConfirmPhase.failed,
+            errorText: CommonCopy.noConnection,
+          );
+          return;
+        }
+        if (!owner) {
+          // Only the owner adds targets: a member who reaches this route by
+          // a link gets no way to save one.
+          state = state._with(
+            phase: ConfirmPhase.failed,
+            errorText: BoardCopy.notAllowed,
+            retry: false,
+          );
+          return;
+        }
+      }
+      if (!ref.mounted || id != _loadId) return;
       final draft = ref.read(pendingDraftProvider);
       if (draft == null) {
         state = state._with(
@@ -235,6 +257,19 @@ class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
     }
   }
 
+  /// True when the signed-in user owns board [boardId], false when they do
+  /// not (or the board is gone), null when it could not be read.
+  Future<bool?> _isOwner(String boardId) async {
+    try {
+      final board = await firstValue(
+        ref.read(boardRepositoryProvider).board(boardId),
+      ).timeout(const Duration(seconds: 15));
+      return board != null && board.ownerId == ref.read(currentUidProvider);
+    } on Object {
+      return null;
+    }
+  }
+
   /// The watch's current value. Listens and cancels without awaiting the
   /// cancel, so it never waits on the repository's stream teardown.
   Future<Watch?> _watchOnce(String id) {
@@ -273,6 +308,8 @@ class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
     final repo = ref.read(watchRepositoryProvider);
     // Read before any await: the screen may close while saving.
     final draftNotifier = ref.read(pendingDraftProvider.notifier);
+    final notifications = ref.read(notificationRepositoryProvider);
+    final boards = ref.read(boardRepositoryProvider);
     try {
       final String savedId;
       if (args.watchId != null) {
@@ -293,12 +330,32 @@ class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
           );
           return;
         }
-        savedId = await repo.create(draft, c);
-        // The watch exists now: never let a second Save create it again.
+        final boardId = args.boardId;
+        savedId = boardId == null
+            ? await repo.create(draft, c)
+            : await boards.addTarget(boardId, draft, c);
+        // The watch or target exists now: never let a second Save create it
+        // again.
         draftNotifier.set(null);
+      }
+      // The first saved watch asks Android for notification permission,
+      // once ever (SPEC 2.4). Not awaited: the user sees "Watch saved" at
+      // once and the system dialog opens over Watches.
+      if (args.watchId == null && args.boardId == null) {
+        unawaited(
+          notifications.requestPermissionOnce().then((_) {}, onError: (_) {}),
+        );
       }
       if (!ref.mounted) return;
       state = state.copyWith(phase: ConfirmPhase.saved, savedWatchId: savedId);
+    } on BoardRepositoryException catch (e) {
+      if (!ref.mounted) return;
+      state = state.copyWith(
+        phase: ConfirmPhase.ready,
+        errorText: () => e.error == BoardError.notOwner
+            ? BoardCopy.notAllowed
+            : CommonCopy.noConnection,
+      );
     } on Object {
       if (!ref.mounted) return;
       state = state.copyWith(

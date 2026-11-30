@@ -36,7 +36,9 @@ class TargetHistorySheet extends ConsumerWidget {
 
     void fail(String? error) {
       if (error != null) {
-        messenger.showSnackBar(SnackBar(content: Text(error)));
+        messenger.showSnackBar(
+          SnackBar(content: Semantics(liveRegion: true, child: Text(error))),
+        );
       }
     }
 

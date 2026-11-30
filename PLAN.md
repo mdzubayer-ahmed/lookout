@@ -80,7 +80,7 @@ slice 11. Tick a slice only when its done-check passes and `bash ops/scripts/gat
 - Done: emulator: download -> "ready"; "let me know if the comedy show gets cheaper" fills via Tier 1;
   latency logged; performance-engineer and security-specialist APPROVE.
 
-**[ ] Slice 7 · T09 `feature/daily-checks`**
+**[x] Slice 7 · T09 `feature/daily-checks`**
 - `BackgroundService` (workmanager, top-level dispatcher), `NotificationService`, `WatchCheckRunner`
   (`lib/data/repositories/`, repositories only), `lib/domain/alert_policy.dart`; deep links; Check now;
   notification permission after the first save.
@@ -91,8 +91,8 @@ slice 11. Tick a slice only when its done-check passes and `bash ops/scripts/gat
   background task runs with the app closed (WorkManager debug trigger); a lost value -> Needs attention.
 
 **[x] Slice 8 · T10 `feature/boards`** (boards on fake data merged; Add target with `?board=`, real
-  values for Add my check, `BoardAlertRunner` and `evaluateAlerts()` on open moved to T10b; Share copies to
-  the clipboard until D8 is answered)
+  values for Add my check, `BoardAlertRunner` and `evaluateAlerts()` on open done in T10b
+  `feature/board-targets`; Share copies to the clipboard until D8 is answered)
 - Screens 7 and 8 with Join/Create dialogs, target and members sheets, Share (`share_plus`); Add target
   through screens 3-4 with `?board=`. `lib/domain/board_alert_policy.dart`; runner covers board targets.
 - View models: `BoardsViewModel` (`join(code, name)`, `create(name, myName)`), `BoardDetailsViewModel`
@@ -108,7 +108,7 @@ slice 11. Tick a slice only when its done-check passes and `bash ops/scripts/gat
 - Done: emulator shows the three wireframe boards; Concerts matches wireframe 8; a second fake user joins
   with K7P-29Q and sees no owner-only actions.
 
-**[ ] Slice 9 · T11 `feature/settings`**
+**[x] Slice 9 · T11 `feature/settings`**
 - Screen 9. `SecureStoreService`, `TicketmasterService` (Discovery API adapter used by `SourceRepository`
   when a key is saved).
 - View model: `SettingsViewModel`. Repository: `SettingsRepository` `load()`, `save(...)`,

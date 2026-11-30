@@ -87,6 +87,28 @@ void main() {
     expect(find.text('That code does not match a board.'), findsOneWidget);
   });
 
+  testWidgets('a Join error stays while the boards list emits again', (
+    tester,
+  ) async {
+    final f = await pumpBoards(tester);
+    await tester.tap(find.byKey(BoardsScreen.joinKey));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Code'), 'zzzzzz');
+    await tester.enterText(
+      find.widgetWithText(TextField, BoardCopy.yourName),
+      'Ana',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Join'));
+    await tester.pumpAndSettle();
+    expect(find.text('That code does not match a board.'), findsOneWidget);
+
+    // Another student joins one of my boards: the list emits again.
+    await f.repo.asUser('u-z').joinWithCode('K7P-29Q', 'Zed');
+    await tester.pumpAndSettle();
+    expect(find.text('9 members · 3 targets'), findsOneWidget);
+    expect(find.text('That code does not match a board.'), findsOneWidget);
+  });
+
   testWidgets('Join with my own board code opens it with a notice', (
     tester,
   ) async {

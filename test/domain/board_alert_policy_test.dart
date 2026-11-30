@@ -97,6 +97,21 @@ void main() {
     expect(eval(onSale, checks), isNotNull);
   });
 
+  test('a day with no checks counts as "did not hold" for onSale', () {
+    // Qualifying two days ago, nobody checked yesterday, qualifying today:
+    // SPEC 4.6 treats the empty day as not held, so today alerts again.
+    final checks = [
+      check('a', day(2)),
+      check('b', day(2)),
+      check('a', d),
+      check('b', d),
+    ];
+    final back = target(ConditionKind.backInStock);
+    expect(eval(onSale, checks)!.seenBy, 2);
+    expect(eval(back, checks)!.seenBy, 2);
+    expect(BoardAlertPolicy.evaluate('b1', onSale, checks, day(1)), isNull);
+  });
+
   test('backInStock uses inStock and also fires on the first day only', () {
     final t = target(ConditionKind.backInStock);
     final checks = [check('a', d, value: null), check('b', d, value: null)];

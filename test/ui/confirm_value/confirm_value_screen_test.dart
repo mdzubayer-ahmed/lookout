@@ -239,9 +239,11 @@ void main() {
     expect(find.text(ConfirmCopy.appearsInPage), findsNothing);
   });
 
-  testWidgets('board mode offers Back only, no Try again', (tester) async {
-    await pump(tester, query: '?board=b1', withDraft: false);
-    expect(find.text(ConfirmCopy.boardsLater), findsOneWidget);
+  testWidgets('board mode with no draft offers Back only, no Try again', (
+    tester,
+  ) async {
+    await pump(tester, query: '?board=b-concerts', withDraft: false);
+    expect(find.text(ConfirmCopy.nothingToConfirm), findsOneWidget);
     expect(find.byKey(ConfirmValueScreen.retryKey), findsNothing);
     expect(find.byKey(ConfirmValueScreen.backKey), findsOneWidget);
   });
