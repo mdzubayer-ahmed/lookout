@@ -45,6 +45,7 @@ Future<ProviderContainer> buildBackgroundContainer() async {
     settings: settings,
   );
   await notifications.init();
+  // Fake until the Firebase slice (BACKLOG T12) gives the background isolate the real signed-in user.
   final AuthRepository auth = FakeAuthRepository(signedInEmail: 'ana@mun.ca');
   return ProviderContainer(
     overrides: [

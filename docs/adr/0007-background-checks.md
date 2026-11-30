@@ -28,6 +28,9 @@ quiet-hours rules, and a Check now button that does the same work for one watch.
    Last-alert times are in `SettingsRepository` on `SharedPreferencesAsync`, which reads from disk on every call,
    `WatchCheckRunner`, `AlertCenter` and `firstValue` live in `lib/data/repositories/` (orchestration over repositories; no separate `checks/` folder).
    so the app and the background isolate agree. Nothing goes to Firestore.
+   Quiet-hours edges across a daylight-saving change (Nov 1 2026, Mar 14 2027) are not unit tested: the Dart VM
+   reads the zone once at start, so a test cannot set it. `quietHoursEnd` builds the end with the local
+   `DateTime` constructor, which the platform resolves for that day.
 7. Held alerts (owner decision D18): an alert raised in quiet hours is scheduled with
    `flutter_local_notifications` `zonedSchedule` at the end of quiet hours, in UTC,
    `AndroidScheduleMode.inexactAllowWhileIdle`. No exact-alarm permission; the plugin's boot receiver re-arms it

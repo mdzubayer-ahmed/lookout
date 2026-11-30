@@ -109,7 +109,9 @@ TicketmasterService adapter used by the engine when a key is present.
 
 **T12 firebase.** Firebase services + Firebase repositories for auth, watches, checks, boards; providers
 swapped; offline persistence; `lib/ui` has no Firebase import; tests still on fakes; app runs against the
-owner's project.
+owner's project. Also: the background dispatcher's container uses a hardcoded `FakeAuthRepository`
+(lib/data/services/background_dispatcher.dart); T12 must give it the real signed-in user, and firstValue reads
+in the runner then hit Firestore (they already time out after 15 s).
 
 **T13 rules.** `firestore.rules` from the access table; `test/rules` emulator tests (allowed + denied per
 cell, incl. join code list denied, check edit denied, backdated checkedAt denied, value bounds); CI job
