@@ -19,6 +19,7 @@ abstract final class NewWatchCopy {
   static const rowChecks = 'Checks';
   static const checksValue = 'about once a day';
   static const edit = 'Edit';
+  static const done = 'Done';
   static const next = 'Next';
   static const fillThisIn = 'Fill this in';
   static const aiError =
@@ -35,10 +36,11 @@ abstract final class NewWatchCopy {
 
   // Owner decision: validation lines (SPEC 4.7 limits).
   static const notHttps = 'Use an https link.';
+  static const linkChanged = 'Use the link you entered.';
   static const linkInvalid = 'This link is not valid.';
   static const titleLength = 'Use 1 to 80 characters.';
   static const titleInvalid = 'Remove unusual characters from the title.';
-  static const targetRange = 'Enter a number above 0 and below 100000.';
+  static const targetRange = 'Enter a target above 0 and below 100,000.';
 
   static String typeName(WatchType type) => switch (type) {
     WatchType.price => 'Price',
@@ -49,7 +51,7 @@ abstract final class NewWatchCopy {
 
   /// Alert-kind picker labels, from SPEC 4.1 (D16).
   static String kindName(ConditionKind kind) => switch (kind) {
-    ConditionKind.belowTarget => 'At most the target',
+    ConditionKind.belowTarget => 'Below my target',
     ConditionKind.goodDeal => 'Good deal',
     ConditionKind.onSale => 'On sale',
     ConditionKind.backInStock => 'Back in stock',
@@ -92,12 +94,14 @@ abstract final class NewWatchCopy {
     CardError.missing ||
     CardError.thresholdNeeded ||
     CardError.kindNotAllowed ||
-    CardError.typeNotAllowedOnBoard ||
-    CardError.linkChanged => fillThisIn,
+    CardError.typeNotAllowedOnBoard => fillThisIn,
+    CardError.linkChanged => linkChanged,
     CardError.titleLength => titleLength,
     CardError.titleInvalid => titleInvalid,
     CardError.notHttps => notHttps,
     CardError.linkInvalid => linkInvalid,
+    // CardError.currency cannot happen from the screen: the currency comes
+    // from the parser and is always 3 letters. Mapped for completeness.
     CardError.thresholdRange || CardError.currency => targetRange,
   };
 }

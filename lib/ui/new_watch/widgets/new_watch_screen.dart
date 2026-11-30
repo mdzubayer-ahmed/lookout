@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../domain/link_rules.dart';
 import '../../../domain/models/enums.dart';
 import '../../../domain/models/watch_card.dart';
 import '../../../domain/price_text.dart';
@@ -40,6 +41,7 @@ class NewWatchScreen extends ConsumerStatefulWidget {
 
 class _NewWatchScreenState extends ConsumerState<NewWatchScreen> {
   late final TextEditingController _link;
+  final _cardAnchor = GlobalKey();
 
   NewWatchArgs get _args => (boardId: widget.boardId, link: widget.link);
 
@@ -77,6 +79,21 @@ class _NewWatchScreenState extends ConsumerState<NewWatchScreen> {
       if (link != _link.text) _link.text = link;
     });
 
+    // After Create, bring the card into view (the keyboard may cover it).
+    ref.listen(provider.select((s) => s.phase), (before, now) {
+      if (before == NewWatchPhase.working && now != NewWatchPhase.working) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final ctx = _cardAnchor.currentContext;
+          if (mounted && ctx != null) {
+            Scrollable.ensureVisible(
+              ctx,
+              duration: const Duration(milliseconds: 200),
+            );
+          }
+        });
+      }
+    });
+
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -88,6 +105,7 @@ class _NewWatchScreenState extends ConsumerState<NewWatchScreen> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 600),
           child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.all(LookoutSpacing.lg),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -113,8 +131,10 @@ class _NewWatchScreenState extends ConsumerState<NewWatchScreen> {
                   enabled: !state.working,
                   keyboardType: TextInputType.url,
                   autocorrect: false,
+                  maxLength: LinkRules.maxLength,
                   decoration: const InputDecoration(
                     labelText: NewWatchCopy.link,
+                    counterText: '',
                   ),
                   onChanged: vm.setLink,
                 ),
@@ -137,7 +157,12 @@ class _NewWatchScreenState extends ConsumerState<NewWatchScreen> {
                     tone: _NoticeTone.info,
                   ),
                 if (state.cardVisible && !state.working)
-                  _CardPanel(state: state, vm: vm, onNext: _next),
+                  _CardPanel(
+                    key: _cardAnchor,
+                    state: state,
+                    vm: vm,
+                    onNext: _next,
+                  ),
               ],
             ),
           ),
@@ -195,7 +220,11 @@ class _Notice extends StatelessWidget {
         scheme.onErrorContainer,
         Icons.error_outline,
       ),
-      _NoticeTone.info => (palette.infoContainer, palette.info, Icons.add),
+      _NoticeTone.info => (
+        palette.infoContainer,
+        palette.info,
+        Icons.info_outline,
+      ),
     };
     return Padding(
       padding: const EdgeInsets.only(bottom: LookoutSpacing.md),
@@ -211,10 +240,8 @@ class _Notice extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (tone == _NoticeTone.error) ...[
-                Icon(icon, color: fg),
-                const SizedBox(width: LookoutSpacing.sm),
-              ],
+              Icon(icon, color: fg),
+              const SizedBox(width: LookoutSpacing.sm),
               Expanded(
                 child: Text(
                   text,
@@ -233,6 +260,7 @@ class _Notice extends StatelessWidget {
 /// "Watch card (check and edit)": rows, then Edit and Next.
 class _CardPanel extends StatelessWidget {
   const _CardPanel({
+    super.key,
     required this.state,
     required this.vm,
     required this.onNext,
@@ -266,7 +294,9 @@ class _CardPanel extends StatelessWidget {
                 OutlinedButton(
                   key: NewWatchScreen.editKey,
                   onPressed: vm.edit,
-                  child: const Text(NewWatchCopy.edit),
+                  child: Text(
+                    state.editing ? NewWatchCopy.done : NewWatchCopy.edit,
+                  ),
                 ),
                 FilledButton(
                   key: NewWatchScreen.nextKey,
@@ -294,9 +324,9 @@ class _ReadRows extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Row(
-          label: NewWatchCopy.fieldTitle,
-          value: card.isBlank(CardField.title) ? null : card.title!.trim(),
+        _TitleLine(
+          key: NewWatchScreen.titleKey,
+          title: card.isBlank(CardField.title) ? null : card.title!.trim(),
           error: _err(e, CardField.title),
         ),
         _Row(
@@ -320,6 +350,52 @@ class _ReadRows extends StatelessWidget {
           value: NewWatchCopy.checksValue,
         ),
       ],
+    );
+  }
+}
+
+/// The watch title as a plain heading line (no label).
+class _TitleLine extends StatelessWidget {
+  const _TitleLine({super.key, this.title, this.error});
+
+  final String? title;
+  final String? error;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final blank = title == null;
+    final extra = error != null && error != NewWatchCopy.fillThisIn
+        ? error
+        : null;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: LookoutSpacing.sm),
+      child: Semantics(
+        header: true,
+        container: true,
+        label:
+            '${blank ? NewWatchCopy.fillThisIn : title}'
+            '${extra == null ? '' : '. $extra'}',
+        excludeSemantics: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              blank ? NewWatchCopy.fillThisIn : title!,
+              style: theme.textTheme.titleLarge?.copyWith(
+                color: blank ? lookoutPalette(context).warning : null,
+              ),
+            ),
+            if (extra != null)
+              Text(
+                extra,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -356,8 +432,8 @@ class _Row extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(
-              width: LookoutSpacing.xxl * 3,
+            Flexible(
+              flex: 2,
               child: Text(
                 label,
                 style: theme.textTheme.labelMedium?.copyWith(
@@ -365,7 +441,9 @@ class _Row extends StatelessWidget {
                 ),
               ),
             ),
+            const SizedBox(width: LookoutSpacing.sm),
             Expanded(
+              flex: 5,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -438,7 +516,11 @@ class _EditFields extends StatelessWidget {
           initialValue: card.link ?? '',
           keyboardType: TextInputType.url,
           autocorrect: false,
-          decoration: deco(NewWatchCopy.link, CardField.link),
+          maxLength: LinkRules.maxLength,
+          decoration: deco(
+            NewWatchCopy.link,
+            CardField.link,
+          ).copyWith(counterText: ''),
           onChanged: vm.setCardLink,
         ),
         gap,

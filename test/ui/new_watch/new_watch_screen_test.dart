@@ -276,7 +276,50 @@ void main() {
     expect(find.text('Watches list'), findsOneWidget);
     expect(find.text(ConfirmCopy.watchSaved), findsOneWidget);
     final saved = await tester.runAsync(() => fakes.watches.watchAll().first);
-    expect(saved!.where((w) => w.sourceUrl == _bestBuy), hasLength(1));
+    final mine = saved!.where((w) => w.sourceUrl == _bestBuy).toList();
+    expect(mine, hasLength(1));
+    // The request text is not on the saved watch either (ADR-0003).
+    final text = mine.single.toString();
+    expect(text, isNot(contains('Tell me')));
+    expect(text, isNot(contains('real deal')));
+    expect(mine.single.title, isNot(contains('real deal')));
+  });
+
+  testWidgets('Edit reads Done while editing', (tester) async {
+    await pump(tester);
+    await enter(tester, request: _wireframe, link: _bestBuy);
+    await create(tester);
+    expect(
+      find.descendant(
+        of: find.byKey(NewWatchScreen.editKey),
+        matching: find.text(NewWatchCopy.edit),
+      ),
+      findsOneWidget,
+    );
+    await tapKey(tester, NewWatchScreen.editKey);
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(NewWatchScreen.editKey),
+        matching: find.text(NewWatchCopy.done),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the title is a plain heading and the Source shows punycode', (
+    tester,
+  ) async {
+    await pump(tester);
+    await enter(
+      tester,
+      request: 'headphones under \$150',
+      link: 'https://b\u00FCcher.example/x',
+    );
+    await create(tester);
+    expect(find.byKey(NewWatchScreen.titleKey), findsOneWidget);
+    expect(find.text('Title'), findsNothing);
+    expect(find.text('xn--bcher-kva.example product page'), findsOneWidget);
   });
 
   testWidgets('?board= is New target, no page type, Next keeps the board', (
@@ -321,11 +364,11 @@ void main() {
     expect(field.maxLength, 300);
   });
 
-  for (final dark in [false, true]) {
-    testWidgets('no overflow at 1.3x text, editing, dark=$dark', (
+  for (final (scale, dark) in [(1.3, false), (1.3, true), (2.0, false)]) {
+    testWidgets('no overflow at ${scale}x text, editing, dark=$dark', (
       tester,
     ) async {
-      await pump(tester, textScale: 1.3, dark: dark);
+      await pump(tester, textScale: scale, dark: dark);
       await enter(tester, request: _wireframe, link: _bestBuy);
       await create(tester);
       expect(tester.takeException(), isNull);
