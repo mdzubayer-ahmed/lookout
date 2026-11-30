@@ -14,7 +14,8 @@ dependencies:
     sdk: flutter
   flutter_riverpod: ^3.5.0
   go_router: ^18.1.4
-  html: ^0.15.7
+  # Exactly 0.15.7: HtmlNestingGuard uses html/src internals (ADR-0006).
+  html: 0.15.7
   unorm_dart: ^0.3.4
 
 dev_dependencies:
