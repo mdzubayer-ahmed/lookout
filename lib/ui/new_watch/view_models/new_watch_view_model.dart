@@ -1,0 +1,201 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../data/repositories/ai_providers.dart';
+import '../../../data/repositories/ai_repository.dart';
+import '../../../domain/intent_parser.dart';
+import '../../../domain/models/enums.dart';
+import '../../../domain/models/watch_card.dart';
+import '../../../domain/models/watch_draft.dart';
+import '../../../domain/watch_draft_validator.dart';
+import '../../core/pending_draft.dart';
+
+/// What New watch shows.
+enum NewWatchPhase { idle, working, card, failed }
+
+/// The route's query: `?board=` and `?link=`.
+typedef NewWatchArgs = ({String? boardId, String? link});
+
+class NewWatchState {
+  const NewWatchState({
+    this.request = '',
+    this.link = '',
+    this.phase = NewWatchPhase.idle,
+    this.card = const WatchCard(),
+    this.editing = false,
+    this.errors = const {},
+    this.quickRulesOnly = false,
+    this.boardId,
+  });
+
+  /// The request text lives only here, in memory: it is never put on the
+  /// card, the draft or a repository (ADR-0003).
+  final String request;
+  final String link;
+  final NewWatchPhase phase;
+  final WatchCard card;
+  final bool editing;
+
+  /// One error per blank or wrong card field.
+  final Map<CardField, CardError> errors;
+  final bool quickRulesOnly;
+  final String? boardId;
+
+  bool get isBoard => boardId != null;
+  bool get working => phase == NewWatchPhase.working;
+
+  /// The card is shown after Create, or while editing.
+  bool get cardVisible =>
+      phase == NewWatchPhase.card || phase == NewWatchPhase.failed || editing;
+
+  bool get canCreate =>
+      !working && (request.trim().isNotEmpty || link.trim().isNotEmpty);
+
+  /// Next is enabled only for a valid card (SPEC 4.7).
+  bool get canNext => cardVisible && !working && errors.isEmpty;
+
+  /// Types the card may have here.
+  List<WatchType> get allowedTypes =>
+      isBoard ? WatchDraftValidator.boardTypes : WatchType.values;
+
+  NewWatchState copyWith({
+    String? request,
+    String? link,
+    NewWatchPhase? phase,
+    WatchCard? card,
+    bool? editing,
+    Map<CardField, CardError>? errors,
+    bool? quickRulesOnly,
+  }) => NewWatchState(
+    request: request ?? this.request,
+    link: link ?? this.link,
+    phase: phase ?? this.phase,
+    card: card ?? this.card,
+    editing: editing ?? this.editing,
+    errors: errors ?? this.errors,
+    quickRulesOnly: quickRulesOnly ?? this.quickRulesOnly,
+    boardId: boardId,
+  );
+}
+
+/// New watch view model (SPEC screen 3): the request, the link, the
+/// on-device cascade, and the editable watch card.
+class NewWatchViewModel extends Notifier<NewWatchState> {
+  NewWatchViewModel(this.args);
+
+  final NewWatchArgs args;
+  int _generation = 0;
+
+  @override
+  NewWatchState build() =>
+      NewWatchState(link: args.link ?? '', boardId: args.boardId);
+
+  /// The request box. At most 300 characters (SPEC 4.7).
+  void setRequest(String text) {
+    final clamped = text.runes.length > IntentParser.maxLength
+        ? String.fromCharCodes(text.runes.take(IntentParser.maxLength))
+        : text;
+    state = state.copyWith(request: clamped);
+  }
+
+  void setLink(String text) => state = state.copyWith(link: text);
+
+  /// Create watch with on-device AI: runs the cascade and fills the card.
+  Future<void> create() async {
+    if (!state.canCreate) return;
+    final id = ++_generation;
+    state = state.copyWith(phase: NewWatchPhase.working, editing: false);
+    final link = state.link.trim();
+    DraftResult result;
+    try {
+      result = await ref
+          .read(aiRepositoryProvider)
+          .draftWatch(state.request, link: link.isEmpty ? null : link);
+    } on Object {
+      result = DraftFailed(WatchCard(link: link.isEmpty ? null : link));
+    }
+    if (!ref.mounted || id != _generation) return;
+    var card = result.card;
+    // A board target is never a page watch (SPEC 3): leave it blank.
+    if (state.isBoard && !WatchDraftValidator.boardTypes.contains(card.type)) {
+      card = card.copyWith(type: () => null, conditionKind: () => null);
+    }
+    final failed = result is DraftFailed;
+    state = state.copyWith(
+      phase: failed ? NewWatchPhase.failed : NewWatchPhase.card,
+      card: card,
+      link: card.link ?? state.link,
+      editing: failed,
+      errors: WatchDraftValidator.errorsOf(card, board: state.isBoard),
+      quickRulesOnly: result is DraftFilled && result.quickRulesOnly,
+    );
+  }
+
+  /// Edit: makes the card editable in place, or read-only again.
+  void edit() {
+    final show = state.phase == NewWatchPhase.idle;
+    state = state.copyWith(
+      phase: show ? NewWatchPhase.card : null,
+      editing: !state.editing,
+      errors: WatchDraftValidator.errorsOf(state.card, board: state.isBoard),
+    );
+  }
+
+  void setType(WatchType type) {
+    final allowed = type.allowedConditions;
+    var kind = state.card.conditionKind;
+    if (kind == null || !allowed.contains(kind)) {
+      kind = allowed.length == 1 ? allowed.first : null;
+    }
+    _update(
+      state.card.copyWith(
+        type: () => type,
+        conditionKind: () => kind,
+        threshold: () =>
+            kind == ConditionKind.belowTarget ? state.card.threshold : null,
+      ),
+    );
+  }
+
+  void setTitle(String text) => _update(state.card.copyWith(title: () => text));
+
+  void setCardLink(String text) {
+    state = state.copyWith(link: text);
+    _update(state.card.copyWith(link: () => text));
+  }
+
+  void setConditionKind(ConditionKind kind) => _update(
+    state.card.copyWith(
+      conditionKind: () => kind,
+      threshold: () =>
+          kind == ConditionKind.belowTarget ? state.card.threshold : null,
+    ),
+  );
+
+  void setThreshold(double? value) =>
+      _update(state.card.copyWith(threshold: () => value));
+
+  void _update(WatchCard card) {
+    state = state.copyWith(
+      card: card,
+      errors: WatchDraftValidator.errorsOf(card, board: state.isBoard),
+    );
+  }
+
+  /// Next: hands the valid card to Confirm value. Null (nothing happens)
+  /// while the card is invalid.
+  WatchDraft? next() {
+    if (!state.canNext) return null;
+    final check = WatchDraftValidator.validate(
+      state.card,
+      board: state.isBoard,
+    );
+    if (check is! CardValid) return null;
+    ref.read(pendingDraftProvider.notifier).set(check.draft);
+    return check.draft;
+  }
+}
+
+final newWatchViewModelProvider = NotifierProvider.autoDispose
+    .family<NewWatchViewModel, NewWatchState, NewWatchArgs>(
+      NewWatchViewModel.new,
+    );
