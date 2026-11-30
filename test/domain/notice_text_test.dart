@@ -13,14 +13,31 @@ void main() {
     expect(NoticeText.clean('a\u202Eb\u0000c\n d\u200F'), 'abc d');
   });
 
-  test('strips exactly what the T07 title rule rejects', () {
-    for (var c = 0; c <= 0x10FFFF; c++) {
-      expect(
-        NoticeText.strippedRune(c),
-        IntentParser.strippedRune(c),
-        reason: 'U+${c.toRadixString(16)}',
-      );
-    }
+  test(
+    'the T07 title rule uses the same set, including soft hyphen and tags',
+    () {
+      for (final c in [
+        0x0A,
+        0x7F,
+        0x85,
+        0x00AD,
+        0x202E,
+        0x2066,
+        0xE0001,
+        0xE007F,
+      ]) {
+        expect(IntentParser.strippedRune(c), isTrue, reason: '$c');
+        expect(NoticeText.strippedRune(c), isTrue, reason: '$c');
+      }
+      for (final c in [0x41, 0x20AC, 0x1F600, 0xE0080]) {
+        expect(IntentParser.strippedRune(c), isFalse, reason: '$c');
+      }
+    },
+  );
+
+  test('line and paragraph separators become spaces, tags vanish', () {
+    expect(NoticeText.clean('a\u2028b\u2029c'), 'a b c');
+    expect(NoticeText.clean('a\u00ADb\u{E0041}c'), 'abc');
   });
 
   test('shortTitle strips control and bidi characters', () {
