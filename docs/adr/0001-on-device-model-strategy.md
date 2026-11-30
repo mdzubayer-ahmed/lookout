@@ -56,6 +56,10 @@ user's link or be empty). Invalid -> retry once with the error -> else leave the
 | App cold start (no model load) | < 1.5 s on Pixel 9a emulator |
 | APK size (release, no model) | < 40 MB |
 
+## Version-specific facts
+Package pins, engine API facts checked in the 2.8.0 sources, model pins and the lifecycle are in
+ADR-0008 (T08). The ADR-0001 tool drops `notes` (ADR-0003: no free text) and has no link field.
+
 ## Consequences
 - The app is fully usable on the TA's emulator (Tier 0 + Tier 1) and better on a real Pixel (Tier 2).
 - The model can never invent a price: it can only choose a candidate that appears in the page.
