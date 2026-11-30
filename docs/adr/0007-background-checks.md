@@ -17,7 +17,7 @@ quiet-hours rules, and a Check now button that does the same work for one watch.
 3. Pages are read only through `SourceRepository.read`, which uses `ExtractionService.analyzeReadAsync`
    (a killable isolate for large pages, ADR-0006). The runner never sees or logs page text; errors in the
    task are swallowed without printing.
-4. Budget: no new check starts after 8 minutes (injected clock); one page read has a 60 s safety timeout;
+4. Budget: no new check starts after 7.5 minutes, and one watch is cut off after 60 s (injected clock); one page read has a 60 s safety timeout;
    one failing watch never stops the others. A watch checked in the last 20 h is skipped, and a scheduled
    check has the id `<watchId>_<yyyy-MM-dd>` (UTC), so two runs on one day save one check. Check now uses
    `<watchId>_<microseconds>` and ignores the 20 h rule.

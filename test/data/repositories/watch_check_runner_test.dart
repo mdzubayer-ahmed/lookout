@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lookout/data/repositories/alert_center.dart';
 import 'package:lookout/data/repositories/watch_check_runner.dart';
@@ -56,6 +58,15 @@ Watch w(
   lastCheckedAt: last,
   lastValue: value,
 );
+
+class _HangSource implements SourceRepository {
+  @override
+  Future<SourceRead> read(Watch watch) => Completer<SourceRead>().future;
+
+  @override
+  Future<SourceResult> candidates(String url, WatchType type) =>
+      throw UnimplementedError();
+}
 
 void main() {
   // 15:00 UTC = 11:30 in St. John's; make the clock local-agnostic by using
@@ -178,7 +189,37 @@ void main() {
     expect(report.saved, 1);
   });
 
-  test('stops starting new checks after 8 minutes', () async {
+  test(
+    'the cutoff leaves room for a last slow watch (under 9 minutes)',
+    () async {
+      final r = build([w('a'), w('b'), w('c')]);
+      source.onRead = () => now = now.add(const Duration(seconds: 228));
+      final report = await r.runDaily();
+      expect(source.readIds.length, 2); // third would start at 7.6 minutes
+      expect(report.stoppedEarly, isTrue);
+    },
+  );
+
+  test('a watch that hangs is failed by the per-watch timeout', () async {
+    final checks = FakeCheckRepository();
+    final hang = _HangSource();
+    final r = WatchCheckRunner(
+      watches: FakeWatchRepository(checks: checks, watches: [w('a')]),
+      checks: checks,
+      source: hang,
+      alerts: AlertCenter(
+        settings: FakeSettingsRepository(),
+        notifications: FakeNotificationRepository(),
+        clock: () => now,
+      ),
+      clock: () => now,
+      watchTimeout: const Duration(milliseconds: 50),
+    );
+    final report = await r.runDaily();
+    expect(report.failed, 1);
+  });
+
+  test('stops starting new checks after 7.5 minutes', () async {
     final r = build([w('a'), w('b'), w('c')]);
     source.onRead = () => now = now.add(const Duration(minutes: 5));
     final report = await r.runDaily();

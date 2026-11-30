@@ -77,9 +77,10 @@ class WatchCheckRunner {
     required this.source,
     required this.alerts,
     required this.clock,
-    this.startCutoff = const Duration(minutes: 8),
+    this.startCutoff = const Duration(minutes: 7, seconds: 30),
     this.dueAfter = const Duration(hours: 20),
     this.readTimeout = const Duration(seconds: 25),
+    this.watchTimeout = const Duration(seconds: 60),
   });
 
   final WatchRepository watches;
@@ -96,6 +97,11 @@ class WatchCheckRunner {
 
   /// Safety net around one page read.
   final Duration readTimeout;
+
+  /// Safety net around every step of one watch (reads of the watch, the page
+  /// read and the saves). With [startCutoff] it keeps a run under about
+  /// 8.5 minutes.
+  final Duration watchTimeout;
 
   /// Checks every due watch, then stops starting new ones at the cutoff. One
   /// failing watch never stops the others.
@@ -163,7 +169,7 @@ class WatchCheckRunner {
 
   Future<CheckOutcome> _guarded(Watch watch, {required bool daily}) async {
     try {
-      return await _check(watch, daily: daily);
+      return await _check(watch, daily: daily).timeout(watchTimeout);
     } on Object {
       // Repository or source trouble: this watch fails, the run goes on.
       return const CheckFailed(SourceFailure.network);
