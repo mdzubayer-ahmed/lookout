@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lookout/domain/alert_policy.dart';
 import 'package:lookout/domain/board_alert_policy.dart';
+import 'package:lookout/domain/intent_parser.dart';
 import 'package:lookout/domain/models/alert_notice.dart';
 import 'package:lookout/domain/notice_text.dart';
 import 'package:lookout/domain/short_title.dart';
@@ -10,6 +11,16 @@ void main() {
 
   test('clean strips control and bidi characters and collapses spaces', () {
     expect(NoticeText.clean('a\u202Eb\u0000c\n d\u200F'), 'abc d');
+  });
+
+  test('strips exactly what the T07 title rule rejects', () {
+    for (var c = 0; c <= 0x10FFFF; c++) {
+      expect(
+        NoticeText.strippedRune(c),
+        IntentParser.strippedRune(c),
+        reason: 'U+${c.toRadixString(16)}',
+      );
+    }
   });
 
   test('shortTitle strips control and bidi characters', () {
