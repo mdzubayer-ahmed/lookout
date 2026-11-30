@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../checks/alert_center.dart';
-import '../checks/watch_check_runner.dart';
+import './alert_center.dart';
+import './watch_check_runner.dart';
 import '../services/extraction_service.dart';
 import '../services/page_fetch_service.dart';
 import 'fake_notification_repository.dart';

@@ -1,7 +1,7 @@
 import 'package:characters/characters.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../data/checks/watch_check_runner.dart';
+import '../../../data/repositories/watch_check_runner.dart';
 import '../../../data/repositories/check_runner_providers.dart';
 import '../../../data/repositories/repository_providers.dart';
 import '../../../data/repositories/watch_repository.dart';

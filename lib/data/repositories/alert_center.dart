@@ -1,7 +1,7 @@
 import '../../domain/alert_policy.dart';
 import '../../domain/models/alert_notice.dart';
-import '../repositories/notification_repository.dart';
-import '../repositories/settings_repository.dart';
+import './notification_repository.dart';
+import './settings_repository.dart';
 
 /// What happened to a notice.
 sealed class AlertDelivery {

@@ -50,7 +50,7 @@ candidates using the old title/value; if confidence is low the watch becomes **N
 user confirms again.
 
 **3. Daily checks and alerts (core 3).** `BackgroundService` registers one periodic WorkManager task
-(~24 h, network required, battery not low). The top-level dispatcher initialises Firebase and runs
+(~24 h, network required, battery not low). The top-level dispatcher builds its own `ProviderContainer` (Firebase from T12) and runs
 `WatchCheckRunner` with a time budget: fetch -> extract by locator -> verify -> write check -> evaluate
 `AlertPolicy` -> notify. The background path never loads the LLM (memory and time budget); a lost value
 becomes Needs attention instead. Notification payloads deep-link with go_router (`/watches/:id`,

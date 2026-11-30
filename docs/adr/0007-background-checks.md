@@ -26,6 +26,7 @@ quiet-hours rules, and a Check now button that does the same work for one watch.
 6. Alerts: `AlertPolicy` (pure) decides, `AlertCenter` applies Repeat alert after (default 3 days),
    the board target-day key, notification permission and quiet hours (default 22:00 to 08:00 local).
    Last-alert times are in `SettingsRepository` on `SharedPreferencesAsync`, which reads from disk on every call,
+   `WatchCheckRunner`, `AlertCenter` and `firstValue` live in `lib/data/repositories/` (orchestration over repositories; no separate `checks/` folder).
    so the app and the background isolate agree. Nothing goes to Firestore.
 7. Held alerts (owner decision D18): an alert raised in quiet hours is scheduled with
    `flutter_local_notifications` `zonedSchedule` at the end of quiet hours, in UTC,

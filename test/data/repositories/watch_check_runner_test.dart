@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lookout/data/checks/alert_center.dart';
-import 'package:lookout/data/checks/watch_check_runner.dart';
+import 'package:lookout/data/repositories/alert_center.dart';
+import 'package:lookout/data/repositories/watch_check_runner.dart';
 import 'package:lookout/data/repositories/fake_check_repository.dart';
 import 'package:lookout/data/repositories/fake_notification_repository.dart';
 import 'package:lookout/data/repositories/fake_settings_repository.dart';

@@ -4,9 +4,9 @@ import '../../domain/models/check.dart';
 import '../../domain/models/enums.dart';
 import '../../domain/models/source_read.dart';
 import '../../domain/models/watch.dart';
-import '../repositories/check_repository.dart';
-import '../repositories/source_repository.dart';
-import '../repositories/watch_repository.dart';
+import './check_repository.dart';
+import './source_repository.dart';
+import './watch_repository.dart';
 import 'alert_center.dart';
 import 'first_value.dart';
 
