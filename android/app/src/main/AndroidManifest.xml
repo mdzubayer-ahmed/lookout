@@ -1,4 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Release builds need it: page reads and the one-time model download (ADR-0003). -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Wi-Fi only model download check (D26, connectivity_plus). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <application
         android:label="lookout"
         android:name="${applicationName}"
