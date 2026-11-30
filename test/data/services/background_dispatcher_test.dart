@@ -29,6 +29,22 @@ void main() {
     );
   });
 
+  test('the boards run after the watches with the run start time', () async {
+    final starts = <DateTime>[];
+    final at = DateTime.utc(2026, 11, 29, 15);
+    await runDailyTask(
+      () async => ProviderContainer(
+        overrides: [
+          clockProvider.overrideWithValue(() => at),
+          boardDailyRunProvider.overrideWithValue((started) async {
+            starts.add(started);
+          }),
+        ],
+      ),
+    );
+    expect(starts, [at]);
+  });
+
   test('a container that cannot be built still returns true', () async {
     expect(
       await runDailyTask(() async => throw StateError('no prefs')),

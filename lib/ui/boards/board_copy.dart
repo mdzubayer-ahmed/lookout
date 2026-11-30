@@ -35,6 +35,7 @@ abstract final class BoardCopy {
   static const ownerNote =
       'Owner only: add targets, remove members, delete bad checks';
   static const addTarget = '+ Add target';
+  static const couldNotRead = 'Could not read the value today.';
   static const noTargetsOwner = 'No targets yet. Tap + Add target.';
   static const noTargetsMember = 'The owner has not added targets yet.';
   static const notMember = 'You are not a member of this board.';

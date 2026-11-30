@@ -2,11 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/models/board_check.dart';
 import '../../domain/models/board_target.dart';
+import '../../domain/models/source_read.dart';
 import '../services/share_service.dart';
 import 'board_repository.dart';
+import 'check_runner_providers.dart';
 import 'fake_board_repository.dart';
-import 'sample_boards.dart';
 import 'repository_providers.dart';
+import 'sample_boards.dart';
 
 /// The one in-memory board store every fake account shares, seeded once
 /// with SPEC section 6: the demo account ([SampleBoards.demoUid]) owns
@@ -50,19 +52,26 @@ typedef BoardValueReader = Future<BoardReading> Function(
   List<BoardCheck> checks,
 );
 
-/// Until the watch engine (T06 SourceRepository.read) is wired for boards,
-/// "Add my check" records the fake source's value: the latest value members
-/// saw, or "not on sale" when there is none.
+/// The target's value could not be read today (the page changed, or the
+/// network failed). Nothing is saved.
+class BoardValueLost implements Exception {
+  const BoardValueLost();
+
+  @override
+  String toString() => 'BoardValueLost';
+}
+
+/// "Add my check" reads the target with the member's own phone, through
+/// [SourceRepository.read] and the same source as the daily run (SPEC 4.4): no other member's value is used.
+/// Throws [BoardValueLost] when it cannot be read.
 final boardValueReaderProvider = Provider<BoardValueReader>(
   (ref) => (target, checks) async {
-    final valued = [
-      for (final c in checks)
-        if (c.value != null) c,
-    ];
-    if (valued.isEmpty) return (value: null, inStock: false);
-    final latest = valued.reduce(
-      (a, b) => b.checkedAt.isAfter(a.checkedAt) ? b : a,
-    );
-    return (value: latest.value, inStock: true);
+    final read = await ref.read(runnerSourceProvider).read(target.asWatch());
+    switch (read) {
+      case ValueRead(:final value, :final inStock):
+        return (value: value, inStock: inStock ?? value != null);
+      case ValueLost():
+        throw const BoardValueLost();
+    }
   },
 );

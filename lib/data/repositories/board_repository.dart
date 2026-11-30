@@ -1,4 +1,6 @@
 import '../../domain/models/board.dart';
+import '../../domain/models/candidate.dart';
+import '../../domain/models/watch_draft.dart';
 import '../../domain/models/board_check.dart';
 import '../../domain/models/board_counts.dart';
 import '../../domain/models/board_target.dart';
@@ -32,7 +34,7 @@ class BoardRepositoryException implements Exception {
 /// The signed-in user's shared boards (PLAN Slice 8). Fake in
 /// fake_board_repository.dart; the Firestore one arrives with T12. Owner-only
 /// operations throw [BoardError.notOwner] for anyone else (Firestore rules
-/// enforce the same in T13). `addTarget` arrives after T06 merges.
+/// enforce the same in T13).
 abstract class BoardRepository {
   /// Boards the user is a member of, newest first; emits on every change.
   Stream<List<Board>> myBoards();
@@ -58,6 +60,15 @@ abstract class BoardRepository {
 
   Stream<List<BoardTarget>> targets(String boardId);
 
+  /// Owner only ([BoardError.notOwner] otherwise). Stores the card and the
+  /// confirmed candidate's source and locator as a target (never a page
+  /// watch) and returns its id. Page text of the candidate is not stored.
+  Future<String> addTarget(
+    String boardId,
+    WatchDraft draft,
+    Candidate candidate,
+  );
+
   /// Owner only. Removes the target's checks with it.
   Future<void> removeTarget(String boardId, String targetId);
 
@@ -81,6 +92,7 @@ abstract class BoardRepository {
   /// Owner only.
   Future<void> deleteCheck(String boardId, String targetId, String checkId);
 
-  /// Computed from the member and target records.
+  /// Computed from the member and target records. [myBoards] emits again
+  /// whenever a member or a target changes, so callers re-read this then.
   Future<BoardCounts> counts(String boardId);
 }

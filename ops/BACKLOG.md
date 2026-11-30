@@ -18,7 +18,7 @@ state is in `ops/state:STATE.md`.
 | T08 | feature/on-device-llm | todo | T07 | on-device-ai-engineer, performance-engineer |
 | T09 | feature/daily-checks | done | T05, T06 | flutter-developer, performance-engineer |
 | T10 | feature/boards | done | T05 | flutter-developer |
-| T10b | feature/board-targets | todo | T06, T07, T09 | flutter-developer, security-specialist |
+| T10b | feature/board-targets | done | T06, T07, T09 | flutter-developer, security-specialist |
 | T11 | feature/settings | done | T08, T09 | flutter-developer, security-specialist |
 | T12 | feature/firebase | blocked:H3,H6 | T10, T11 | firebase-engineer |
 | T13 | feature/rules | done | T01 (tests), T12 (deploy, H7) | firebase-engineer, security-specialist |

@@ -85,6 +85,10 @@ class _ConfirmValueScreenState extends ConsumerState<ConfirmValueScreen> {
             context,
           ).showSnackBar(const SnackBar(content: Text(ConfirmCopy.watchSaved)));
           context.go(Routes.watches);
+        } else if (next.mode == ConfirmMode.board) {
+          // The target is saved: show it on its board, not the New target
+          // form underneath.
+          context.go(Routes.board(widget.boardId!));
         } else {
           _back();
         }

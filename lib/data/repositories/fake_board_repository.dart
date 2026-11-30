@@ -1,12 +1,17 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:characters/characters.dart';
+
 import '../../domain/display_name.dart';
 import '../../domain/join_code.dart';
 import '../../domain/models/board.dart';
 import '../../domain/models/board_check.dart';
 import '../../domain/models/board_counts.dart';
 import '../../domain/models/board_target.dart';
+import '../../domain/models/candidate.dart';
+import '../../domain/models/enums.dart';
+import '../../domain/models/watch_draft.dart';
 import '../../domain/models/member.dart';
 import 'board_repository.dart';
 import 'sample_boards.dart';
@@ -266,6 +271,36 @@ class FakeBoardRepository implements BoardRepository {
           ]
         : const [],
   );
+
+  @override
+  Future<String> addTarget(
+    String boardId,
+    WatchDraft draft,
+    Candidate candidate,
+  ) async {
+    _asOwner(boardId);
+    if (draft.type == WatchType.page) {
+      throw ArgumentError.value(draft.type, 'draft', 'not a page watch');
+    }
+    final title = draft.title.trim();
+    if (title.isEmpty || title.characters.length > 80) {
+      throw ArgumentError.value(draft.title, 'draft', 'title is 1-80 chars');
+    }
+    final target = BoardTarget(
+      id: 't-new-${data.nextId++}',
+      boardId: boardId,
+      title: title,
+      type: draft.type,
+      sourceUrl: draft.sourceUrl,
+      sourceKind: candidate.sourceKind,
+      locator: candidate.locator,
+      condition: draft.condition,
+      createdAt: _clock(),
+    );
+    data.targets.add(target);
+    data.notify();
+    return target.id;
+  }
 
   @override
   Future<void> removeTarget(String boardId, String targetId) async {

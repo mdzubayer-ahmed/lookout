@@ -37,8 +37,7 @@ abstract final class ConfirmCopy {
   static const tooSlow = 'The page took too long.';
   static const tooLarge = 'The page is too large.';
 
-  /// Shown until the boards slice wires `?board=`.
-  static const boardsLater = 'Adding board targets is not available yet.';
+  /// No draft is waiting (a stale link to Confirm value).
   static const nothingToConfirm = 'There is no watch to confirm.';
 
   static String question(WatchType type) => switch (type) {
