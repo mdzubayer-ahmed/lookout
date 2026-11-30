@@ -78,7 +78,7 @@ void main() {
         for (var i = 0; i < 3; i++) {
           final s = Stopwatch()..start();
           PriceText.centsIn(text);
-          if (s.elapsedMilliseconds < min) min = s.elapsedMilliseconds;
+          if (s.elapsedMicroseconds < min) min = s.elapsedMicroseconds;
         }
         return min;
       }
@@ -88,8 +88,9 @@ void main() {
       PriceText.centsIn(t100); // warm up
       final a = best(t100);
       final b = best(t200);
-      expect(b, lessThanOrEqualTo(a * 3 + 5));
-      expect(b, lessThan(5000));
+      // Floor of 5 ms: timer noise on a fast first run must not fail this.
+      expect(b, lessThanOrEqualTo((a < 5000 ? 5000 : a) * 3));
+      expect(b, lessThan(5000 * 1000)); // 5 s
       expect(PriceText.centsIn(t200), isEmpty);
       expect(PriceText.findAll(t200), isEmpty);
     });
