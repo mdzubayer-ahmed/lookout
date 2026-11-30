@@ -33,6 +33,7 @@ final llmServiceProvider = Provider<LlmService>((ref) {
       http: IoModelHttp(),
       directory: modelBaseDirectory,
       isOnWifi: isOnUnmeteredNetwork,
+      wifiChanges: unmeteredNetworkChanges,
     ),
     engine: FlutterEdgeEngine(abi: catalog.abi),
     // Tier, ms and outcome only (ADR-0003); not printed in release.

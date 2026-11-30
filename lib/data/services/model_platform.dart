@@ -18,3 +18,11 @@ Future<bool> isOnUnmeteredNetwork() async {
     return false;
   }
 }
+
+/// true while on Wi-Fi or Ethernet, false when the phone leaves them.
+Stream<bool> unmeteredNetworkChanges() =>
+    Connectivity().onConnectivityChanged.map(
+      (kinds) =>
+          kinds.contains(ConnectivityResult.wifi) ||
+          kinds.contains(ConnectivityResult.ethernet),
+    );

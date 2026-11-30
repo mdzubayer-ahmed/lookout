@@ -117,6 +117,7 @@ class ModelDownloader {
     Future<String> Function(String path)? hasher,
     bool? allowUnpinned,
     bool Function(String host)? allowedHost,
+    this._wifiChanges,
   }) : _allowedHost = allowedHost ?? isModelHost,
        _hasher = hasher ?? _isolateSha256,
        allowUnpinned = allowUnpinned ?? !kReleaseMode;
@@ -134,6 +135,10 @@ class ModelDownloader {
   static const _maxRedirects = 5;
 
   final bool Function(String host) _allowedHost;
+
+  /// true/false as the phone joins or leaves Wi-Fi. With Wi-Fi only on, a
+  /// false stops the transfer and keeps the `.part` file for a resume.
+  final Stream<bool> Function()? _wifiChanges;
 
   /// Hosts a model download may touch, on every hop: huggingface.co and its
   /// CDNs (LFS `cdn-lfs*.huggingface.co` / `cdn-lfs*.hf.co`, Xet
@@ -230,30 +235,49 @@ class ModelDownloader {
       onProgress(p);
     }
 
-    report(0);
-    for (final f in files) {
-      final path = _path(dir, f);
-      if (await _recordedHash(path, f) != null) {
+    final guard = _WifiGuard();
+    StreamSubscription<bool>? wifiSub;
+    if (wifiOnly) {
+      try {
+        wifiSub = _wifiChanges?.call().listen((onWifi) {
+          if (!onWifi) guard.lose();
+        }, onError: (Object _) => guard.lose());
+      } on Object {
+        return (result: DownloadResult.needsWifi, pinReport: null);
+      }
+    }
+    try {
+      report(0);
+      for (final f in files) {
+        if (guard.lost) {
+          return (result: DownloadResult.needsWifi, pinReport: null);
+        }
+        final path = _path(dir, f);
+        if (await _recordedHash(path, f) != null) {
+          doneBefore += f.sizeBytes;
+          report(0);
+          continue;
+        }
+        final result = await _downloadOne(f, path, report, guard);
+        if (result != DownloadResult.ready) {
+          return (result: result, pinReport: null);
+        }
         doneBefore += f.sizeBytes;
         report(0);
-        continue;
       }
-      final result = await _downloadOne(f, path, report);
-      if (result != DownloadResult.ready) {
-        return (result: result, pinReport: null);
-      }
-      doneBefore += f.sizeBytes;
-      report(0);
+      onProgress?.call(1);
+      final local = await inspect(files);
+      return (result: DownloadResult.ready, pinReport: local.pinReport);
+    } finally {
+      await wifiSub?.cancel();
     }
-    onProgress?.call(1);
-    final local = await inspect(files);
-    return (result: DownloadResult.ready, pinReport: local.pinReport);
   }
 
   Future<DownloadResult> _downloadOne(
     ModelFile f,
     String path,
     void Function(int) report,
+    _WifiGuard guard,
   ) async {
     if (!f.isPinned && !allowUnpinned) return DownloadResult.checksum;
     final part = File('$path.part');
@@ -282,6 +306,11 @@ class ModelDownloader {
           return DownloadResult.network;
         }
         response = await _http.get(url, from: have);
+        guard.response = response;
+        if (guard.lost) {
+          response.cancel();
+          return DownloadResult.needsWifi;
+        }
         final code = response.statusCode;
         if (code == 301 ||
             code == 302 ||
@@ -320,6 +349,8 @@ class ModelDownloader {
       var tooBig = false;
       try {
         await for (final chunk in r.body) {
+          // Left Wi-Fi: stop before writing, the part file stays valid.
+          if (guard.lost) break;
           written += chunk.length;
           if (written > cap) {
             tooBig = true;
@@ -336,14 +367,16 @@ class ModelDownloader {
         await _delete(part);
         return DownloadResult.checksum;
       }
+      if (guard.lost) return DownloadResult.needsWifi;
       return await _finish(f, path, part);
     } on FileSystemException {
       response?.cancel();
       return DownloadResult.storage;
     } on Object {
-      // Network error or timeout: the part file stays for a resume.
+      // Network error or timeout (or the cancel after leaving Wi-Fi): the
+      // part file stays for a resume.
       response?.cancel();
-      return DownloadResult.network;
+      return guard.lost ? DownloadResult.needsWifi : DownloadResult.network;
     }
   }
 
@@ -401,6 +434,18 @@ class ModelDownloader {
     }
     input.close();
     return out.value.toString();
+  }
+}
+
+/// Set when the phone leaves Wi-Fi during a Wi-Fi only download; cancels
+/// the open response so a stalled transfer ends too.
+class _WifiGuard {
+  bool lost = false;
+  ModelHttpResponse? response;
+
+  void lose() {
+    lost = true;
+    response?.cancel();
   }
 }
 

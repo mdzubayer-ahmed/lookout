@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -241,4 +242,66 @@ void main() {
       },
     );
   });
+
+  test(
+    'leaving Wi-Fi mid-download stops it, keeps the part, resumes later',
+    () async {
+      final wifi = StreamController<bool>.broadcast();
+      addTearDown(wifi.close);
+      final f = _file(sha: sha256Hex(_bytes));
+      final d = ModelDownloader(
+        http: http,
+        directory: () async => tmp,
+        isOnWifi: () async => true,
+        hasher: (p) async => ModelDownloader.sha256OfFileSync(p),
+        allowedHost: (h) => h == 'models.example',
+        wifiChanges: () => wifi.stream,
+      );
+      var sent = false;
+      final r = await d.download(
+        [f],
+        wifiOnly: true,
+        onProgress: (p) {
+          if (p > 0.2 && !sent) {
+            sent = true;
+            wifi.add(false);
+          }
+        },
+      );
+      expect(r.result, DownloadResult.needsWifi);
+      final part = File('${tmp.path}/models/m.task.part');
+      expect(part.existsSync(), isTrue);
+      final kept = part.lengthSync();
+      expect(kept, inInclusiveRange(1, _bytes.length - 1));
+      expect(part.readAsBytesSync(), _bytes.sublist(0, kept));
+      expect(onDisk('m.task').existsSync(), isFalse);
+
+      // Back on Wi-Fi: resumes from the kept offset and verifies.
+      final again = await d.download([f], wifiOnly: true);
+      expect(again.result, DownloadResult.ready);
+      expect(http.requests.last.from, kept);
+    },
+  );
+
+  test(
+    'without Wi-Fi only, leaving Wi-Fi does not stop the download',
+    () async {
+      final wifi = StreamController<bool>.broadcast();
+      addTearDown(wifi.close);
+      final d = ModelDownloader(
+        http: http,
+        directory: () async => tmp,
+        isOnWifi: () async => false,
+        hasher: (p) async => ModelDownloader.sha256OfFileSync(p),
+        allowedHost: (h) => h == 'models.example',
+        wifiChanges: () => wifi.stream,
+      );
+      final r = await d.download(
+        [_file(sha: sha256Hex(_bytes))],
+        wifiOnly: false,
+        onProgress: (_) => wifi.add(false),
+      );
+      expect(r.result, DownloadResult.ready);
+    },
+  );
 }
