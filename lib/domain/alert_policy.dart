@@ -35,15 +35,16 @@ abstract final class AlertPolicy {
     final c = watch.condition;
     String? reason;
     String? headline;
+    final deal = DealScore.from(history, now);
     switch (c.kind) {
       case ConditionKind.belowTarget:
         final v = latest.value;
         final t = c.threshold;
         if (v != null && t != null && v <= t) {
-          reason = DealScore.from(history, now).notificationReason(target: t);
+          reason = deal.notificationReason(target: t);
         }
       case ConditionKind.goodDeal:
-        reason = DealScore.from(history, now).notificationReason();
+        reason = deal.notificationReason();
       case ConditionKind.backInStock:
         if (previous != null && _on(previous) == false && _on(latest) == true) {
           reason = 'Back in stock';
@@ -61,6 +62,11 @@ abstract final class AlertPolicy {
           reason = 'The page you watch has changed';
           headline = 'page changed';
         }
+    }
+    // Price and tickets watches always also alert on a good deal (SPEC 4.1);
+    // the deal reason wins over the condition's own text.
+    if (watch.type == WatchType.price || watch.type == WatchType.tickets) {
+      if (deal.isGoodDeal) reason = deal.notificationReason() ?? reason;
     }
     if (reason == null) return null;
     final v = latest.value;

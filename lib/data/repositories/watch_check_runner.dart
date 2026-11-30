@@ -79,7 +79,7 @@ class WatchCheckRunner {
     required this.clock,
     this.startCutoff = const Duration(minutes: 8),
     this.dueAfter = const Duration(hours: 20),
-    this.readTimeout = const Duration(seconds: 60),
+    this.readTimeout = const Duration(seconds: 25),
   });
 
   final WatchRepository watches;
@@ -105,10 +105,20 @@ class WatchCheckRunner {
     var stopped = false;
     final List<Watch> all;
     try {
-      all = await firstValue(watches.watchAll());
+      all = [...await _first(watches.watchAll())];
     } on Object {
       return const RunReport();
     }
+    // Longest-unchecked first (never checked at the front), so the watches at
+    // the tail are not starved when the time budget runs out.
+    all.sort((a, b) {
+      final x = a.lastCheckedAt, y = b.lastCheckedAt;
+      if (x == null && y == null) return 0;
+      if (x == null) return -1;
+      if (y == null) return 1;
+      return x.compareTo(y);
+    });
+    await alerts.pruneAlertKeys(started.subtract(const Duration(days: 30)));
     for (final watch in all) {
       if (clock().difference(started) >= startCutoff) {
         stopped = true;
@@ -139,13 +149,17 @@ class WatchCheckRunner {
   Future<CheckOutcome> checkNow(String watchId) async {
     final Watch? watch;
     try {
-      watch = await firstValue(watches.watchOne(watchId));
+      watch = await _first(watches.watchOne(watchId));
     } on Object {
       return const CheckFailed(SourceFailure.network);
     }
     if (watch == null) return const CheckSkipped(SkipReason.missing);
     return _guarded(watch, daily: false);
   }
+
+  /// First value of a repository stream; never waits forever.
+  Future<T> _first<T>(Stream<T> s) =>
+      firstValue(s).timeout(const Duration(seconds: 15));
 
   Future<CheckOutcome> _guarded(Watch watch, {required bool daily}) async {
     try {
@@ -156,8 +170,12 @@ class WatchCheckRunner {
     }
   }
 
-  Future<CheckOutcome> _check(Watch watch, {required bool daily}) async {
+  Future<CheckOutcome> _check(Watch snapshot, {required bool daily}) async {
     final now = clock();
+    // The watch may have changed since the run started: use its state now.
+    final current = await _first(watches.watchOne(snapshot.id));
+    if (current == null) return const CheckSkipped(SkipReason.missing);
+    final watch = current;
     if (daily) {
       if (watch.status == WatchStatus.paused) {
         return const CheckSkipped(SkipReason.paused);
@@ -185,8 +203,12 @@ class WatchCheckRunner {
     if (reason.isTransient) return CheckFailed(reason);
     // Notice only on the transition into Needs attention (SPEC 4.5).
     if (watch.status == WatchStatus.active) {
+      try {
+        await alerts.deliver(AlertPolicy.needsAttention(watch));
+      } on Object {
+        // The status change below must still happen.
+      }
       await watches.setStatus(watch.id, WatchStatus.needsAttention);
-      await alerts.deliver(AlertPolicy.needsAttention(watch));
     }
     return CheckLost(reason);
   }
@@ -197,7 +219,13 @@ class WatchCheckRunner {
     DateTime now, {
     required bool daily,
   }) async {
-    final earlier = await firstValue(
+    // Deleted (or paused by a daily run) while the page was being read?
+    final still = await _first(watches.watchOne(watch.id));
+    if (still == null) return const CheckSkipped(SkipReason.missing);
+    if (daily && still.status == WatchStatus.paused) {
+      return const CheckSkipped(SkipReason.paused);
+    }
+    final earlier = await _first(
       checks.forWatch(watch.id, since: DateTime.utc(2000)),
     );
     final id = daily
@@ -229,7 +257,14 @@ class WatchCheckRunner {
       history: [...earlier, check],
       now: now,
     );
-    final delivery = notice == null ? null : await alerts.deliver(notice);
+    AlertDelivery? delivery;
+    if (notice != null) {
+      try {
+        delivery = await alerts.deliver(notice);
+      } on Object {
+        // The check is saved; a failed notification must not undo it.
+      }
+    }
     return CheckSaved(check, delivery);
   }
 }

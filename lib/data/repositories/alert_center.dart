@@ -43,6 +43,10 @@ class AlertCenter {
   Future<bool> alreadyAlerted(String dedupeKey) async =>
       await settings.lastAlertAt(dedupeKey) != null;
 
+  /// Forgets last-alert times older than [before].
+  Future<void> pruneAlertKeys(DateTime before) =>
+      settings.pruneAlertKeys(before);
+
   Future<AlertDelivery> deliver(AlertNotice notice) async {
     final now = clock();
     final prefs = await settings.alertSettings();
