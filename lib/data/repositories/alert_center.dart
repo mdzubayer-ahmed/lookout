@@ -47,7 +47,18 @@ class AlertCenter {
   Future<void> pruneAlertKeys(DateTime before) =>
       settings.pruneAlertKeys(before);
 
-  Future<AlertDelivery> deliver(AlertNotice notice) async {
+  Future<void> _tail = Future.value();
+
+  /// One notice at a time, so two overlapping runs (Board details opening
+  /// during the daily run) cannot both pass the dedupe check and show the
+  /// same alert twice.
+  Future<AlertDelivery> deliver(AlertNotice notice) {
+    final run = _tail.then((_) => _deliver(notice));
+    _tail = run.then((_) {}, onError: (Object _) {});
+    return run;
+  }
+
+  Future<AlertDelivery> _deliver(AlertNotice notice) async {
     final now = clock();
     final prefs = await settings.alertSettings();
     final dedupe = notice.dedupeKey;

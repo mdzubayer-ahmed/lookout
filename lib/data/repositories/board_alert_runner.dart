@@ -15,26 +15,40 @@ class BoardAlertRunner {
     required this.alerts,
     required this.clock,
     this.window = const Duration(days: 60),
+    this.startCutoff = const Duration(minutes: 7, seconds: 30),
+    this.readTimeout = const Duration(seconds: 15),
   });
 
   final BoardRepository boards;
   final AlertCenter alerts;
   final DateTime Function() clock;
 
+  /// No new board starts this long after the daily run began.
+  final Duration startCutoff;
+
+  /// Safety net around each repository read.
+  final Duration readTimeout;
+
+  Future<T> _first<T>(Stream<T> s) => firstValue(s).timeout(readTimeout);
+
   /// How far back checks are loaded (the deal history window, SPEC 4.3).
   final Duration window;
 
   /// Every board the member is on. Returns the number of notices raised
   /// (shown or held). One failing board never stops the others.
-  Future<int> runAll() async {
+  ///
+  /// [started] is when the daily run began: no new board starts once
+  /// [startCutoff] has passed since then.
+  Future<int> runAll({DateTime? started}) async {
     final List<String> ids;
     try {
-      ids = [for (final b in await firstValue(boards.myBoards())) b.id];
+      ids = [for (final b in await _first(boards.myBoards())) b.id];
     } on Object {
       return 0;
     }
     var raised = 0;
     for (final id in ids) {
+      if (started != null && clock().difference(started) >= startCutoff) break;
       raised += await evaluateBoard(id);
     }
     return raised;
@@ -44,13 +58,13 @@ class BoardAlertRunner {
   Future<int> evaluateBoard(String boardId) async {
     var raised = 0;
     try {
-      final board = await firstValue(boards.board(boardId));
+      final board = await _first(boards.board(boardId));
       if (board == null) return 0;
       final now = clock();
       final today = BoardCheck.dayOf(now);
-      final targets = await firstValue(boards.targets(boardId));
+      final targets = await _first(boards.targets(boardId));
       for (final t in targets) {
-        final checks = await firstValue(
+        final checks = await _first(
           boards.checks(boardId, t.id, since: now.subtract(window)),
         );
         final done = <String>{};

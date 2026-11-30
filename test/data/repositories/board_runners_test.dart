@@ -221,6 +221,13 @@ void main() {
       expect(notifications.scheduled, hasLength(1));
     });
 
+    test('no board starts after the shared cutoff', () async {
+      twoMembers('t1', DateTime.utc(2026, 11, 29, 9));
+      final started = now.subtract(const Duration(minutes: 8));
+      expect(await alertRunner().runAll(started: started), 0);
+      expect(notifications.shown, isEmpty);
+    });
+
     test('a member with no check of their own still gets the alert', () async {
       twoMembers('t1', DateTime.utc(2026, 11, 29, 9));
       expect(data.checks.where((c) => c.uid == 'me'), isEmpty);
