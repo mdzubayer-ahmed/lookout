@@ -16,7 +16,7 @@ state is in `ops/state:STATE.md`.
 | T06 | feature/watch-engine | done | T04 | flutter-developer, security-specialist |
 | T07 | feature/new-watch-ai | done | T06 | on-device-ai-engineer, flutter-developer |
 | T08 | feature/on-device-llm | todo | T07 | on-device-ai-engineer, performance-engineer |
-| T09 | feature/daily-checks | todo | T05, T06 | flutter-developer, performance-engineer |
+| T09 | feature/daily-checks | done | T05, T06 | flutter-developer, performance-engineer |
 | T10 | feature/boards | done | T05 | flutter-developer |
 | T10b | feature/board-targets | todo | T06, T07, T09 | flutter-developer, security-specialist |
 | T11 | feature/settings | todo | T08, T09 | flutter-developer, security-specialist |
