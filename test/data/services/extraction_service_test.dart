@@ -847,4 +847,128 @@ void main() {
       expect(HtmlNestingGuard.cut(links), links);
     });
   });
+
+  group('tokenizer parity: desync heads cannot hide markup (B1)', () {
+    int depthOf(Node root) {
+      var deepest = 0;
+      final stack = <(Node, int)>[(root, 0)];
+      while (stack.isNotEmpty) {
+        final (n, d) = stack.removeLast();
+        if (d > deepest) deepest = d;
+        for (final c in n.nodes) {
+          stack.add((c, d + 1));
+        }
+      }
+      return deepest;
+    }
+
+    int nodesOf(Node root) {
+      var nodes = 0;
+      final stack = <Node>[root];
+      while (stack.isNotEmpty) {
+        final n = stack.removeLast();
+        nodes++;
+        stack.addAll(n.nodes);
+      }
+      return nodes;
+    }
+
+    final heads = {
+      'script double-escaped': '<script><!--<script></script><!--</script>',
+      'end tag + non-letter is a bogus comment': '</ <!-- >',
+      'svg foreignObject script': '<svg><foreignObject><script>"<!--"</script>',
+      'svg desc style': '<svg><desc><style>"<!--"</style>',
+      'math mtext style': '<math><mtext><style>"<!--"</style>',
+      'math mi script': '<math><mi><script>"<!--"</script>',
+    };
+    heads.forEach((name, head) {
+      test('$name then 3000 <div>', () {
+        final html = '$head${'<div>' * 3000}-->';
+        final cut = HtmlNestingGuard.cut(html);
+        expect(cut.length, lessThan(html.length));
+        expect(depthOf(html_parser.parse(cut)), lessThanOrEqualTo(260));
+        expect(depthOf(HtmlNestingGuard.parse(html)), lessThanOrEqualTo(260));
+      });
+    });
+
+    test('an 18 KB amplification payload behind a desync head is bounded', () {
+      final b = StringBuffer(
+        '<script><!--<script></script><!--</script><a><p>',
+      );
+      for (var k = 0; k < 300; k++) {
+        b.write('<b c=$k>');
+      }
+      b.write('</p>${'<p>x</p>' * 2000}');
+      final html = b.toString();
+      expect(html.length, lessThan(20 * 1024));
+      final s = Stopwatch()..start();
+      final doc = HtmlNestingGuard.parse(html);
+      expect(nodesOf(doc), lessThan(60000)); // was 600,600
+      expect(depthOf(doc), lessThanOrEqualTo(260));
+      expect(
+        nodesOf(html_parser.parse(HtmlNestingGuard.cut(html))),
+        lessThan(60000),
+      );
+      expect(s.elapsedMilliseconds, lessThan(3000));
+    });
+
+    test('offsets stay right after emoji, CRLF and neutralised tags', () {
+      final html =
+          '<p>😀\r\n${'<b u=1>' * 20}x${'</b>' * 20}</p><div>end</div>';
+      final cut = HtmlNestingGuard.cut(html);
+      expect(cut, contains('<div>end</div>'));
+      expect(cut, startsWith('<p>😀\r\n'));
+    });
+  });
+
+  group('formatting cap neutralises instead of cutting (store pages)', () {
+    String grid(int n) {
+      final b = StringBuffer('<html><body><ul>');
+      for (var k = 0; k < n; k++) {
+        b.write(
+          '<li class="card"><i class="icon icon-star-$k"></i>'
+          '<strong class="title">Item $k</strong>'
+          '<s data-sku="$k">20.99</s> <b class="price" data-sku="$k">10.99</b>'
+          '</li>',
+        );
+      }
+      b.write('</ul>');
+      return b.toString();
+    }
+
+    test('a well-formed grid is kept whole', () {
+      final html = '${grid(48)}</body></html>';
+      expect(HtmlNestingGuard.cut(html), html);
+    });
+
+    test('text and JSON-LD after a formatting-heavy grid survive', () {
+      final html =
+          '${grid(50)}<p>Last item \$9.99</p>'
+          '<script type="application/ld+json">'
+          '{"@type":"Product","offers":{"@type":"Offer","price":42.5,'
+          '"priceCurrency":"CAD"}}</script></body></html>';
+      final cut = HtmlNestingGuard.cut(html);
+      expect(cut, contains('Item 49'));
+      expect(cut, contains('ld+json'));
+      final candidates = service.extract(html, WatchType.price);
+      expect(
+        candidates.any(
+          (c) => c.sourceKind == SourceKind.jsonld && c.value == 42.5,
+        ),
+        isTrue,
+      );
+      expect(service.visibleText(html), contains('Item 49'));
+    });
+
+    test('formatting tags past the cap become spans, text survives', () {
+      final html =
+          '${[for (var k = 0; k < 40; k++) '<b u=$k>'].join()}hello '
+          '<i>world</i> \$5.00${'</b>' * 40}';
+      final cut = HtmlNestingGuard.cut(html);
+      expect(cut, contains('<span>'));
+      expect(cut, contains('hello'));
+      expect(cut, contains('\$5.00'));
+      expect('<b '.allMatches(cut).length, 16);
+    });
+  });
 }
