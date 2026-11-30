@@ -168,15 +168,26 @@ class WatchCheckRunner {
       firstValue(s).timeout(const Duration(seconds: 15));
 
   Future<CheckOutcome> _guarded(Watch watch, {required bool daily}) async {
+    // `timeout` cannot cancel the work, so the steps that write or notify
+    // also look at this deadline (on the injectable clock).
+    final deadline = clock().add(watchTimeout);
     try {
-      return await _check(watch, daily: daily).timeout(watchTimeout);
+      return await _check(
+        watch,
+        daily: daily,
+        deadline: deadline,
+      ).timeout(watchTimeout);
     } on Object {
       // Repository or source trouble: this watch fails, the run goes on.
       return const CheckFailed(SourceFailure.network);
     }
   }
 
-  Future<CheckOutcome> _check(Watch snapshot, {required bool daily}) async {
+  Future<CheckOutcome> _check(
+    Watch snapshot, {
+    required bool daily,
+    required DateTime deadline,
+  }) async {
     final now = clock();
     // The watch may have changed since the run started: use its state now.
     final current = await _first(watches.watchOne(snapshot.id));
@@ -199,20 +210,28 @@ class WatchCheckRunner {
     }
     switch (read) {
       case ValueLost(:final reason):
-        return _lost(watch, reason);
+        return _lost(watch, reason, deadline);
       case ValueRead():
-        return _saved(watch, read, now, daily: daily);
+        return _saved(watch, read, now, daily: daily, deadline: deadline);
     }
   }
 
-  Future<CheckOutcome> _lost(Watch watch, SourceFailure reason) async {
+  bool _late(DateTime deadline) => !clock().isBefore(deadline);
+
+  Future<CheckOutcome> _lost(
+    Watch watch,
+    SourceFailure reason,
+    DateTime deadline,
+  ) async {
     if (reason.isTransient) return CheckFailed(reason);
     // The watch may have been deleted or paused while its page was read.
     final still = await _first(watches.watchOne(watch.id));
     if (still == null) return const CheckSkipped(SkipReason.missing);
+    if (_late(deadline)) return CheckFailed(SourceFailure.timeout);
     // Notice only on the transition into Needs attention (SPEC 4.5).
     if (still.status == WatchStatus.active) {
       await watches.setStatus(still.id, WatchStatus.needsAttention);
+      if (_late(deadline)) return CheckLost(reason);
       try {
         await alerts.deliver(AlertPolicy.needsAttention(still));
       } on Object {
@@ -227,6 +246,7 @@ class WatchCheckRunner {
     ValueRead read,
     DateTime now, {
     required bool daily,
+    required DateTime deadline,
   }) async {
     // Deleted (or paused by a daily run) while the page was being read?
     final still = await _first(watches.watchOne(watch.id));
@@ -261,6 +281,7 @@ class WatchCheckRunner {
       inStock: read.inStock,
       hash: read.hash,
     );
+    if (_late(deadline)) return const CheckFailed(SourceFailure.timeout);
     await checks.add(check);
     final changed =
         watch.type == WatchType.page &&
@@ -275,7 +296,7 @@ class WatchCheckRunner {
       now: now,
     );
     AlertDelivery? delivery;
-    if (notice != null) {
+    if (notice != null && !_late(deadline)) {
       try {
         delivery = await alerts.deliver(notice);
       } on Object {

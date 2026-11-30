@@ -18,7 +18,10 @@ quiet-hours rules, and a Check now button that does the same work for one watch.
    (a killable isolate for large pages, ADR-0006). The runner never sees or logs page text; errors in the
    task are swallowed without printing.
 4. Budget: no new check starts after 7.5 minutes, and one watch is cut off after 60 s (injected clock); one page read has a 60 s safety timeout;
-   one failing watch never stops the others. A watch checked in the last 20 h is skipped, and a scheduled
+   One watch's steps also check the 60 s deadline before saving a check, before changing its status and before
+   delivering a notice. Dart cannot cancel a running future, so a step already in flight when the deadline passes
+   (one repository write) can still finish; nothing new starts after it.
+   One failing watch never stops the others. A watch checked in the last 20 h is skipped, and a scheduled
    check has the id `<watchId>_<yyyy-MM-dd>` (UTC), so two runs on one day save one check. Check now uses
    `<watchId>_<microseconds>` and ignores the 20 h rule.
 5. Lost values: transient failures (timeout, network, DNS, HTTP status) change nothing. Any other failure

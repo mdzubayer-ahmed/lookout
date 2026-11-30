@@ -200,6 +200,18 @@ void main() {
     },
   );
 
+  test(
+    'a read that outlives the watch deadline saves and sends nothing',
+    () async {
+      final r = build([w('a')]);
+      source.onRead = () => now = now.add(const Duration(minutes: 2));
+      final report = await r.runDaily();
+      expect(report.failed, 1);
+      expect(checks.all, isEmpty);
+      expect(notes.shown, isEmpty);
+    },
+  );
+
   test('a watch that hangs is failed by the per-watch timeout', () async {
     final checks = FakeCheckRepository();
     final hang = _HangSource();
