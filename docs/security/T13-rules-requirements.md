@@ -1,5 +1,8 @@
 # T13 rules requirements (boards)
 
+> PLAN.md section 3 wins (D22). Where this checklist allows board rename, board delete, member name update
+> or owner deletion of joinCodes, those are denied in v1.
+
 Source: security review of the T10 boards slice (fake data). This is a facts
 checklist for T13 (`firestore.rules` and emulator tests) and T12 (the Firestore
 board repository). Tick each item when its rule and test exist.

@@ -1,6 +1,6 @@
 const { assertSucceeds, assertFails } = require('@firebase/rules-unit-testing');
 const { doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, collectionGroup, query, where, writeBatch } = require('firebase/firestore');
-const { newEnv, ts, utcDay, dayOffset, target, condition, seedBoard, CODE, Timestamp } = require('./helpers');
+const { newEnv, ts, utcDay, dayOffset, target, condition, seedBoard, avoidMidnight, CODE, Timestamp } = require('./helpers');
 
 const NEWCODE = 'N3W-4PQ';
 const board = (over = {}) => ({ name: 'Winter books', ownerId: 'carol', joinCode: NEWCODE, createdAt: ts(), ...over });
@@ -70,8 +70,8 @@ describe('boards', () => {
       assertFails(createBatch(as('carol'), { mem: owner({ role: 'member' }) }).commit()));
     it('boards create: owner member code mismatch denied', () =>
       assertFails(createBatch(as('carol'), { mem: owner({ code: CODE }) }).commit()));
-    it('boards create: joinCode doc for an existing board denied', () =>
-      assertFails(setDoc(doc(as('carol'), 'joinCodes', 'Q2Q-333'), { boardId: 'b1' })));
+    it('boards create: joinCode doc for an existing board denied (even the owner and the board own code)', () =>
+      assertFails(setDoc(doc(as('owner'), 'joinCodes', 'C3C-333'), { boardId: 'b3' })));
     it('boards create: joinCode doc already used denied', () => {
       const b = createBatch(as('carol'), { b: board({ joinCode: CODE }), code: CODE });
       return assertFails(b.commit());
@@ -136,6 +136,10 @@ describe('boards', () => {
     it('members create: join with valid code allowed', () => assertSucceeds(join(as('stranger'), 'stranger', 'Sam').commit()));
     it('members create: join with wrong code denied', () =>
       assertFails(join(as('stranger'), 'stranger', 'Sam', { mem: joiner('stranger', 'Sam', { code: 'ZZZ-222' }) }).commit()));
+    it('members create: join with a stale joinCodes doc (not the board current joinCode) denied', async () => {
+      await env.withSecurityRulesDisabled(async (c) => setDoc(doc(c.firestore(), 'joinCodes', 'OLD-222'), { boardId: 'b1' }));
+      await assertFails(join(as('stranger'), 'stranger', 'Sam', { mem: joiner('stranger', 'Sam', { code: 'OLD-222', nameKey: 'sam' }) }).commit());
+    });
     it('members create: join with another board code denied', () =>
       assertFails(join(as('stranger'), 'stranger', 'Sam', { mem: joiner('stranger', 'Sam', { code: 'B2B-222' }) }).commit()));
     it('members create: join with absent code denied', () => {
@@ -298,8 +302,8 @@ describe('boards', () => {
     it('joinCodes list: filtered query denied', () =>
       assertFails(getDocs(query(collection(as('stranger'), 'joinCodes'), where('boardId', '==', 'b1')))));
     it('joinCodes list: signed-out denied', () => assertFails(getDocs(collection(out(), 'joinCodes'))));
-    it('joinCodes create: existing board (b1) denied for owner', () =>
-      assertFails(setDoc(doc(as('owner'), 'joinCodes', 'Q2Q-333'), { boardId: 'b1' })));
+    it('joinCodes create: existing board denied for its owner though ownerId and joinCode match', () =>
+      assertFails(setDoc(doc(as('owner'), 'joinCodes', 'C3C-333'), { boardId: 'b3' })));
     it('joinCodes create: member denied', () => assertFails(setDoc(doc(as('mem'), 'joinCodes', 'Q2Q-333'), { boardId: 'b1' })));
     it('joinCodes create: other user alone denied', () => assertFails(setDoc(doc(as('stranger'), 'joinCodes', 'Q2Q-333'), { boardId: 'nope' })));
     it('joinCodes create: signed-out denied', () => assertFails(setDoc(doc(out(), 'joinCodes', 'Q2Q-333'), { boardId: 'bn' })));
@@ -364,6 +368,7 @@ describe('boards', () => {
     const today = (uid) => `${uid}_${utcDay()}`;
 
     beforeEach(async () => {
+      await avoidMidnight();
       await env.withSecurityRulesDisabled(async (c) => {
         await setDoc(cref(c.firestore(), `mem_${dayOffset(-1)}`), chk({ checkedAt: Timestamp.now() }));
       });
@@ -389,7 +394,7 @@ describe('boards', () => {
     });
     it('checks create: signed-out denied', () => assertFails(setDoc(cref(out(), today('mem')), chk())));
     it('checks create: id with another uid denied', () => assertFails(setDoc(cref(as('mem'), today('owner')), chk())));
-    it('checks create: yesterday id (backdated) denied', () => assertFails(setDoc(cref(as('mem'), `mem_${dayOffset(-2)}`), chk())));
+    it('checks create: id two days back (backdated) denied', () => assertFails(setDoc(cref(as('mem'), `mem_${dayOffset(-2)}`), chk())));
     it('checks create: tomorrow id denied', () => assertFails(setDoc(cref(as('mem'), `mem_${dayOffset(1)}`), chk())));
     it('checks create: id without date denied', () => assertFails(setDoc(cref(as('mem'), 'mem'), chk())));
     it('checks create: id with unpadded date denied', () => assertFails(setDoc(cref(as('mem'), 'mem_2026-1-5'), chk())));

@@ -66,6 +66,9 @@ async function seedBoard(env) {
     await setDoc(doc(db, 'boards/b1/names/olive'), { uid: 'owner' });
     await setDoc(doc(db, 'boards/b1/names/max'), { uid: 'mem' });
     await setDoc(doc(db, 'boards/b1/targets/t1'), target({ createdAt: now }));
+    // b3: owned by owner, joinCode has no joinCodes doc yet (tests the !exists(board) clause).
+    await setDoc(doc(db, 'boards/b3'), { name: 'Third', ownerId: 'owner', joinCode: 'C3C-333', createdAt: now });
+    await setDoc(doc(db, 'boards/b3/members/owner'), { uid: 'owner', name: 'Olive', nameKey: 'olive', role: 'owner', code: 'C3C-333', joinedAt: now });
     await setDoc(doc(db, 'boards/b2'), { name: 'Other', ownerId: 'other', joinCode: 'B2B-222', createdAt: now });
     await setDoc(doc(db, 'joinCodes', 'B2B-222'), { boardId: 'b2' });
     await setDoc(doc(db, 'boards/b2/members/other'), { uid: 'other', name: 'Otto', nameKey: 'otto', role: 'owner', code: 'B2B-222', joinedAt: now });
@@ -73,4 +76,10 @@ async function seedBoard(env) {
   });
 }
 
-module.exports = { newEnv, ts, utcDay, dayOffset, condition, locator, watch, target, seedBoard, CODE, Timestamp };
+// Avoid the UTC-midnight flake: wait out the last seconds of a UTC day.
+async function avoidMidnight(marginMs = 15000) {
+  const left = 86400000 - (Date.now() % 86400000);
+  if (left < marginMs) await new Promise((r) => setTimeout(r, left + 500));
+}
+
+module.exports = { avoidMidnight, newEnv, ts, utcDay, dayOffset, condition, locator, watch, target, seedBoard, CODE, Timestamp };
