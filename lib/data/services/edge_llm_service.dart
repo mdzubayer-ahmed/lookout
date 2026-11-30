@@ -146,11 +146,37 @@ class EdgeLlmService implements LlmService {
   }
 
   @override
-  Stream<ModelStatus> statusChanges() async* {
-    final now = await status();
-    _last = now;
-    yield now;
-    yield* _changes.stream;
+  Stream<ModelStatus> statusChanges() {
+    StreamSubscription<ModelStatus>? sub;
+    late final StreamController<ModelStatus> out;
+    out = StreamController<ModelStatus>(
+      onListen: () async {
+        // Listen first, so a change while the first status is read from
+        // disk is not lost; a buffered change is newer than that read.
+        final early = <ModelStatus>[];
+        var live = false;
+        sub = _changes.stream.listen((s) {
+          if (live) {
+            out.add(s);
+          } else {
+            early.add(s);
+          }
+        });
+        final now = await status();
+        if (out.isClosed) return;
+        if (early.isEmpty) {
+          _last ??= now;
+          out.add(now);
+        } else {
+          early.forEach(out.add);
+        }
+        live = true;
+      },
+      onCancel: () async {
+        await sub?.cancel();
+      },
+    );
+    return out.stream;
   }
 
   @override

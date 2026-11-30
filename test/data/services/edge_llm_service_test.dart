@@ -128,8 +128,12 @@ void main() {
         final llm = make(_arm);
         expect(llm.tiers, {ModelTier.tier1, ModelTier.tier2});
         final seen = <ModelStatus>[];
-        final sub = llm.statusChanges().listen(seen.add);
-        await pumpEventQueue();
+        final first = Completer<void>();
+        final sub = llm.statusChanges().listen((s) {
+          seen.add(s);
+          if (!first.isCompleted) first.complete();
+        });
+        await first.future;
         final end = await llm.download(wifiOnly: true);
         await pumpEventQueue();
         await sub.cancel();
