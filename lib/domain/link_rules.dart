@@ -3,7 +3,8 @@ abstract final class LinkRules {
   static const maxLength = 2048;
 
   static final _hostChars = RegExp(r'^[a-z0-9.-]+$');
-  static final _ipv4Like = RegExp(r'^[0-9.]+$');
+  // WHATWG: a host whose last label is a number is an IPv4 address.
+  static final _numericLabel = RegExp(r'^(?:0x[0-9a-f]*|[0-9]+)$');
 
   /// True for characters a link must never contain: controls, spaces, bidi
   /// and zero-width marks.
@@ -32,17 +33,24 @@ abstract final class LinkRules {
       return 'scheme';
     }
     if (uri.userInfo.isNotEmpty) return 'invalid';
-    final host = uri.host.toLowerCase();
+    String host;
+    try {
+      host = Uri.decodeComponent(uri.host).toLowerCase();
+    } on Object {
+      return 'invalid';
+    }
     if (host.isEmpty || !_hostChars.hasMatch(host)) return 'invalid';
-    if (!host.contains('.') ||
+    if (host.length > 253 ||
+        host.split('.').any((l) => l.length > 63) ||
+        !host.contains('.') ||
         host.startsWith('.') ||
-        host.endsWith('..') ||
+        host.endsWith('.') ||
         host.contains('..') ||
         host == 'localhost' ||
         host.endsWith('.localhost') ||
         host.endsWith('.local') ||
         host.endsWith('.internal') ||
-        _ipv4Like.hasMatch(host)) {
+        _numericLabel.hasMatch(host.split('.').last)) {
       return 'invalid';
     }
     if (uri.hasPort && (uri.port < 1 || uri.port > 65535)) return 'invalid';
@@ -52,6 +60,7 @@ abstract final class LinkRules {
   /// The host of [link] for display, in ASCII (punycode for non-ASCII
   /// labels), without a leading "www.". Null when there is no host.
   static String? displayHost(String? link) {
+    if ((link ?? '').trim().runes.any(badRune)) return null;
     final uri = Uri.tryParse(link?.trim() ?? '');
     if (uri == null || !uri.hasAuthority || uri.host.isEmpty) return null;
     String decoded;
@@ -60,6 +69,8 @@ abstract final class LinkRules {
     } on Object {
       decoded = uri.host;
     }
+    // Control or bidi characters (also percent-encoded) are never shown.
+    if (decoded.runes.any(badRune)) return null;
     final host = [
       for (final label in decoded.toLowerCase().split('.')) _toAscii(label),
     ].join('.');

@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lookout/domain/intent_parser.dart';
 import 'package:lookout/domain/link_rules.dart';
 import 'package:lookout/domain/models/enums.dart';
+import 'package:lookout/domain/price_text.dart';
 import 'package:lookout/domain/models/watch_card.dart';
 import 'package:lookout/domain/watch_draft_validator.dart';
 
@@ -102,6 +103,36 @@ void main() {
   test('a ?link= is normalised and clipped', () {
     final c = linkOf('HTTPS://WWW.BESTBUY.CA/p/1');
     expect(c, 'https://www.bestbuy.ca/p/1');
+  });
+
+  group('host rules (round 2)', () {
+    final bad = [
+      'https://localhost./x',
+      'https://x.local./',
+      'https://metadata.google.internal./',
+      'https://a.com%2e/',
+      'https://0x7f.1/',
+      'https://0x7f.0.0.1/',
+      'https://shop.example.123/',
+      'https://${'a' * 64}.example/',
+      'https://${List.filled(30, 'abcdefgh').join('.')}.example/',
+    ];
+    for (final link in bad) {
+      test('rejects $link', () {
+        expect(LinkRules.problem(link), isNotNull);
+      });
+    }
+    test('displayHost is null for an invalid link', () {
+      expect(LinkRules.displayHost('https://a%00.com/'), isNull);
+    });
+    test('a good host passes', () {
+      expect(LinkRules.problem('https://${'a' * 63}.example/'), isNull);
+    });
+    test('one dot and 3 digits is a thousands separator in both parsers', () {
+      expect(PriceText.parseAmount('1.299'), 1299);
+      expect(IntentParser.parse('Lego under 1.299 €').card.threshold, 1299);
+      expect(PriceText.parseAmount('12.5'), 12.5);
+    });
   });
 }
 

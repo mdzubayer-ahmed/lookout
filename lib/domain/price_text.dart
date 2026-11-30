@@ -24,7 +24,7 @@ abstract final class PriceText {
   /// Reads a typed amount: "1,299", "1,299.99", "1.299,99", "12,50", "12.5".
   /// A comma is a decimal point only when exactly 1-2 digits follow it at the
   /// end and it is the only separator kind; otherwise it groups thousands.
-  /// A dot after a comma is the decimal point, and the reverse. Returns null
+  /// One dot followed by exactly 3 digits ("1.299") is a thousands dot. A dot after a comma is the decimal point, and the reverse. Returns null
   /// when the text is not a number. The range is not checked here.
   static double? parseAmount(String text) {
     var s = text.replaceAll(RegExp(r'[\s$€£]'), '');
@@ -40,7 +40,10 @@ abstract final class PriceText {
       s = RegExp(r'^\d+,\d{1,2}$').hasMatch(s)
           ? s.replaceAll(',', '.')
           : s.replaceAll(',', '');
-    } else if (lastDot >= 0 && s.indexOf('.') != lastDot) {
+    } else if (lastDot >= 0 &&
+        (s.indexOf('.') != lastDot ||
+            RegExp(r'^\d{1,3}\.\d{3}$').hasMatch(s))) {
+      // Several dots, or one dot and exactly 3 digits: thousands separators.
       s = s.replaceAll('.', '');
     }
     if (!RegExp(r'^\d+(?:\.\d+)?$').hasMatch(s)) return null;
