@@ -4,7 +4,7 @@ import 'dart:ffi' show Abi;
 // package's own ModelCatalog/ModelFile names clash with ours, hence the prefix.
 import 'package:flutter_edge_ai/flutter_edge_ai.dart' as edge;
 import 'package:flutter_edge_ai_litertlm/flutter_edge_ai_litertlm.dart'
-    show LiteRtLmEngine;
+    show LiteRtLmEngine, LiteRtLmLogLevel;
 import 'package:flutter_edge_ai_mediapipe/flutter_edge_ai_mediapipe.dart'
     show MediaPipeEngine;
 
@@ -37,13 +37,18 @@ class FlutterEdgeEngine implements LlmEngine {
   @override
   ModelFile? get loaded => _loaded;
 
-  Future<void> _init() => _initialized ??= edge.FlutterEdgeAi.initialize(
-    maxDownloadRetries: 0,
-    inferenceEngines: [
-      const MediaPipeEngine(),
-      if (abi == Abi.androidArm64) const LiteRtLmEngine(),
-    ],
-  );
+  Future<void> _init() => _initialized ??= () {
+    // The plugin and LiteRT-LM logs may carry prompt or model text: off.
+    edge.FlutterEdgeAi.logLevel = edge.EdgeAiLogLevel.none;
+    return edge.FlutterEdgeAi.initialize(
+      maxDownloadRetries: 0,
+      inferenceEngines: [
+        const MediaPipeEngine(),
+        if (abi == Abi.androidArm64)
+          const LiteRtLmEngine(nativeLogLevel: LiteRtLmLogLevel.silent),
+      ],
+    );
+  }();
 
   @override
   Future<void> load(ModelFile file, String path) async {

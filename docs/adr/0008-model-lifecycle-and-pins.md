@@ -59,7 +59,10 @@ before the release APK (T16). Until then a release build has Tier 0 only on x86_
 - Cascade: Tier 0 first; Tier 1 for the fields Tier 0 left blank; the one retry goes to Tier 2 on arm64,
   to Tier 1 on x86_64. 20 s total budget, then the Tier 0 card. Re-find: 10 s budget, then the top
   candidate (D30).
-- Logs: `llm tier=.. op=.. ms=.. outcome=..` only, debug/profile builds only.
+- Logs: `llm tier=.. op=.. ms=.. outcome=..` only, debug/profile builds only. The plugin's own log is
+  off (`FlutterEdgeAi.logLevel = EdgeAiLogLevel.none`) and LiteRT-LM's native log is
+  `LiteRtLmLogLevel.silent`, since either could print prompt or model text. MediaPipe's native
+  logcat output has no switch in 1.3.1 (open risk).
 
 ## Prompt-injection controls
 - The model fills enums and a number, or picks a candidate number. The schema has only the fields asked
