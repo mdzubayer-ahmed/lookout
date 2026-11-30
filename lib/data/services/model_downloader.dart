@@ -116,7 +116,9 @@ class ModelDownloader {
     required this._isOnWifi,
     Future<String> Function(String path)? hasher,
     bool? allowUnpinned,
-  }) : _hasher = hasher ?? _isolateSha256,
+    bool Function(String host)? allowedHost,
+  }) : _allowedHost = allowedHost ?? isModelHost,
+       _hasher = hasher ?? _isolateSha256,
        allowUnpinned = allowUnpinned ?? !kReleaseMode;
 
   final ModelHttp _http;
@@ -130,6 +132,18 @@ class ModelDownloader {
   final bool allowUnpinned;
 
   static const _maxRedirects = 5;
+
+  final bool Function(String host) _allowedHost;
+
+  /// Hosts a model download may touch, on every hop: huggingface.co and its
+  /// CDNs (LFS `cdn-lfs*.huggingface.co` / `cdn-lfs*.hf.co`, Xet
+  /// `cas-bridge.xethub.hf.co`). Anything else ends the download.
+  static bool isModelHost(String host) {
+    final h = host.toLowerCase();
+    return h == 'huggingface.co' ||
+        h.endsWith('.huggingface.co') ||
+        h.endsWith('.hf.co');
+  }
 
   Future<Directory> _dir() async {
     final base = await _directory();
@@ -262,7 +276,9 @@ class ModelDownloader {
     try {
       var url = Uri.parse(f.url);
       for (var hop = 0; ; hop++) {
-        if (url.scheme != 'https' || url.host.isEmpty) {
+        if (url.scheme != 'https' ||
+            url.host.isEmpty ||
+            !_allowedHost(url.host)) {
           return DownloadResult.network;
         }
         response = await _http.get(url, from: have);

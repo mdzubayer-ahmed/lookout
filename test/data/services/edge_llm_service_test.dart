@@ -72,6 +72,7 @@ void main() {
     directory: () async => tmp,
     isOnWifi: () async => wifi,
     hasher: (p) async => ModelDownloader.sha256OfFileSync(p),
+    allowedHost: (h) => h == 'models.example',
   );
 
   /// Writes [files] as already downloaded and verified.

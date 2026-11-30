@@ -36,6 +36,7 @@ void main() {
     directory: () async => tmp,
     isOnWifi: () async => onWifi,
     hasher: (p) async => ModelDownloader.sha256OfFileSync(p),
+    allowedHost: (h) => h == 'models.example' || ModelDownloader.isModelHost(h),
   );
 
   File onDisk(String name) => File('${tmp.path}/models/$name');
@@ -134,7 +135,7 @@ void main() {
   });
 
   test('redirects are followed only over https', () async {
-    const hop = 'https://cdn.example/blob';
+    const hop = 'https://cdn-lfs.hf.co/blob';
     http.redirects[_url] = hop;
     http.files[hop] = _bytes;
     final f = _file(sha: sha256Hex(_bytes));
@@ -144,7 +145,7 @@ void main() {
     );
 
     onDisk('m.task').deleteSync();
-    http.redirects[_url] = 'http://cdn.example/blob';
+    http.redirects[_url] = 'http://cdn-lfs.hf.co/blob';
     expect(
       (await make().download([f], wifiOnly: false)).result,
       DownloadResult.network,
@@ -189,4 +190,55 @@ void main() {
       expect(progress.last, 1);
     },
   );
+
+  group('redirect hosts', () {
+    test('Hugging Face and its CDNs are allowed, nothing else', () {
+      for (final h in [
+        'huggingface.co',
+        'cdn-lfs.huggingface.co',
+        'cdn-lfs-us-1.hf.co',
+        'cas-bridge.xethub.hf.co',
+      ]) {
+        expect(ModelDownloader.isModelHost(h), isTrue, reason: h);
+      }
+      for (final h in [
+        'evil.example',
+        'huggingface.co.evil.example',
+        'evilhuggingface.co',
+        'hf.co.evil.example',
+        'xhf.co',
+      ]) {
+        expect(ModelDownloader.isModelHost(h), isFalse, reason: h);
+      }
+    });
+
+    test(
+      'a redirect to another host ends the download, no request there',
+      () async {
+        const hf = 'https://huggingface.co/org/repo/resolve/abc/m.task';
+        const cdn = 'https://cas-bridge.xethub.hf.co/xet/m.task';
+        const evil = 'https://evil.example/m.task';
+        final f = _file(url: hf, sha: sha256Hex(_bytes));
+        ModelDownloader real() => ModelDownloader(
+          http: http,
+          directory: () async => tmp,
+          isOnWifi: () async => true,
+          hasher: (p) async => ModelDownloader.sha256OfFileSync(p),
+        );
+
+        http.files[evil] = _bytes;
+        http.redirects[hf] = evil;
+        var r = await real().download([f], wifiOnly: false);
+        expect(r.result, DownloadResult.network);
+        expect(http.requests.map((q) => q.url), [hf]);
+
+        http.requests.clear();
+        http.files[cdn] = _bytes;
+        http.redirects[hf] = cdn;
+        r = await real().download([f], wifiOnly: false);
+        expect(r.result, DownloadResult.ready);
+        expect(http.requests.map((q) => q.url), [hf, cdn]);
+      },
+    );
+  });
 }
