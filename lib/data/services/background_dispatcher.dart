@@ -26,7 +26,13 @@ Future<bool> runDailyTask(
   ProviderContainer? container;
   try {
     container = await makeContainer();
-    await container.read(watchCheckRunnerProvider).runDaily();
+    final started = container.read(clockProvider)();
+    try {
+      await container.read(watchCheckRunnerProvider).runDaily();
+    } on Object {
+      // The boards still run.
+    }
+    await container.read(boardDailyRunProvider)(started);
   } on Object {
     // Never log: errors could carry page text or addresses.
   } finally {

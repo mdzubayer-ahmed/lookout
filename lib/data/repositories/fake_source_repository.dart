@@ -22,6 +22,13 @@ class FakeSourceRepository implements SourceRepository {
   /// The URLs asked for, for tests.
   final requested = <String>[];
 
+  /// What [read] answers by source URL; a URL not here echoes the watch's
+  /// own last value.
+  final reads = <String, SourceRead>{};
+
+  /// Every watch passed to [read], for tests.
+  final readWatches = <Watch>[];
+
   /// Wireframe 4: $129.99 from product data, was $179.99, others below.
   static const sony = <Candidate>[
     Candidate(
@@ -75,6 +82,8 @@ class FakeSourceRepository implements SourceRepository {
   @override
   Future<SourceRead> read(Watch watch) async {
     if (latency > Duration.zero) await Future<void>.delayed(latency);
-    return ValueRead(value: watch.lastValue, inStock: watch.lastInStock);
+    readWatches.add(watch);
+    return reads[watch.sourceUrl] ??
+        ValueRead(value: watch.lastValue, inStock: watch.lastInStock);
   }
 }

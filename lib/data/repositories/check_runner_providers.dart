@@ -1,6 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import './alert_center.dart';
+import './board_alert_runner.dart';
+import './board_check_runner.dart';
+import './board_providers.dart';
 import './watch_check_runner.dart';
 import '../services/extraction_service.dart';
 import '../services/page_fetch_service.dart';
@@ -53,3 +56,27 @@ final watchCheckRunnerProvider = Provider<WatchCheckRunner>(
     clock: ref.watch(clockProvider),
   ),
 );
+
+/// The board part of the daily task: the member's own target checks, then
+/// board alerts from everyone's checks. [started] is when the run began, so
+/// the watches and the boards share one 8-minute cutoff.
+final boardDailyRunProvider = Provider<Future<void> Function(DateTime)>((ref) {
+  final uid = ref.watch(currentUidProvider);
+  final clock = ref.watch(clockProvider);
+  final boards = ref.watch(boardRepositoryProvider);
+  final alerts = ref.watch(alertCenterProvider);
+  return (started) async {
+    if (uid == null) return;
+    await BoardCheckRunner(
+      boards: boards,
+      source: ref.read(runnerSourceProvider),
+      uid: uid,
+      clock: clock,
+    ).runDaily(started);
+    await BoardAlertRunner(
+      boards: boards,
+      alerts: alerts,
+      clock: clock,
+    ).runAll();
+  };
+});
