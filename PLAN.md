@@ -59,7 +59,7 @@ slice 11. Tick a slice only when its done-check passes and `bash ops/scripts/gat
 - Done: Confirm value on the emulator shows the fake Sony candidates as in wireframe 4; Pick another value
   lists the rest; security-specialist APPROVE.
 
-**[ ] Slice 5 · T07 `feature/new-watch-ai`**
+**[x] Slice 5 · T07 `feature/new-watch-ai`** (share target moved to T07b, D17)
 - Screen 3 (+ Android share target for links, `?board=` mode). `lib/domain/intent_parser.dart` (Tier 0),
   `WatchDraft`, `WatchDraftValidator`.
 - View model: `NewWatchViewModel` (request, link, card; `create`, `editField`, `next`).

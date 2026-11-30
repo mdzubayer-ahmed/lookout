@@ -7,6 +7,7 @@ import 'package:lookout/data/repositories/repository_providers.dart';
 import 'package:lookout/routing/auth_gate.dart';
 import 'package:lookout/routing/router.dart';
 import 'package:lookout/routing/routes.dart';
+import 'package:lookout/ui/new_watch/widgets/new_watch_screen.dart';
 
 void main() {
   late GoRouter router;
@@ -40,6 +41,20 @@ void main() {
     await pumpAt(tester, Routes.newWatch);
     expect(appBarTitle('New watch'), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
+  });
+
+  testWidgets('/watches/new?link= fills the Link field', (tester) async {
+    await pumpAt(
+      tester,
+      '${Routes.newWatch}?link=${Uri.encodeComponent('https://shop.example/a')}',
+    );
+    final field = tester.widget<TextField>(find.byKey(NewWatchScreen.linkKey));
+    expect(field.controller!.text, 'https://shop.example/a');
+  });
+
+  testWidgets('/watches/new?board= is New target', (tester) async {
+    await pumpAt(tester, '${Routes.newWatch}?board=b1');
+    expect(appBarTitle('New target'), findsOneWidget);
   });
 
   testWidgets('/watches/new/confirm reads its query parameters', (
