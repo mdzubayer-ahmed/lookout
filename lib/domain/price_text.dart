@@ -21,6 +21,33 @@ abstract final class PriceText {
   static final RegExp _commaDecimal = RegExp(r'^\d{1,3}(?:\s\d{3})*,\d{2}$');
   static final RegExp _groupSeparator = RegExp(r'[.\s]');
 
+  /// Reads a typed amount: "1,299", "1,299.99", "1.299,99", "12,50", "12.5".
+  /// A comma is a decimal point only when exactly 1-2 digits follow it at the
+  /// end and it is the only separator kind; otherwise it groups thousands.
+  /// A dot after a comma is the decimal point, and the reverse. Returns null
+  /// when the text is not a number. The range is not checked here.
+  static double? parseAmount(String text) {
+    var s = text.replaceAll(RegExp(r'[\s$€£]'), '');
+    if (s.isEmpty || s.length > 20) return null;
+    final lastDot = s.lastIndexOf('.');
+    final lastComma = s.lastIndexOf(',');
+    if (lastDot >= 0 && lastComma >= 0) {
+      final decimalIsComma = lastComma > lastDot;
+      s = decimalIsComma
+          ? s.replaceAll('.', '').replaceAll(',', '.')
+          : s.replaceAll(',', '');
+    } else if (lastComma >= 0) {
+      s = RegExp(r'^\d+,\d{1,2}$').hasMatch(s)
+          ? s.replaceAll(',', '.')
+          : s.replaceAll(',', '');
+    } else if (lastDot >= 0 && s.indexOf('.') != lastDot) {
+      s = s.replaceAll('.', '');
+    }
+    if (!RegExp(r'^\d+(?:\.\d+)?$').hasMatch(s)) return null;
+    final v = double.tryParse(s);
+    return v != null && v.isFinite ? v : null;
+  }
+
   /// Longest text a single call scans; longer input is cut (SEC-1).
   static const maxScan = 4 * 1024 * 1024;
 

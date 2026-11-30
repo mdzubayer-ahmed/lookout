@@ -1,6 +1,7 @@
 import 'package:unorm_dart/unorm_dart.dart' as unorm;
 
 import 'models/enums.dart';
+import 'price_text.dart';
 import 'models/watch_card.dart';
 
 /// What Tier 0 understood: [card] plus the fields it could not fill.
@@ -72,32 +73,67 @@ abstract final class IntentParser {
     }
   }
 
-  static const _num = r'(\d{1,6}(?:,\d{3})*(?:\.\d{1,2})?)';
+  static const _num =
+      r'(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{1,2})?(?!\d)|\d{1,6}(?:[.,]\d{1,2})?(?!\d))';
   static const _cur = r'(?:(?:ca|us|c|a)?\$|€|£)';
-  static final _before = RegExp(
-    r'(?:under|below|beneath|less than|lower than|cheaper than|at most|up to|'
-    r'no more than|maximum|max)(?: of)? ?'
-    '$_cur? ?$_num',
+  static const _curWord = r'(?: ?(?:dollars|bucks|cad|usd|eur|gbp|euros?))';
+
+  /// "under 5", "below $5", "<= 5": the number may stand alone.
+  static final _strong = RegExp(
+    r'(?:\b(?:under|undr|below|beneath|less than|lower than|cheaper than|'
+    r'no more than)\b|<=?)(?: of)? ?'
+    '($_cur)? ?$_num',
+  );
+
+  /// "max", "up to": a price only when a currency marker comes with it, so
+  /// "Pro Max 256GB" and "up to 4 tickets" are not targets.
+  static final _weak = RegExp(
+    r'\b(?:at most|up to|maximum|max|hits?|reaches|(?:drops|falls|goes) to)\b(?: of)? ?'
+    '(?:($_cur) ?$_num|$_num(?=$_curWord\\b| ?[\$€£]))',
   );
   static final _orLess = RegExp(
     '$_cur? ?$_num'
-    r' ?(?:dollars|bucks|cad|usd|eur|gbp|euros?)? ?(?:or|and) '
+    r' ?(?:dollars|bucks|cad|usd|eur|gbp|euros?|[$€£])? ?(?:or|and) '
     r'(?:less|under|below|lower|cheaper|fewer)',
   );
-  static final _url = RegExp(r'''https?://[^\s<>"']{1,2048}''');
+
+  /// The first target phrase; one with a currency marker wins.
+  static ({String digits, bool marked})? _money(String t) {
+    ({String digits, bool marked})? first;
+    final all = [..._strong.allMatches(t), ..._weak.allMatches(t)]
+      ..sort((a, b) => a.start.compareTo(b.start));
+    for (final m in all) {
+      final digits = m.group(2) ?? (m.groupCount >= 3 ? m.group(3) : null);
+      if (digits == null) continue;
+      final marked = (m.group(1) ?? '').isNotEmpty;
+      if (marked) return (digits: digits, marked: true);
+      first ??= (digits: digits, marked: false);
+    }
+    if (first != null) return first;
+    final m = _orLess.firstMatch(t);
+    final d = m?.group(1);
+    return d == null ? null : (digits: d, marked: false);
+  }
+
+  static final _url = RegExp(
+    r'''https?://[^\s<>"']{1,2048}''',
+    caseSensitive: false,
+  );
   static final _bareHost = RegExp(
     r'^[a-z0-9-]{1,63}(?:\.[a-z0-9-]{1,63})+(?:/|$)',
   );
   static final _stockCue = RegExp(
     r'back in stock|in stock|restock|available again|sold out|out of stock|'
-    r'comes? back',
+    r'\bstok\b',
   );
+  static final _comesBack = RegExp(r'comes? back');
   static final _pageCue = RegExp(
     r'page changes|site changes|content changes|any change|changes\b|updated?\b|'
-    r'new post|\bposts?\b|posted|announce|new article|blog',
+    r'new post|\bposts?\b|(?:is|was|gets|been) posted|posted (?:on|about|when|if)|announce|new article|'
+    r'new episode|blog',
   );
   static final _ticketCue = RegExp(
-    r'tickets?|concert|\bgigs?\b|festival|\bshow\b|\bevent\b|\bgame\b|\btour\b',
+    r'tickets?|concert|\bgigs?\b|festival|\bevent\b|\btour\b',
   );
   static final _priceCue = RegExp(
     r'price|cheaper|drop|deal|discount|less than|under|below|at most|cost|'
@@ -112,10 +148,11 @@ abstract final class IntentParser {
     final link = _link(linkParam, text);
 
     // Type: the most specific cue first.
-    final money = _before.firstMatch(t) ?? _orLess.firstMatch(t);
+    final money = _money(t);
     final host = _host(link);
     WatchType? type;
-    if (_stockCue.hasMatch(t)) {
+    if (_stockCue.hasMatch(t) ||
+        (_comesBack.hasMatch(t) && money == null && !_dealWords.hasMatch(t))) {
       type = WatchType.stock;
     } else if (_pageCue.hasMatch(t) &&
         money == null &&
@@ -137,7 +174,7 @@ abstract final class IntentParser {
       final m = money;
       if (m != null) {
         asked = true;
-        threshold = _toValue(m.group(1)!);
+        threshold = _toValue(m.digits);
         type ??= WatchType.price;
       }
     }
@@ -181,7 +218,7 @@ abstract final class IntentParser {
   }
 
   static double? _toValue(String digits) {
-    final v = double.tryParse(digits.replaceAll(',', ''));
+    final v = PriceText.parseAmount(digits);
     return v != null && v > 0 && v < 100000 ? v : null;
   }
 
@@ -197,7 +234,7 @@ abstract final class IntentParser {
   }
 
   static String? _link(String? param, String text) {
-    var raw = param?.trim();
+    var raw = param == null ? null : _clip(unorm.nfkc(param)).trim();
     if (raw == null || raw.isEmpty) {
       final m = _url.firstMatch(text);
       if (m == null) return null;
@@ -205,8 +242,16 @@ abstract final class IntentParser {
     } else if (!raw.contains('://') && _bareHost.hasMatch(raw.toLowerCase())) {
       raw = 'https://$raw';
     }
-    return raw.isEmpty ? null : raw;
+    if (raw.isEmpty) return null;
+    final uri = Uri.tryParse(raw);
+    // Uri lowercases the scheme and host.
+    return uri != null && uri.hasScheme && uri.hasAuthority
+        ? uri.toString()
+        : raw;
   }
+
+  static String _clip(String s) =>
+      s.length <= 2048 ? s : String.fromCharCodes(s.runes.take(2048));
 
   static String _host(String? link) {
     final uri = link == null ? null : Uri.tryParse(link);

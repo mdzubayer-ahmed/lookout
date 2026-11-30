@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../domain/models/enums.dart';
 import '../../../domain/models/watch_card.dart';
+import '../../../domain/price_text.dart';
 import '../../../domain/watch_draft_validator.dart';
 import '../../../routing/routes.dart';
 import '../../core/theme/app_theme.dart';
@@ -473,6 +474,5 @@ class _EditFields extends StatelessWidget {
   static String _plain(double v) =>
       v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
 
-  static double? _parse(String text) =>
-      double.tryParse(text.trim().replaceAll(r'$', '').replaceAll(',', '.'));
+  static double? _parse(String text) => PriceText.parseAmount(text);
 }
