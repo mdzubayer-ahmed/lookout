@@ -67,3 +67,6 @@ test/rules/node_modules/
 key.properties
 .ops-usage.json
 .wt/
+test/rules/node_modules/
+firestore-debug.log
+ui-debug.log
