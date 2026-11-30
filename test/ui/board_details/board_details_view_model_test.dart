@@ -3,7 +3,16 @@ import 'dart:async';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lookout/data/repositories/alert_center.dart';
+import 'package:lookout/data/repositories/board_alert_runner.dart';
 import 'package:lookout/data/repositories/board_providers.dart';
+import 'package:lookout/data/repositories/check_runner_providers.dart';
+import 'package:lookout/data/repositories/fake_notification_repository.dart';
+import 'package:lookout/data/repositories/fake_settings_repository.dart';
+import 'package:lookout/data/repositories/fake_source_repository.dart';
+import 'package:lookout/data/repositories/source_providers.dart';
+import 'package:lookout/domain/models/alert_settings.dart';
+import 'package:lookout/domain/models/source_read.dart';
 import 'package:lookout/data/repositories/board_repository.dart';
 import 'package:lookout/data/repositories/fake_board_repository.dart';
 import 'package:lookout/data/repositories/sample_boards.dart';
@@ -72,12 +81,47 @@ void main() {
       );
     });
 
-    test('the jazz target alerts: 3 members on sale today', () async {
-      final (c, vm) = await open(fakes.repo);
-      final alerts = stateOf(c).alerts;
-      expect(alerts.single.reason, 'Jazz night on sale. Seen by 3 members.');
-      expect(alerts.single.dedupeKey, startsWith('board:b-concerts:t-jazz:'));
-      expect(vm.evaluateAlerts(alerted: {alerts.single.dedupeKey}), isEmpty);
+    test('opening the board evaluates alerts once, rebuilds do not', () async {
+      final runner = _CountingRunner(fakes.repo);
+      final c = ProviderContainer(
+        overrides: [
+          ...fakes.overrides(),
+          boardAlertRunnerProvider.overrideWithValue(runner),
+        ],
+      );
+      addTearDown(c.dispose);
+      c.listen(boardDetailsViewModelProvider(bid), (_, _) {});
+      await settle();
+      expect(stateOf(c).phase, BoardDetailsPhase.ready);
+      // Another check arrives: the model rebuilds, the evaluation does not run.
+      await fakes.repo.asUser('u-new').joinWithCode('K7P-29Q', 'Sam');
+      await settle();
+      expect(runner.calls, [bid]);
+    });
+
+    test('the jazz target alerts once: 3 members on sale today', () async {
+      final notes = FakeNotificationRepository();
+      final settings = FakeSettingsRepository(
+        settings: const AlertSettings(quietStartMinute: 0, quietEndMinute: 0),
+      );
+      final c = ProviderContainer(
+        overrides: [
+          ...fakes.overrides(),
+          notificationRepositoryProvider.overrideWithValue(notes),
+          settingsRepositoryProvider.overrideWithValue(settings),
+        ],
+      );
+      addTearDown(c.dispose);
+      c.listen(boardDetailsViewModelProvider(bid), (_, _) {});
+      await settle();
+      expect(notes.shown.map((n) => n.body), [
+        'Jazz night on sale. Seen by 3 members.',
+      ]);
+      expect(notes.shown.single.title, "Board: Concerts in St. John's");
+      // Reopening the board does not alert the same target-day again.
+      final vm = c.read(boardDetailsViewModelProvider(bid).notifier);
+      expect(await vm.evaluateAlerts(), 0);
+      expect(notes.shown, hasLength(1));
     });
 
     test('the chart is the median of each day\'s member values', () async {
@@ -271,6 +315,63 @@ void main() {
     });
   });
 
+  group('Add my check reads the member\'s own value', () {
+    Future<(ProviderContainer, BoardDetailsViewModel, FakeSourceRepository)>
+    openWith(FakeSourceRepository source) async {
+      final c = ProviderContainer(
+        overrides: [
+          ...fakes.overrides(),
+          sourceRepositoryProvider.overrideWithValue(source),
+        ],
+      );
+      addTearDown(c.dispose);
+      c.listen(boardDetailsViewModelProvider(bid), (_, _) {});
+      await settle();
+      return (c, c.read(boardDetailsViewModelProvider(bid).notifier), source);
+    }
+
+    test('ValueRead becomes the check; no other value is copied', () async {
+      final source = FakeSourceRepository();
+      final jazz = (await fakes.repo.targets(bid).first).firstWhere(
+        (t) => t.id == SampleBoards.jazzId,
+      );
+      source.reads[jazz.sourceUrl] = const ValueRead(value: 71.5);
+      final (_, vm, _) = await openWith(source);
+      expect(await vm.addMyCheck(SampleBoards.jazzId), isNull);
+      final mine = fakes.repo.allChecks.where(
+        (c) => c.uid == 'me' && c.targetId == SampleBoards.jazzId,
+      );
+      expect(mine.single.value, 71.5);
+      expect(mine.single.inStock, isTrue);
+      // The reader was handed the target alone, with no member's value.
+      expect(source.readWatches.single.id, SampleBoards.jazzId);
+      expect(source.readWatches.single.lastValue, isNull);
+    });
+
+    test('a lost value says so and saves nothing', () async {
+      final source = FakeSourceRepository();
+      final jazz = (await fakes.repo.targets(bid).first).firstWhere(
+        (t) => t.id == SampleBoards.jazzId,
+      );
+      source.reads[jazz.sourceUrl] = const ValueLost(
+        SourceFailure.locatorMissed,
+      );
+      final (_, vm, _) = await openWith(source);
+      final before = fakes.repo.allChecks.length;
+      expect(await vm.addMyCheck(SampleBoards.jazzId), BoardCopy.couldNotRead);
+      expect(BoardCopy.couldNotRead, 'Could not read the value today.');
+      expect(fakes.repo.allChecks, hasLength(before));
+    });
+
+    test('the second tap that day is refused', () async {
+      final (_, vm, source) = await openWith(FakeSourceRepository());
+      expect(await vm.addMyCheck(SampleBoards.jazzId), isNull);
+      await settle();
+      expect(await vm.addMyCheck(SampleBoards.jazzId), BoardCopy.checkedToday);
+      expect(source.readWatches, hasLength(1));
+    });
+  });
+
   group('Add my check timing', () {
     // Regression for B-T10-2: the day was frozen at the last rebuild.
     test('works again after the UTC day rolls over', () async {
@@ -362,4 +463,25 @@ class _TargetGoneRepository extends FakeBoardRepository {
     double? value,
     required bool inStock,
   }) => Future.error(const BoardRepositoryException(BoardError.targetNotFound));
+}
+
+class _CountingRunner extends BoardAlertRunner {
+  _CountingRunner(FakeBoardRepository repo)
+    : super(
+        boards: repo,
+        alerts: AlertCenter(
+          settings: FakeSettingsRepository(),
+          notifications: FakeNotificationRepository(),
+          clock: DateTime.now,
+        ),
+        clock: DateTime.now,
+      );
+
+  final calls = <String>[];
+
+  @override
+  Future<int> evaluateBoard(String boardId) async {
+    calls.add(boardId);
+    return 0;
+  }
 }
