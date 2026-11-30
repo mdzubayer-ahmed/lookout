@@ -14,7 +14,7 @@ state is in `ops/state:STATE.md`.
 | T04 | feature/watches | done | T03 | flutter-developer, ui-ux-specialist |
 | T05 | feature/deal-score | done | T04 | flutter-developer, qa-test-engineer |
 | T06 | feature/watch-engine | done | T04 | flutter-developer, security-specialist |
-| T07 | feature/new-watch-ai | todo | T06 | on-device-ai-engineer, flutter-developer |
+| T07 | feature/new-watch-ai | done | T06 | on-device-ai-engineer, flutter-developer |
 | T08 | feature/on-device-llm | todo | T07 | on-device-ai-engineer, performance-engineer |
 | T09 | feature/daily-checks | todo | T05, T06 | flutter-developer, performance-engineer |
 | T10 | feature/boards | done | T05 | flutter-developer |
@@ -90,6 +90,11 @@ Check now uses the same runner; unit tests for AlertPolicy.
 Create board, Board details (wireframe 8) with join code + share, targets, members, owner-only actions,
 member daily checks `uid_yyyy-MM-dd`, board alert needs two different members; tests for the two-member
 rule and join flow.
+
+**T07 follow-ups** (from sprint S02 reviews): T07b share-to-Lookout target (D17, cut from T07); T08 adds
+`AiRepository.fillMissing`/`refind` (T07 shipped only `draftWatch` and `modelStatus`); the card checks on
+links are text hygiene only, so live fetches still rely on the T06 DNS/IP guard on every hop; a typed
+target "1.299" reads as 1299 (one dot + 3 digits = thousands), so "$1.299/L" style prices are not supported.
 
 **T10b board-targets** (split out of T10 in sprint S01; finishes PLAN slice 8). "+ Add target" through
 screens 3-4 with `?board=` (`BoardRepository.addTarget`); "Add my check" reads the value with the member's
