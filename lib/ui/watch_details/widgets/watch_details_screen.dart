@@ -20,6 +20,7 @@ class WatchDetailsScreen extends ConsumerWidget {
 
   static const pauseKey = Key('details-pause');
   static const editKey = Key('details-edit');
+  static const checkNowKey = Key('details-check-now');
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -76,6 +77,7 @@ class WatchDetailsScreen extends ConsumerWidget {
           '${Routes.confirmValue}?watch=${Uri.encodeQueryComponent(watchId)}',
         ),
         onEdit: edit,
+        onCheckNow: () async => showError(await vm.checkNow()),
         onTogglePause: () async =>
             showError(await (state.isPaused ? vm.resume() : vm.pause())),
       ),
@@ -126,12 +128,14 @@ class _Details extends StatelessWidget {
     required this.state,
     required this.onConfirm,
     required this.onEdit,
+    required this.onCheckNow,
     required this.onTogglePause,
   });
 
   final WatchDetailsState state;
   final VoidCallback onConfirm;
   final VoidCallback onEdit;
+  final VoidCallback onCheckNow;
   final VoidCallback onTogglePause;
 
   @override
@@ -213,10 +217,19 @@ class _Details extends StatelessWidget {
           spacing: LookoutSpacing.sm,
           runSpacing: LookoutSpacing.sm,
           children: [
-            // The check runner arrives with the watch engine (T06/T09).
-            const FilledButton(
-              onPressed: null,
-              child: Text(WatchCopy.checkNow),
+            FilledButton(
+              key: WatchDetailsScreen.checkNowKey,
+              onPressed: state.checking ? null : onCheckNow,
+              child: state.checking
+                  ? const SizedBox(
+                      width: LookoutSpacing.lg,
+                      height: LookoutSpacing.lg,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        semanticsLabel: WatchCopy.checkNow,
+                      ),
+                    )
+                  : const Text(WatchCopy.checkNow),
             ),
             OutlinedButton(
               key: WatchDetailsScreen.editKey,

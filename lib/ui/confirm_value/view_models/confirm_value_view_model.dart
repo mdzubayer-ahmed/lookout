@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../data/repositories/check_runner_providers.dart';
 import '../../../data/repositories/repository_providers.dart';
 import '../../../data/repositories/source_providers.dart';
 import '../../../data/repositories/source_repository.dart';
@@ -245,6 +246,7 @@ class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
     final repo = ref.read(watchRepositoryProvider);
     // Read before any await: the screen may close while saving.
     final draftNotifier = ref.read(pendingDraftProvider.notifier);
+    final notifications = ref.read(notificationRepositoryProvider);
     try {
       final String savedId;
       if (args.watchId != null) {
@@ -268,6 +270,14 @@ class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
         savedId = await repo.create(draft, c);
         // The watch exists now: never let a second Save create it again.
         draftNotifier.set(null);
+      }
+      // The first saved watch asks Android for notification permission,
+      // once ever (SPEC 2.4). Not awaited: the user sees "Watch saved" at
+      // once and the system dialog opens over Watches.
+      if (args.watchId == null) {
+        unawaited(
+          notifications.requestPermissionOnce().then((_) {}, onError: (_) {}),
+        );
       }
       if (!ref.mounted) return;
       state = state.copyWith(phase: ConfirmPhase.saved, savedWatchId: savedId);

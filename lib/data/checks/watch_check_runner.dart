@@ -8,6 +8,7 @@ import '../repositories/check_repository.dart';
 import '../repositories/source_repository.dart';
 import '../repositories/watch_repository.dart';
 import 'alert_center.dart';
+import 'first_value.dart';
 
 /// Why a watch was not checked.
 enum SkipReason { paused, notDue, missing }
@@ -104,7 +105,7 @@ class WatchCheckRunner {
     var stopped = false;
     final List<Watch> all;
     try {
-      all = await watches.watchAll().first;
+      all = await firstValue(watches.watchAll());
     } on Object {
       return const RunReport();
     }
@@ -138,7 +139,7 @@ class WatchCheckRunner {
   Future<CheckOutcome> checkNow(String watchId) async {
     final Watch? watch;
     try {
-      watch = await watches.watchOne(watchId).first;
+      watch = await firstValue(watches.watchOne(watchId));
     } on Object {
       return const CheckFailed(SourceFailure.network);
     }
@@ -196,9 +197,9 @@ class WatchCheckRunner {
     DateTime now, {
     required bool daily,
   }) async {
-    final earlier = await checks
-        .forWatch(watch.id, since: DateTime.utc(2000))
-        .first;
+    final earlier = await firstValue(
+      checks.forWatch(watch.id, since: DateTime.utc(2000)),
+    );
     final id = daily
         ? CheckIds.daily(watch.id, now)
         : CheckIds.manual(watch.id, now);
