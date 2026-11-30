@@ -66,9 +66,7 @@ class BoardValueLost implements Exception {
 /// Throws [BoardValueLost] when it cannot be read.
 final boardValueReaderProvider = Provider<BoardValueReader>(
   (ref) => (target, checks) async {
-    final read = await ref
-        .read(runnerSourceProvider)
-        .read(target.asWatch());
+    final read = await ref.read(runnerSourceProvider).read(target.asWatch());
     switch (read) {
       case ValueRead(:final value, :final inStock):
         return (value: value, inStock: inStock ?? value != null);

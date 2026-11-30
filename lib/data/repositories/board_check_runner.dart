@@ -1,4 +1,5 @@
 import '../../domain/alert_policy.dart';
+import '../../domain/models/board.dart';
 import '../../domain/models/board_check.dart';
 import '../../domain/models/board_target.dart';
 import '../../domain/models/source_read.dart';
@@ -58,18 +59,25 @@ class BoardCheckRunner {
     var saved = 0, lost = 0, failed = 0, skipped = 0;
     var stopped = false;
     final pairs = <(String, BoardTarget)>[];
+    final List<Board> list;
     try {
-      final list = await firstValue(boards.myBoards())
+      list = await firstValue(boards.myBoards())
           .timeout(const Duration(seconds: 15));
-      for (final b in list) {
+    } on Object {
+      return const BoardCheckReport();
+    }
+    for (final b in list) {
+      // One board that cannot be read (left or removed mid-run, a timeout)
+      // does not stop the others.
+      try {
         final targets = await firstValue(boards.targets(b.id))
             .timeout(const Duration(seconds: 15));
         for (final t in targets) {
           pairs.add((b.id, t));
         }
+      } on Object {
+        continue;
       }
-    } on Object {
-      return const BoardCheckReport();
     }
     for (final (boardId, target) in pairs) {
       if (clock().difference(started) >= startCutoff) {
