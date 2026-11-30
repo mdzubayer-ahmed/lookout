@@ -7,3 +7,4 @@ analyzer:
     - build/**
     - android/**
     - web/**
+    - test/rules/node_modules/**

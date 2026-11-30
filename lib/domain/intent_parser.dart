@@ -1,0 +1,413 @@
+import 'package:unorm_dart/unorm_dart.dart' as unorm;
+
+import 'models/enums.dart';
+import 'price_text.dart';
+import 'models/watch_card.dart';
+
+/// What Tier 0 understood: [card] plus the fields it could not fill.
+class IntentParse {
+  const IntentParse(this.card, this.unresolved, {this.currencyNamed = false});
+
+  final WatchCard card;
+
+  /// Fields that are blank after parsing (the model may be asked for some).
+  final Set<CardField> unresolved;
+
+  /// True when the request itself named a currency (symbol or word).
+  final bool currencyNamed;
+}
+
+/// Tier 0 of the cascade (ADR-0001, SPEC 5): a deterministic parser for the
+/// free-text request. Pure Dart, no model, never throws.
+///
+/// Every pattern is linear (no nested or ambiguous quantifiers) and the text
+/// is cut to [maxLength] first, so a hostile request cannot stall it.
+/// The request text is read and dropped: only the structured card leaves.
+abstract final class IntentParser {
+  static const maxLength = 300;
+  static const _maxInput = 2000;
+  static const _maxTitle = 80;
+
+  /// NFKC, bidi and control characters removed, whitespace collapsed, cut to
+  /// [maxLength] characters. Never throws.
+  static String normalize(String text) {
+    try {
+      final head = String.fromCharCodes(text.runes.take(_maxInput));
+      final folded = unorm.nfkc(head);
+      final out = StringBuffer();
+      var space = false;
+      for (final c in folded.runes) {
+        if (c == 0x20 || c == 0x09 || c == 0x0A || c == 0x0D || c == 0xA0) {
+          space = true;
+          continue;
+        }
+        if (strippedRune(c)) continue;
+        if (space && out.isNotEmpty) out.write(' ');
+        space = false;
+        out.writeCharCode(c);
+      }
+      return String.fromCharCodes(out.toString().runes.take(maxLength));
+    } on Object {
+      return '';
+    }
+  }
+
+  static bool strippedRune(int c) =>
+      c < 0x20 ||
+      (c >= 0x7F && c <= 0x9F) ||
+      c == 0x061C ||
+      (c >= 0x200B && c <= 0x200F) ||
+      (c >= 0x202A && c <= 0x202E) ||
+      c == 0x2060 ||
+      (c >= 0x2066 && c <= 0x2069) ||
+      c == 0xFEFF;
+
+  /// Parses [request]; [link] (the Link field) wins over a link in the text.
+  static IntentParse parse(String request, {String? link}) {
+    try {
+      return _parse(request, link);
+    } on Object {
+      return const IntentParse(WatchCard(), {
+        CardField.type,
+        CardField.title,
+        CardField.link,
+        CardField.conditionKind,
+      });
+    }
+  }
+
+  static const _num =
+      r'(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{1,2})?(?!\d)|\d{1,6}(?:[.,]\d{1,2})?(?!\d))';
+  static const _cur = r'(?:(?:ca|us|c|a)?\$|€|£)';
+  static const _curWord = r'(?: ?(?:dollars|bucks|cad|usd|eur|gbp|euros?))';
+
+  /// "under 5", "below $5", "<= 5": the number may stand alone.
+  static final _strong = RegExp(
+    r'(?:\b(?:under|undr|below|beneath|less than|lower than|cheaper than|'
+    r'no more than)\b|<=?)(?: of)? ?'
+    '($_cur)? ?$_num',
+  );
+
+  /// "max", "up to": a price only when a currency marker comes with it, so
+  /// "Pro Max 256GB" and "up to 4 tickets" are not targets.
+  static final _weak = RegExp(
+    r'\b(?:at most|up to|maximum|max|hits?|reaches|(?:drops|falls|goes) to)\b(?: of)? ?'
+    '(?:($_cur) ?$_num|$_num(?=$_curWord\\b| ?[\$€£]))',
+  );
+  static final _orLess = RegExp(
+    '$_cur? ?$_num'
+    r' ?(?:dollars|bucks|cad|usd|eur|gbp|euros?|[$€£])? ?(?:or|and) '
+    r'(?:less|under|below|lower|cheaper|fewer)',
+  );
+
+  /// The first target phrase; one with a currency marker wins.
+  static ({String digits, bool marked})? _money(String t) {
+    ({String digits, bool marked})? first;
+    final all = [..._strong.allMatches(t), ..._weak.allMatches(t)]
+      ..sort((a, b) => a.start.compareTo(b.start));
+    for (final m in all) {
+      final digits = m.group(2) ?? (m.groupCount >= 3 ? m.group(3) : null);
+      if (digits == null) continue;
+      final marked = (m.group(1) ?? '').isNotEmpty;
+      if (marked) return (digits: digits, marked: true);
+      first ??= (digits: digits, marked: false);
+    }
+    if (first != null) return first;
+    final m = _orLess.firstMatch(t);
+    final d = m?.group(1);
+    return d == null ? null : (digits: d, marked: false);
+  }
+
+  static final _url = RegExp(
+    r'''https?://[^\s<>"']{1,2048}''',
+    caseSensitive: false,
+  );
+  static final _bareHost = RegExp(
+    r'^[a-z0-9-]{1,63}(?:\.[a-z0-9-]{1,63})+(?:/|$)',
+  );
+  static final _stockCue = RegExp(
+    r'back in stock|in stock|restock|available again|sold out|out of stock|'
+    r'\bstok\b',
+  );
+  static final _comesBack = RegExp(r'comes? back');
+  static final _pageCue = RegExp(
+    r'page changes|site changes|content changes|any change|changes\b|updated?\b|'
+    r'new post|\bposts?\b|(?:is|was|gets|been) posted|posted (?:on|about|when|if)|announce|new article|'
+    r'new episode|blog',
+  );
+  static final _ticketCue = RegExp(
+    r'tickets?|concert|\bgigs?\b|festival|\bevent\b|\btour\b',
+  );
+  static final _priceCue = RegExp(
+    r'price|cheaper|drop|deal|discount|less than|under|below|at most|cost|'
+    r'\bsale\b|lower|\$|€|£',
+  );
+  static final _dealWords = RegExp(r'price|cheaper|drop|deal|discount|lower');
+  static final _onSale = RegExp(r'on sale|go on sale|goes on sale|released');
+
+  static IntentParse _parse(String request, String? linkParam) {
+    final text = normalize(request);
+    final t = text.toLowerCase();
+    final link = _link(linkParam, text);
+
+    // Type: the most specific cue first.
+    final money = _money(t);
+    final host = _host(link);
+    WatchType? type;
+    if (_stockCue.hasMatch(t) ||
+        (_comesBack.hasMatch(t) && money == null && !_dealWords.hasMatch(t))) {
+      type = WatchType.stock;
+    } else if (_pageCue.hasMatch(t) &&
+        money == null &&
+        !_dealWords.hasMatch(t) &&
+        !_ticketCue.hasMatch(t)) {
+      type = WatchType.page;
+    } else if (_ticketCue.hasMatch(t) ||
+        host.contains('ticketmaster') ||
+        host.contains('eventbrite')) {
+      type = WatchType.tickets;
+    } else if (money != null || _priceCue.hasMatch(t)) {
+      type = WatchType.price;
+    }
+
+    // Target and currency (only price and tickets have one).
+    double? threshold;
+    var asked = false;
+    if (type == null || type == WatchType.price || type == WatchType.tickets) {
+      final m = money;
+      if (m != null) {
+        asked = true;
+        threshold = _toValue(m.digits);
+        type ??= WatchType.price;
+      }
+    }
+
+    ConditionKind? kind;
+    switch (type) {
+      case WatchType.price:
+        kind = asked ? ConditionKind.belowTarget : ConditionKind.goodDeal;
+      case WatchType.tickets:
+        kind = asked
+            ? ConditionKind.belowTarget
+            : _onSale.hasMatch(t)
+            ? ConditionKind.onSale
+            : _dealWords.hasMatch(t)
+            ? ConditionKind.goodDeal
+            : ConditionKind.onSale;
+      case WatchType.stock:
+        kind = ConditionKind.backInStock;
+      case WatchType.page:
+        kind = ConditionKind.pageChange;
+      case null:
+        kind = null;
+    }
+
+    final title = _slugTitle(link) ?? _requestTitle(text) ?? _hostTitle(host);
+    final card = WatchCard(
+      type: type,
+      title: title,
+      link: link,
+      conditionKind: kind,
+      threshold: kind == ConditionKind.belowTarget ? threshold : null,
+      currency: _currency(t),
+    );
+    return IntentParse(card, {
+      for (final f in CardField.values)
+        if (card.isBlank(f) &&
+            (f != CardField.threshold ||
+                card.conditionKind == ConditionKind.belowTarget))
+          f,
+    }, currencyNamed: _currencyNamed(t));
+  }
+
+  static double? _toValue(String digits) {
+    final v = PriceText.parseAmount(digits);
+    return v != null && v > 0 && v < 100000 ? v : null;
+  }
+
+  static bool _currencyNamed(String t) =>
+      t.contains('usd') ||
+      t.contains('us\$') ||
+      t.contains('us dollar') ||
+      t.contains('€') ||
+      t.contains('£') ||
+      t.contains('gbp') ||
+      RegExp(r'\beuros?\b|\beur\b|\bcad\b').hasMatch(t);
+
+  static String _currency(String t) {
+    if (t.contains('usd') || t.contains('us\$') || t.contains('us dollar')) {
+      return 'USD';
+    }
+    if (t.contains('€') || RegExp(r'\beuros?\b|\beur\b').hasMatch(t)) {
+      return 'EUR';
+    }
+    if (t.contains('£') || t.contains('gbp')) return 'GBP';
+    return 'CAD';
+  }
+
+  static String? _link(String? param, String text) {
+    var raw = param == null ? null : _clip(unorm.nfkc(param)).trim();
+    if (raw == null || raw.isEmpty) {
+      final m = _url.firstMatch(text);
+      if (m == null) return null;
+      raw = m.group(0)!.replaceFirst(RegExp(r'[.,;:!?)\]}]+$'), '');
+    } else if (!raw.contains('://') && _bareHost.hasMatch(raw.toLowerCase())) {
+      raw = 'https://$raw';
+    }
+    if (raw.isEmpty) return null;
+    final uri = Uri.tryParse(raw);
+    // Uri lowercases the scheme and host.
+    return uri != null && uri.hasScheme && uri.hasAuthority
+        ? uri.toString()
+        : raw;
+  }
+
+  static String _clip(String s) =>
+      s.length <= 2048 ? s : String.fromCharCodes(s.runes.take(2048));
+
+  static String _host(String? link) {
+    final uri = link == null ? null : Uri.tryParse(link);
+    final host = (uri != null && uri.hasAuthority ? uri.host : '')
+        .toLowerCase();
+    return host.startsWith('www.') ? host.substring(4) : host;
+  }
+
+  static String? _hostTitle(String host) => host.isEmpty ? null : host;
+
+  /// "sony-wh1000xm5-headphones/17110555.aspx" -> "Sony WH1000XM5 Headphones".
+  static String? _slugTitle(String? link) {
+    final uri = link == null ? null : Uri.tryParse(link);
+    if (uri == null) return null;
+    for (final seg in uri.pathSegments.reversed) {
+      final name = seg.replaceFirst(RegExp(r'\.[A-Za-z0-9]{2,5}$'), '');
+      final words = <String>[];
+      for (final raw in name.split(RegExp(r'[-_+ ]'))) {
+        final w = raw.trim();
+        if (w.isEmpty) continue;
+        if (RegExp(r'^\d{6,}$').hasMatch(w)) continue;
+        if (w.length >= 20) continue;
+        words.add(_caseWord(w));
+      }
+      final joined = words.join(' ');
+      if (RegExp(r'[A-Za-z]{3}').hasMatch(joined)) return _cut(joined);
+    }
+    return null;
+  }
+
+  static String _caseWord(String w) {
+    if (RegExp(r'\d').hasMatch(w)) return w.toUpperCase();
+    return w[0].toUpperCase() + w.substring(1).toLowerCase();
+  }
+
+  static const _filler = {
+    'please',
+    'tell',
+    'me',
+    'let',
+    'know',
+    'notify',
+    'alert',
+    'ping',
+    'when',
+    'if',
+    'about',
+    'watch',
+    'keep',
+    'an',
+    'eye',
+    'on',
+    'i',
+    'want',
+    'need',
+    'is',
+    'there',
+    'a',
+    'the',
+    'these',
+    'this',
+    'those',
+    'that',
+    'my',
+    'any',
+    'it',
+    'warn',
+    'whether',
+    'for',
+    'of',
+  };
+  static const _stop = {
+    'drop',
+    'drops',
+    'goes',
+    'go',
+    'is',
+    'are',
+    'gets',
+    'get',
+    'under',
+    'below',
+    'at',
+    'falls',
+    'fall',
+    'back',
+    'on',
+    'becomes',
+    'changes',
+    'has',
+    'have',
+    'comes',
+    'come',
+    'or',
+    'if',
+    'when',
+    'costs',
+    'cost',
+    'to',
+    'in',
+    'hits',
+    'reaches',
+    'cheaper',
+    'less',
+    'new',
+    'price',
+    'will',
+    'available',
+    'sold',
+    'out',
+    'restocked',
+    'updated',
+    'posts',
+    'posted',
+    'and',
+    'be',
+  };
+
+  /// A short noun phrase from the request, never from a page (D15).
+  static String? _requestTitle(String text) {
+    final words = text
+        .toLowerCase()
+        .replaceAll(_url, ' ')
+        .split(RegExp(r'[^a-z0-9\x27]+'))
+        .where((w) => w.isNotEmpty)
+        .toList();
+    var i = 0;
+    while (i < words.length && _filler.contains(words[i])) {
+      i++;
+    }
+    final out = <String>[];
+    for (; i < words.length && out.length < 5; i++) {
+      if (_stop.contains(words[i])) break;
+      out.add(words[i]);
+    }
+    if (out.isEmpty) return null;
+    final s = out.join(' ');
+    return _cut(s[0].toUpperCase() + s.substring(1));
+  }
+
+  static String _cut(String s) {
+    if (s.length <= _maxTitle) return s;
+    final cut = s.substring(0, _maxTitle);
+    final space = cut.lastIndexOf(' ');
+    return (space > 20 ? cut.substring(0, space) : cut).trim();
+  }
+}

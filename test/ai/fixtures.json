@@ -1,0 +1,551 @@
+[
+ {
+  "request": "Tell me when these headphones drop under $150 or are a real deal",
+  "link": "https://www.bestbuy.ca/en-ca/product/sony-wh1000xm5-wireless-headphones/17110555",
+  "type": "price",
+  "kind": "belowTarget",
+  "threshold": 150,
+  "currency": "CAD",
+  "expectLink": "https://www.bestbuy.ca/en-ca/product/sony-wh1000xm5-wireless-headphones/17110555"
+ },
+ {
+  "request": "Let me know if the Sony headphones go under $200",
+  "link": null,
+  "type": "price",
+  "kind": "belowTarget",
+  "threshold": 200,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "Notify me when this laptop is 800 or less",
+  "link": "https://www.bestbuy.ca/en-ca/product/lenovo-ideapad/16000001",
+  "type": "price",
+  "kind": "belowTarget",
+  "threshold": 800,
+  "currency": "CAD",
+  "expectLink": "https://www.bestbuy.ca/en-ca/product/lenovo-ideapad/16000001"
+ },
+ {
+  "request": "alert me if the price goes below 49.99",
+  "link": null,
+  "type": "price",
+  "kind": "belowTarget",
+  "threshold": 49.99,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "I want the winter tires for at most $600 total",
+  "link": "https://www.canadiantire.ca/en/pdp/winter-tires-205-55r16.html",
+  "type": "price",
+  "kind": "belowTarget",
+  "threshold": 600,
+  "currency": "CAD",
+  "expectLink": "https://www.canadiantire.ca/en/pdp/winter-tires-205-55r16.html"
+ },
+ {
+  "request": "Is there a good deal on this monitor?",
+  "link": "https://www.amazon.ca/dp/B08GKVTD1X",
+  "type": "price",
+  "kind": "goodDeal",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": "https://www.amazon.ca/dp/B08GKVTD1X"
+ },
+ {
+  "request": "Tell me when it gets cheaper",
+  "link": "https://www.walmart.ca/en/ip/air-fryer/6000200",
+  "type": "price",
+  "kind": "goodDeal",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": "https://www.walmart.ca/en/ip/air-fryer/6000200"
+ },
+ {
+  "request": "Watch this jacket, tell me when the price drops",
+  "link": null,
+  "type": "price",
+  "kind": "goodDeal",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "Notify me if it falls under 1,200 dollars",
+  "link": null,
+  "type": "price",
+  "kind": "belowTarget",
+  "threshold": 1200,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "price drop for the textbook under $90 USD",
+  "link": null,
+  "type": "price",
+  "kind": "belowTarget",
+  "threshold": 90,
+  "currency": "USD",
+  "expectLink": null
+ },
+ {
+  "request": "tell me when this phone costs less than CA$700",
+  "link": null,
+  "type": "price",
+  "kind": "belowTarget",
+  "threshold": 700,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "let me know when it is under €350",
+  "link": null,
+  "type": "price",
+  "kind": "belowTarget",
+  "threshold": 350,
+  "currency": "EUR",
+  "expectLink": null
+ },
+ {
+  "request": "Tell me when this keyboard is a real deal",
+  "link": null,
+  "type": "price",
+  "kind": "goodDeal",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "I will buy it at $25 or lower",
+  "link": null,
+  "type": "price",
+  "kind": "belowTarget",
+  "threshold": 25,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "Let me know when the price drops below $1,499.99 on this tv",
+  "link": null,
+  "type": "price",
+  "kind": "belowTarget",
+  "threshold": 1499.99,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "tell me about discounts on this backpack",
+  "link": null,
+  "type": "price",
+  "kind": "goodDeal",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "https://www.amazon.ca/dp/B09XS7JWHH tell me when it drops under $120",
+  "link": null,
+  "type": "price",
+  "kind": "belowTarget",
+  "threshold": 120,
+  "currency": "CAD",
+  "expectLink": "https://www.amazon.ca/dp/B09XS7JWHH"
+ },
+ {
+  "request": "Cheaper than $60 please",
+  "link": null,
+  "type": "price",
+  "kind": "belowTarget",
+  "threshold": 60,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "Tell me if the bike goes less than 450",
+  "link": null,
+  "type": "price",
+  "kind": "belowTarget",
+  "threshold": 450,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "price alert: 75 bucks or less",
+  "link": null,
+  "type": "price",
+  "kind": "belowTarget",
+  "threshold": 75,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "tell me when the coat goes on sale",
+  "link": null,
+  "type": "price",
+  "kind": "goodDeal",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "Tell me when Jazz night tickets go on sale",
+  "link": "https://www.ticketmaster.ca/event/3E005D7A1B2C",
+  "type": "tickets",
+  "kind": "onSale",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": "https://www.ticketmaster.ca/event/3E005D7A1B2C"
+ },
+ {
+  "request": "Let me know when concert tickets are under $80",
+  "link": null,
+  "type": "tickets",
+  "kind": "belowTarget",
+  "threshold": 80,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "tickets for the Blue Jays game, cheaper than $50",
+  "link": null,
+  "type": "tickets",
+  "kind": "belowTarget",
+  "threshold": 50,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "Notify me when tickets drop in price",
+  "link": null,
+  "type": "tickets",
+  "kind": "goodDeal",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "I want tickets to the Dropkick Murphys show when they are on sale",
+  "link": null,
+  "type": "tickets",
+  "kind": "onSale",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "Is the festival on sale yet? tell me when it is",
+  "link": null,
+  "type": "tickets",
+  "kind": "onSale",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "Alert me if this event gets a good deal",
+  "link": "https://www.ticketmaster.ca/event/3E005D7A1B2C",
+  "type": "tickets",
+  "kind": "goodDeal",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": "https://www.ticketmaster.ca/event/3E005D7A1B2C"
+ },
+ {
+  "request": "Tell me when this event is on sale",
+  "link": "https://www.ticketmaster.ca/event/3E005D7A1B2C",
+  "type": "tickets",
+  "kind": "onSale",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": "https://www.ticketmaster.ca/event/3E005D7A1B2C"
+ },
+ {
+  "request": "concert tickets at most $120 CAD",
+  "link": null,
+  "type": "tickets",
+  "kind": "belowTarget",
+  "threshold": 120,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "Notify me when the comedy show tickets are 45 or less",
+  "link": null,
+  "type": "tickets",
+  "kind": "belowTarget",
+  "threshold": 45,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "Tickets for the symphony, tell me when they are a real deal",
+  "link": null,
+  "type": "tickets",
+  "kind": "goodDeal",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "Tell me when it is back in stock",
+  "link": "https://www.bestbuy.ca/en-ca/product/ps5-console/15689336",
+  "type": "stock",
+  "kind": "backInStock",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": "https://www.bestbuy.ca/en-ca/product/ps5-console/15689336"
+ },
+ {
+  "request": "let me know when the PS5 is in stock",
+  "link": null,
+  "type": "stock",
+  "kind": "backInStock",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "notify me when this item is restocked",
+  "link": "https://www.walmart.ca/en/ip/switch/6000199",
+  "type": "stock",
+  "kind": "backInStock",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": "https://www.walmart.ca/en/ip/switch/6000199"
+ },
+ {
+  "request": "is the sold out hoodie available again? tell me",
+  "link": null,
+  "type": "stock",
+  "kind": "backInStock",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "alert me when these running shoes are back in stock in size 10",
+  "link": null,
+  "type": "stock",
+  "kind": "backInStock",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "Tell me if the out of stock graphics card comes back",
+  "link": null,
+  "type": "stock",
+  "kind": "backInStock",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "back in stock please",
+  "link": "https://shop.example/items/lamp",
+  "type": "stock",
+  "kind": "backInStock",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": "https://shop.example/items/lamp"
+ },
+ {
+  "request": "Watch for a restock of the Switch",
+  "link": null,
+  "type": "stock",
+  "kind": "backInStock",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "notify me when the library copy is in stock",
+  "link": null,
+  "type": "stock",
+  "kind": "backInStock",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "I need this coat back in stock before January",
+  "link": null,
+  "type": "stock",
+  "kind": "backInStock",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "tell me when it is back in stock under $100",
+  "link": null,
+  "type": "stock",
+  "kind": "backInStock",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "Tell me when the page changes",
+  "link": "https://www.mun.ca/main/exams",
+  "type": "page",
+  "kind": "pageChange",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": "https://www.mun.ca/main/exams"
+ },
+ {
+  "request": "let me know when there is a new post on this page",
+  "link": "https://www.mun.ca/studentlife/news",
+  "type": "page",
+  "kind": "pageChange",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": "https://www.mun.ca/studentlife/news"
+ },
+ {
+  "request": "notify me if the exam schedule is updated",
+  "link": "https://www.mun.ca/main/exams",
+  "type": "page",
+  "kind": "pageChange",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": "https://www.mun.ca/main/exams"
+ },
+ {
+  "request": "alert me when this site changes",
+  "link": "https://residence.mun.ca/apply",
+  "type": "page",
+  "kind": "pageChange",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": "https://residence.mun.ca/apply"
+ },
+ {
+  "request": "tell me when the residence application page changes",
+  "link": null,
+  "type": "page",
+  "kind": "pageChange",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "new post on the blog, let me know",
+  "link": "https://example.org/blog",
+  "type": "page",
+  "kind": "pageChange",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": "https://example.org/blog"
+ },
+ {
+  "request": "Watch this page and notify me of any change",
+  "link": "https://www.mun.ca/main/exams",
+  "type": "page",
+  "kind": "pageChange",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": "https://www.mun.ca/main/exams"
+ },
+ {
+  "request": "tell me when MUN posts an announcement",
+  "link": null,
+  "type": "page",
+  "kind": "pageChange",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "let me know when the course list is updated",
+  "link": null,
+  "type": "page",
+  "kind": "pageChange",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "tell me when something new is posted on the bulletin board",
+  "link": null,
+  "type": "page",
+  "kind": "pageChange",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "notify me when the page content changes",
+  "link": "https://www.mun.ca/main/exams",
+  "type": "page",
+  "kind": "pageChange",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": "https://www.mun.ca/main/exams"
+ },
+ {
+  "request": "Watch this for me",
+  "link": "https://shop.example/thing",
+  "type": null,
+  "kind": null,
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": "https://shop.example/thing"
+ },
+ {
+  "request": "Tell me when it is ready",
+  "link": null,
+  "type": null,
+  "kind": null,
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "keep an eye on this",
+  "link": "https://shop.example/other",
+  "type": null,
+  "kind": null,
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": "https://shop.example/other"
+ },
+ {
+  "request": "I am waiting for something",
+  "link": null,
+  "type": null,
+  "kind": null,
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "notify me",
+  "link": null,
+  "type": null,
+  "kind": null,
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "hello",
+  "link": null,
+  "type": null,
+  "kind": null,
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "tell me when it happens",
+  "link": "https://shop.example/x",
+  "type": null,
+  "kind": null,
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": "https://shop.example/x"
+ }
+]

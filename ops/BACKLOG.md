@@ -14,14 +14,14 @@ state is in `ops/state:STATE.md`.
 | T04 | feature/watches | done | T03 | flutter-developer, ui-ux-specialist |
 | T05 | feature/deal-score | done | T04 | flutter-developer, qa-test-engineer |
 | T06 | feature/watch-engine | done | T04 | flutter-developer, security-specialist |
-| T07 | feature/new-watch-ai | todo | T06 | on-device-ai-engineer, flutter-developer |
+| T07 | feature/new-watch-ai | done | T06 | on-device-ai-engineer, flutter-developer |
 | T08 | feature/on-device-llm | todo | T07 | on-device-ai-engineer, performance-engineer |
 | T09 | feature/daily-checks | todo | T05, T06 | flutter-developer, performance-engineer |
 | T10 | feature/boards | done | T05 | flutter-developer |
 | T10b | feature/board-targets | todo | T06, T07, T09 | flutter-developer, security-specialist |
 | T11 | feature/settings | todo | T08, T09 | flutter-developer, security-specialist |
 | T12 | feature/firebase | blocked:H3,H6 | T10, T11 | firebase-engineer |
-| T13 | feature/rules | todo | T01 (tests), T12 (deploy, H7) | firebase-engineer, security-specialist |
+| T13 | feature/rules | done | T01 (tests), T12 (deploy, H7) | firebase-engineer, security-specialist |
 | T14 | feature/hardening | todo | T12, T13 | security-specialist, performance-engineer, bug-hunter |
 | T15 | feature/optional-ask-lookout | todo | T14 | on-device-ai-engineer |
 | T16 | feature/release | todo | T14 | release-manager, docs-writer |
@@ -91,6 +91,11 @@ Create board, Board details (wireframe 8) with join code + share, targets, membe
 member daily checks `uid_yyyy-MM-dd`, board alert needs two different members; tests for the two-member
 rule and join flow.
 
+**T07 follow-ups** (from sprint S02 reviews): T07b share-to-Lookout target (D17, cut from T07); T08 adds
+`AiRepository.fillMissing`/`refind` (T07 shipped only `draftWatch` and `modelStatus`); the card checks on
+links are text hygiene only, so live fetches still rely on the T06 DNS/IP guard on every hop; a typed
+target "1.299" reads as 1299 (one dot + 3 digits = thousands), so "$1.299/L" style prices are not supported.
+
 **T10b board-targets** (split out of T10 in sprint S01; finishes PLAN slice 8). "+ Add target" through
 screens 3-4 with `?board=` (`BoardRepository.addTarget`); "Add my check" reads the value with the member's
 own T06 fetch (no copying other members' values); `BoardAlertRunner` in the T09 runner with dedupe through
@@ -109,6 +114,9 @@ owner's project.
 **T13 rules.** `firestore.rules` from the access table; `test/rules` emulator tests (allowed + denied per
 cell, incl. join code list denied, check edit denied, backdated checkedAt denied, value bounds); CI job
 runs them; auditor findings fixed; deploy only after owner approval (H7).
+Status (S02): rules and 338 emulator tests done, security and code APPROVE. Left for the owner: add the CI
+job from docs/ci/rules-ci-job.md (D24) and approve the deploy (H7). T12 must write `nameKey` and free
+`names/{nameKey}` in every leave/remove batch.
 
 **T14 hardening.** Security audit (MASVS-lite) fixes; network_security_config; R8; performance budgets
 measured and met or documented; bug-hunter pass with all high/critical bugs fixed.

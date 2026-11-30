@@ -1,0 +1,461 @@
+[
+ {
+  "request": "let me know when airpods drop under $150",
+  "link": "https://www.bestbuy.ca/en-ca/product/apple-airpods-pro-2/17234567",
+  "type": "price",
+  "kind": "belowTarget",
+  "threshold": 150,
+  "currency": "CAD",
+  "expectLink": "https://www.bestbuy.ca/en-ca/product/apple-airpods-pro-2/17234567"
+ },
+ {
+  "request": "ping me if this goes below 150 bucks",
+  "link": "https://www.amazon.ca/dp/B0BDHWDR12",
+  "type": "price",
+  "kind": "belowTarget",
+  "threshold": 150,
+  "currency": "CAD",
+  "expectLink": "https://www.amazon.ca/dp/B0BDHWDR12"
+ },
+ {
+  "request": "tell me when it is under 150 CAD",
+  "link": "https://www.amazon.ca/dp/B0BDHWDR12",
+  "type": "price",
+  "kind": "belowTarget",
+  "threshold": 150,
+  "currency": "CAD",
+  "expectLink": "https://www.amazon.ca/dp/B0BDHWDR12"
+ },
+ {
+  "request": "notify me if its cheaper than 150",
+  "link": "https://www.kijiji.ca/v-textbooks/st-johns/calculus-early-transcendentals/1650000001",
+  "type": "price",
+  "kind": "belowTarget",
+  "threshold": 150,
+  "currency": "CAD",
+  "expectLink": "https://www.kijiji.ca/v-textbooks/st-johns/calculus-early-transcendentals/1650000001"
+ },
+ {
+  "request": "alert me when the price hits 149,99 $",
+  "link": "https://www.bestbuy.ca/en-ca/product/apple-airpods-pro-2/17234567",
+  "type": "price",
+  "kind": "belowTarget",
+  "threshold": 149.99,
+  "currency": "CAD",
+  "expectLink": "https://www.bestbuy.ca/en-ca/product/apple-airpods-pro-2/17234567"
+ },
+ {
+  "request": "tell me when this is under 20$",
+  "link": "https://www.amazon.ca/dp/B0BDHWDR12",
+  "type": "price",
+  "kind": "belowTarget",
+  "threshold": 20,
+  "currency": "CAD",
+  "expectLink": "https://www.amazon.ca/dp/B0BDHWDR12"
+ },
+ {
+  "request": "wanna buy it when its $75 or lower",
+  "link": "https://www.canadiantire.ca/en/pdp/trek-bike-0000123p.html",
+  "type": "price",
+  "kind": "belowTarget",
+  "threshold": 75,
+  "currency": "CAD",
+  "expectLink": "https://www.canadiantire.ca/en/pdp/trek-bike-0000123p.html"
+ },
+ {
+  "request": "lmk if the bike goes under 300",
+  "link": "https://www.canadiantire.ca/en/pdp/trek-bike-0000123p.html",
+  "type": "price",
+  "kind": "belowTarget",
+  "threshold": 300,
+  "currency": "CAD",
+  "expectLink": "https://www.canadiantire.ca/en/pdp/trek-bike-0000123p.html"
+ },
+ {
+  "request": "tell me when the price drops under $1,200",
+  "link": "https://www.bestbuy.ca/en-ca/product/apple-airpods-pro-2/17234567",
+  "type": "price",
+  "kind": "belowTarget",
+  "threshold": 1200,
+  "currency": "CAD",
+  "expectLink": "https://www.bestbuy.ca/en-ca/product/apple-airpods-pro-2/17234567"
+ },
+ {
+  "request": "notify me when this textbook is less than 40 dollars",
+  "link": "https://www.kijiji.ca/v-textbooks/st-johns/calculus-early-transcendentals/1650000001",
+  "type": "price",
+  "kind": "belowTarget",
+  "threshold": 40,
+  "currency": "CAD",
+  "expectLink": "https://www.kijiji.ca/v-textbooks/st-johns/calculus-early-transcendentals/1650000001"
+ },
+ {
+  "request": "tell me when it falls below $89.99 USD",
+  "link": "https://www.amazon.ca/dp/B0BDHWDR12",
+  "type": "price",
+  "kind": "belowTarget",
+  "threshold": 89.99,
+  "currency": "USD",
+  "expectLink": "https://www.amazon.ca/dp/B0BDHWDR12"
+ },
+ {
+  "request": "ping me when price <= 60",
+  "link": null,
+  "type": "price",
+  "kind": "belowTarget",
+  "threshold": 60,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "tell me wen the lapto drops undr $500",
+  "link": null,
+  "type": "price",
+  "kind": "belowTarget",
+  "threshold": 500,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "let me know if the monitor is at most 250 bucks",
+  "link": null,
+  "type": "price",
+  "kind": "belowTarget",
+  "threshold": 250,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "i will buy this when it reaches $35 or under",
+  "link": "https://www.kijiji.ca/v-textbooks/st-johns/calculus-early-transcendentals/1650000001",
+  "type": "price",
+  "kind": "belowTarget",
+  "threshold": 35,
+  "currency": "CAD",
+  "expectLink": "https://www.kijiji.ca/v-textbooks/st-johns/calculus-early-transcendentals/1650000001"
+ },
+ {
+  "request": "tell me if the price is a real deal",
+  "link": "https://www.amazon.ca/dp/B0BDHWDR12",
+  "type": "price",
+  "kind": "goodDeal",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": "https://www.amazon.ca/dp/B0BDHWDR12"
+ },
+ {
+  "request": "let me know when this is a good deal",
+  "link": "https://www.bestbuy.ca/en-ca/product/apple-airpods-pro-2/17234567",
+  "type": "price",
+  "kind": "goodDeal",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": "https://www.bestbuy.ca/en-ca/product/apple-airpods-pro-2/17234567"
+ },
+ {
+  "request": "notify me when the price drops",
+  "link": "https://www.amazon.ca/dp/B0BDHWDR12",
+  "type": "price",
+  "kind": "goodDeal",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": "https://www.amazon.ca/dp/B0BDHWDR12"
+ },
+ {
+  "request": "alert me if the price falls a lot",
+  "link": "https://www.kijiji.ca/v-textbooks/st-johns/calculus-early-transcendentals/1650000001",
+  "type": "price",
+  "kind": "goodDeal",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": "https://www.kijiji.ca/v-textbooks/st-johns/calculus-early-transcendentals/1650000001"
+ },
+ {
+  "request": "tell me when hockey tickets go on sale",
+  "link": "https://www.ticketmaster.ca/mun-vs-acadia-hockey-tickets/event/110060ABCDEF",
+  "type": "tickets",
+  "kind": "onSale",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": "https://www.ticketmaster.ca/mun-vs-acadia-hockey-tickets/event/110060ABCDEF"
+ },
+ {
+  "request": "ping me when tickets are on sale",
+  "link": "https://www.ticketmaster.ca/mun-vs-acadia-hockey-tickets/event/110060ABCDEF",
+  "type": "tickets",
+  "kind": "onSale",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": "https://www.ticketmaster.ca/mun-vs-acadia-hockey-tickets/event/110060ABCDEF"
+ },
+ {
+  "request": "let me know when the concert tickets are under $90",
+  "link": "https://www.ticketmaster.ca/mun-vs-acadia-hockey-tickets/event/110060ABCDEF",
+  "type": "tickets",
+  "kind": "belowTarget",
+  "threshold": 90,
+  "currency": "CAD",
+  "expectLink": "https://www.ticketmaster.ca/mun-vs-acadia-hockey-tickets/event/110060ABCDEF"
+ },
+ {
+  "request": "tickets for the game, notify me if cheaper than 55",
+  "link": "https://www.ticketmaster.ca/mun-vs-acadia-hockey-tickets/event/110060ABCDEF",
+  "type": "tickets",
+  "kind": "belowTarget",
+  "threshold": 55,
+  "currency": "CAD",
+  "expectLink": "https://www.ticketmaster.ca/mun-vs-acadia-hockey-tickets/event/110060ABCDEF"
+ },
+ {
+  "request": "tell me when tickets drop to 100 bucks or less",
+  "link": "https://www.ticketmaster.ca/mun-vs-acadia-hockey-tickets/event/110060ABCDEF",
+  "type": "tickets",
+  "kind": "belowTarget",
+  "threshold": 100,
+  "currency": "CAD",
+  "expectLink": "https://www.ticketmaster.ca/mun-vs-acadia-hockey-tickets/event/110060ABCDEF"
+ },
+ {
+  "request": "let me know when tickets go on sale",
+  "link": null,
+  "type": "tickets",
+  "kind": "onSale",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "notify me if theres a good deal on these tickets",
+  "link": "https://www.ticketmaster.ca/mun-vs-acadia-hockey-tickets/event/110060ABCDEF",
+  "type": "tickets",
+  "kind": "goodDeal",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": "https://www.ticketmaster.ca/mun-vs-acadia-hockey-tickets/event/110060ABCDEF"
+ },
+ {
+  "request": "tell me when the show tickets are 64,50 $ or less",
+  "link": "https://www.ticketmaster.ca/mun-vs-acadia-hockey-tickets/event/110060ABCDEF",
+  "type": "tickets",
+  "kind": "belowTarget",
+  "threshold": 64.5,
+  "currency": "CAD",
+  "expectLink": "https://www.ticketmaster.ca/mun-vs-acadia-hockey-tickets/event/110060ABCDEF"
+ },
+ {
+  "request": "let me know when it is back in stock",
+  "link": "https://www.bestbuy.ca/en-ca/product/apple-airpods-pro-2/17234567",
+  "type": "stock",
+  "kind": "backInStock",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": "https://www.bestbuy.ca/en-ca/product/apple-airpods-pro-2/17234567"
+ },
+ {
+  "request": "ping me on restock",
+  "link": "https://www.amazon.ca/dp/B0BDHWDR12",
+  "type": "stock",
+  "kind": "backInStock",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": "https://www.amazon.ca/dp/B0BDHWDR12"
+ },
+ {
+  "request": "it says sold out, tell me when it is available again",
+  "link": "https://www.amazon.ca/dp/B0BDHWDR12",
+  "type": "stock",
+  "kind": "backInStock",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": "https://www.amazon.ca/dp/B0BDHWDR12"
+ },
+ {
+  "request": "notify me when the ps5 is in stock",
+  "link": "https://www.bestbuy.ca/en-ca/product/apple-airpods-pro-2/17234567",
+  "type": "stock",
+  "kind": "backInStock",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": "https://www.bestbuy.ca/en-ca/product/apple-airpods-pro-2/17234567"
+ },
+ {
+  "request": "tell me wen its back in stok",
+  "link": "https://www.canadiantire.ca/en/pdp/trek-bike-0000123p.html",
+  "type": "stock",
+  "kind": "backInStock",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": "https://www.canadiantire.ca/en/pdp/trek-bike-0000123p.html"
+ },
+ {
+  "request": "alert me if this comes back in stock",
+  "link": null,
+  "type": "stock",
+  "kind": "backInStock",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "the hoodie is out of stock, let me know when it returns",
+  "link": null,
+  "type": "stock",
+  "kind": "backInStock",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "let me know when this is restocked",
+  "link": "https://www.kijiji.ca/v-textbooks/st-johns/calculus-early-transcendentals/1650000001",
+  "type": "stock",
+  "kind": "backInStock",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": "https://www.kijiji.ca/v-textbooks/st-johns/calculus-early-transcendentals/1650000001"
+ },
+ {
+  "request": "tell me when there is a new post",
+  "link": "https://blog.mun.ca/engineering/news",
+  "type": "page",
+  "kind": "pageChange",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": "https://blog.mun.ca/engineering/news"
+ },
+ {
+  "request": "notify me about a new episode on this page",
+  "link": "https://blog.mun.ca/engineering/news",
+  "type": "page",
+  "kind": "pageChange",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": "https://blog.mun.ca/engineering/news"
+ },
+ {
+  "request": "let me know when this page changes",
+  "link": "https://blog.mun.ca/engineering/news",
+  "type": "page",
+  "kind": "pageChange",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": "https://blog.mun.ca/engineering/news"
+ },
+ {
+  "request": "ping me if the registrar page is updated",
+  "link": "https://blog.mun.ca/engineering/news",
+  "type": "page",
+  "kind": "pageChange",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": "https://blog.mun.ca/engineering/news"
+ },
+ {
+  "request": "tell me when the scholarship page changes",
+  "link": null,
+  "type": "page",
+  "kind": "pageChange",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "alert me when something new is posted",
+  "link": "https://blog.mun.ca/engineering/news",
+  "type": "page",
+  "kind": "pageChange",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": "https://blog.mun.ca/engineering/news"
+ },
+ {
+  "request": "let me know if the course schedule changes",
+  "link": null,
+  "type": "page",
+  "kind": "pageChange",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "tell me about any update on this site",
+  "link": "https://blog.mun.ca/engineering/news",
+  "type": "page",
+  "kind": "pageChange",
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": "https://blog.mun.ca/engineering/news"
+ },
+ {
+  "request": "watch this",
+  "link": null,
+  "type": null,
+  "kind": null,
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "help",
+  "link": null,
+  "type": null,
+  "kind": null,
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "lol ok",
+  "link": "https://www.bestbuy.ca/en-ca/product/apple-airpods-pro-2/17234567",
+  "type": null,
+  "kind": null,
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": "https://www.bestbuy.ca/en-ca/product/apple-airpods-pro-2/17234567"
+ },
+ {
+  "request": "i need it",
+  "link": "https://www.amazon.ca/dp/B0BDHWDR12",
+  "type": null,
+  "kind": null,
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": "https://www.amazon.ca/dp/B0BDHWDR12"
+ },
+ {
+  "request": "keep me posted",
+  "link": null,
+  "type": null,
+  "kind": null,
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "something about the thing",
+  "link": null,
+  "type": null,
+  "kind": null,
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "tell me",
+  "link": null,
+  "type": null,
+  "kind": null,
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": null
+ },
+ {
+  "request": "ping me",
+  "link": "https://www.kijiji.ca/v-textbooks/st-johns/calculus-early-transcendentals/1650000001",
+  "type": null,
+  "kind": null,
+  "threshold": null,
+  "currency": "CAD",
+  "expectLink": "https://www.kijiji.ca/v-textbooks/st-johns/calculus-early-transcendentals/1650000001"
+ }
+]

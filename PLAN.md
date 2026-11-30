@@ -59,7 +59,7 @@ slice 11. Tick a slice only when its done-check passes and `bash ops/scripts/gat
 - Done: Confirm value on the emulator shows the fake Sony candidates as in wireframe 4; Pick another value
   lists the rest; security-specialist APPROVE.
 
-**[ ] Slice 5 · T07 `feature/new-watch-ai`**
+**[x] Slice 5 · T07 `feature/new-watch-ai`** (share target moved to T07b, D17)
 - Screen 3 (+ Android share target for links, `?board=` mode). `lib/domain/intent_parser.dart` (Tier 0),
   `WatchDraft`, `WatchDraftValidator`.
 - View model: `NewWatchViewModel` (request, link, card; `create`, `editField`, `next`).
@@ -133,7 +133,7 @@ slice 11. Tick a slice only when its done-check passes and `bash ops/scripts/gat
   user A's cached data (test: sign out, sign in as another user, nothing left over); the fake auth
   repository is never used in a release build. A test per error mapping.
 
-**[ ] Slice 11 · T13 `feature/rules`** (deploy needs H7)
+**[x] Slice 11 · T13 `feature/rules`** (rules + 338 emulator tests done; deploy needs H7; CI job is owner-only, D24)
 - `firestore.rules` from section 3, deny by default; `test/rules/` emulator tests (section 4); CI job.
 - Done: `firebase emulators:exec --only firestore "npm --prefix test/rules test"` green; auditor findings
   fixed; deployed rules match the file after the owner approves.
@@ -160,7 +160,7 @@ Pause/Resume, Confirm again and the check runner.
 | Field | Dart | Firestore | Notes |
 |---|---|---|---|
 | type | `WatchType` | string | price, tickets, stock, page |
-| title | `String` | string | 1-80 chars |
+| title | `String` | string | 1-80 graphemes (client); rules cap 320 code points |
 | sourceUrl | `String` | string | starts with `https://`, max 2048; never changes |
 | sourceKind | `SourceKind` | string | ticketmaster, jsonld, microdata, locator |
 | locator | `Locator` | map | `{path: string <= 300, index: int >= 0}`; structure only, no page text |
@@ -185,7 +185,7 @@ member record. Never updated or deleted in v1.
 
 **`boards/{bid}/members/{uid}`** (id = member uid). Owner record created in the board batch; others
 created by the joining user's app with a valid code.
-| uid `String` (= id; collection-group query) | name `String` 1-30 | role `String` owner/member | code `String` join code used | joinedAt `DateTime` timestamp |
+| uid `String` (= id; collection-group query) | name `String` 1-30 | nameKey `String` (`DisplayName.key(name)`, lower-case, 1-120; id of the member's `names/{key}` doc) | role `String` owner/member | code `String` join code used | joinedAt `DateTime` timestamp |
 |---|---|---|---|---|
 
 **`joinCodes/{code}`** (id = code, e.g. `K7P-29Q`). Created in the board batch. Never updated or deleted.
@@ -249,6 +249,11 @@ exact key set and types from section 2. **Signed-out: deny on every cell. Any pa
 | board checks · create | allow on the member terms | allow if `member(bid)`, target exists, id `== me + '_' + utcDay`, keys `{value, inStock, checkedAt}`, `checkedAt == request.time`, inStock bool, value number in (0, 100000) or (null and `inStock == false`) | deny | deny |
 | board checks · update | deny (create-only) | deny | deny | deny |
 | board checks · delete | allow any check (bad checks) | deny (own too) | deny | deny |
+
+Name reservation (T13): `boards/{bid}/names/{key}` holds `{uid}`, create-only. The member create must
+`getAfter` the names doc `nameKey` with `uid == me`; the names create must `getAfter` the member doc with
+`nameKey == key`, so each member has exactly one name doc, created in the same batch. The doc is deleted in
+the batch that removes or lets the member leave (T12: the repository writes `nameKey = DisplayName.key(name)` on join and the create batch, and every leave or remove batch deletes `names/{nameKey}` together with the member doc; rules refuse the member delete otherwise). Rename stays denied in v1 (no member update).
 
 Notes for the T13 rules author: rules see the state before the batch, so in the board-creation batch the
 creator is still an "other signed-in user" (no board, no member record yet). The owner's member record
