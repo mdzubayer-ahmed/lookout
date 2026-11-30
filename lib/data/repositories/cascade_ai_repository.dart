@@ -39,7 +39,12 @@ class CascadeAiRepository implements AiRepository {
         return DraftFilled(parse.card, quickRulesOnly: true);
       }
       if (ask.isEmpty) return DraftFilled(parse.card);
-      return await _askModel(IntentParser.normalize(request), parse.card, ask);
+      return await _askModel(
+        IntentParser.normalize(request),
+        parse.card,
+        ask,
+        parse.currencyNamed,
+      );
     } on Object {
       return DraftFailed(parse.card);
     }
@@ -49,8 +54,10 @@ class CascadeAiRepository implements AiRepository {
     String request,
     WatchCard base,
     Set<CardField> ask,
+    bool currencyNamed,
   ) async {
     var card = base;
+    var remaining = ask;
     String? previousError;
     for (var attempt = 0; attempt < 2; attempt++) {
       Map<String, Object?>? answer;
@@ -58,7 +65,7 @@ class CascadeAiRepository implements AiRepository {
         answer = await _llm.fillWatchCard(
           request: request,
           link: base.link,
-          ask: ask,
+          ask: remaining,
           previousError: previousError,
         );
       } on Object {
@@ -71,11 +78,18 @@ class CascadeAiRepository implements AiRepository {
       final screened = WatchDraftValidator.screenModelOutput(
         answer,
         userLink: base.link,
-        base: base,
-        ask: ask,
+        base: card,
+        ask: remaining,
+        currencyNamed: currencyNamed,
       );
+      // A retry is screened against what attempt 1 kept and asks only for
+      // the fields that are still blank.
       card = screened.kept;
-      if (screened.errors.isEmpty) break;
+      remaining = {
+        for (final f in remaining)
+          if (card.isBlank(f)) f,
+      };
+      if (screened.errors.isEmpty || remaining.isEmpty) break;
       previousError = [
         for (final e in screened.errors.entries)
           '${e.key.name}: ${e.value.name}',

@@ -1,3 +1,4 @@
+import '../../domain/link_rules.dart';
 import '../../domain/models/enums.dart';
 import '../../domain/models/watch_card.dart';
 import '../../domain/watch_draft_validator.dart';
@@ -36,6 +37,7 @@ abstract final class NewWatchCopy {
   static const notHttps = 'Use an https link.';
   static const linkInvalid = 'This link is not valid.';
   static const titleLength = 'Use 1 to 80 characters.';
+  static const titleInvalid = 'Remove unusual characters from the title.';
   static const targetRange = 'Enter a number above 0 and below 100000.';
 
   static String typeName(WatchType type) => switch (type) {
@@ -74,9 +76,9 @@ abstract final class NewWatchCopy {
   /// The Source row (D16): "`host` product page", "`host` event page" or
   /// "`host` page". Null when there is no usable link.
   static String? sourceText(WatchCard card) {
-    final uri = Uri.tryParse(card.link?.trim() ?? '');
-    if (uri == null || !uri.hasAuthority || uri.host.isEmpty) return null;
-    final host = uri.host.startsWith('www.') ? uri.host.substring(4) : uri.host;
+    // Non-ASCII hosts show as punycode, so a look-alike name is visible.
+    final host = LinkRules.displayHost(card.link);
+    if (host == null) return null;
     return switch (card.type) {
       WatchType.price || WatchType.stock => '$host product page',
       WatchType.tickets => '$host event page',
@@ -93,6 +95,7 @@ abstract final class NewWatchCopy {
     CardError.typeNotAllowedOnBoard ||
     CardError.linkChanged => fillThisIn,
     CardError.titleLength => titleLength,
+    CardError.titleInvalid => titleInvalid,
     CardError.notHttps => notHttps,
     CardError.linkInvalid => linkInvalid,
     CardError.thresholdRange || CardError.currency => targetRange,

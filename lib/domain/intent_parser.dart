@@ -6,12 +6,15 @@ import 'models/watch_card.dart';
 
 /// What Tier 0 understood: [card] plus the fields it could not fill.
 class IntentParse {
-  const IntentParse(this.card, this.unresolved);
+  const IntentParse(this.card, this.unresolved, {this.currencyNamed = false});
 
   final WatchCard card;
 
   /// Fields that are blank after parsing (the model may be asked for some).
   final Set<CardField> unresolved;
+
+  /// True when the request itself named a currency (symbol or word).
+  final bool currencyNamed;
 }
 
 /// Tier 0 of the cascade (ADR-0001, SPEC 5): a deterministic parser for the
@@ -38,7 +41,7 @@ abstract final class IntentParser {
           space = true;
           continue;
         }
-        if (_stripped(c)) continue;
+        if (strippedRune(c)) continue;
         if (space && out.isNotEmpty) out.write(' ');
         space = false;
         out.writeCharCode(c);
@@ -49,7 +52,7 @@ abstract final class IntentParser {
     }
   }
 
-  static bool _stripped(int c) =>
+  static bool strippedRune(int c) =>
       c < 0x20 ||
       (c >= 0x7F && c <= 0x9F) ||
       c == 0x061C ||
@@ -214,13 +217,22 @@ abstract final class IntentParser {
             (f != CardField.threshold ||
                 card.conditionKind == ConditionKind.belowTarget))
           f,
-    });
+    }, currencyNamed: _currencyNamed(t));
   }
 
   static double? _toValue(String digits) {
     final v = PriceText.parseAmount(digits);
     return v != null && v > 0 && v < 100000 ? v : null;
   }
+
+  static bool _currencyNamed(String t) =>
+      t.contains('usd') ||
+      t.contains('us\$') ||
+      t.contains('us dollar') ||
+      t.contains('€') ||
+      t.contains('£') ||
+      t.contains('gbp') ||
+      RegExp(r'\beuros?\b|\beur\b|\bcad\b').hasMatch(t);
 
   static String _currency(String t) {
     if (t.contains('usd') || t.contains('us\$') || t.contains('us dollar')) {

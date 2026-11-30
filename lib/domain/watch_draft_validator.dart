@@ -1,3 +1,5 @@
+import 'intent_parser.dart';
+import 'link_rules.dart';
 import 'models/enums.dart';
 import 'models/watch_card.dart';
 import 'models/watch_draft.dart';
@@ -6,6 +8,7 @@ import 'models/watch_draft.dart';
 enum CardError {
   missing,
   titleLength,
+  titleInvalid,
   notHttps,
   linkInvalid,
   linkChanged,
@@ -52,7 +55,16 @@ abstract final class WatchDraftValidator {
 
   static CardCheck validate(WatchCard card, {bool board = false}) {
     final errors = errorsOf(card, board: board);
-    return errors.isEmpty ? CardValid(card.toDraft()) : CardInvalid(errors);
+    if (errors.isNotEmpty) return CardInvalid(errors);
+    // Store the normalised link and title, not the raw text.
+    return CardValid(
+      card
+          .copyWith(
+            link: () => LinkRules.normalize(card.link),
+            title: () => IntentParser.normalize(card.title!),
+          )
+          .toDraft(),
+    );
   }
 
   /// Per-field errors of [card]; empty when the card is valid.
@@ -74,6 +86,8 @@ abstract final class WatchDraftValidator {
       errors[CardField.title] = CardError.missing;
     } else if (title.length > maxTitle) {
       errors[CardField.title] = CardError.titleLength;
+    } else if (title.runes.any(IntentParser.strippedRune)) {
+      errors[CardField.title] = CardError.titleInvalid;
     }
 
     final linkError = _linkError(card.link);
@@ -97,21 +111,20 @@ abstract final class WatchDraftValidator {
 
     if (!_currency.hasMatch(card.currency)) {
       // The card has no currency row; the threshold field carries the error.
+      // Unreachable from the screen (the currency comes from the parser and
+      // is always 3 letters); kept as a guard for other callers.
       errors.putIfAbsent(CardField.threshold, () => CardError.currency);
     }
     return errors;
   }
 
-  static CardError? _linkError(String? link) {
-    final value = link?.trim() ?? '';
-    if (value.isEmpty) return CardError.missing;
-    if (value.length > maxLink) return CardError.linkInvalid;
-    final uri = Uri.tryParse(value);
-    if (uri == null || !uri.hasScheme) return CardError.notHttps;
-    if (uri.scheme != 'https') return CardError.notHttps;
-    if (uri.host.isEmpty) return CardError.linkInvalid;
-    return null;
-  }
+  static CardError? _linkError(String? link) =>
+      switch (LinkRules.problem(link)) {
+        null => null,
+        'blank' => CardError.missing,
+        'scheme' => CardError.notHttps,
+        _ => CardError.linkInvalid,
+      };
 
   static bool _inRange(double v) => v > 0 && v < maxValue && v.isFinite;
 
@@ -125,6 +138,7 @@ abstract final class WatchDraftValidator {
     String? userLink,
     WatchCard base = const WatchCard(),
     Set<CardField>? ask,
+    bool currencyNamed = false,
   }) {
     final errors = <CardField, CardError>{};
     bool wanted(CardField f) => ask == null || ask.contains(f);
@@ -140,7 +154,7 @@ abstract final class WatchDraftValidator {
     String? title;
     final rawTitle = fromModel['title'];
     if (wanted(CardField.title) && rawTitle != null) {
-      final t = rawTitle is String ? rawTitle.trim() : '';
+      final t = rawTitle is String ? IntentParser.normalize(rawTitle) : '';
       if (t.isEmpty) {
         errors[CardField.title] = CardError.missing;
       } else if (t.length > maxTitle) {
@@ -174,9 +188,11 @@ abstract final class WatchDraftValidator {
       }
     }
 
+    // The model may name a currency only for a target it was asked for and
+    // only when the request named none (Tier 0 wins otherwise).
     var currency = base.currency;
     final rawCurrency = fromModel['currency'];
-    if (rawCurrency != null) {
+    if (rawCurrency != null && !currencyNamed && wanted(CardField.threshold)) {
       if (rawCurrency is String && _currency.hasMatch(rawCurrency)) {
         currency = rawCurrency;
       } else {

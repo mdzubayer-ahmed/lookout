@@ -65,6 +65,39 @@ void main() {
     expect(result.card.conditionKind, ConditionKind.backInStock);
   });
 
+  test(
+    'the model currency never overwrites a currency in the request',
+    () async {
+      final llm = FakeLlmService(
+        answers: [
+          {'currency': 'USD', 'type': 'price', 'condition_kind': 'goodDeal'},
+        ],
+      );
+      final result = await CascadeAiRepository(llm).draftWatch(
+        'tell me about the laptop in euros',
+        link: _link,
+      ) as DraftFilled;
+      expect(result.card.currency, 'EUR');
+    },
+  );
+
+  test('a retry asks only for the fields still blank', () async {
+    final llm = FakeLlmService(
+      answers: [
+        {'type': 'price', 'condition_kind': 'bogus'},
+        {'condition_kind': 'goodDeal', 'type': 'stock'},
+      ],
+    );
+    final result = await CascadeAiRepository(
+      llm,
+    ).draftWatch(_vague, link: _link) as DraftFilled;
+    expect(llm.calls, hasLength(2));
+    expect(llm.calls[1].ask, {CardField.conditionKind});
+    // Attempt 1's type is kept; attempt 2 cannot replace it.
+    expect(result.card.type, WatchType.price);
+    expect(result.card.conditionKind, ConditionKind.goodDeal);
+  });
+
   test('invalid answer: one retry with the error, then it is used', () async {
     final llm = FakeLlmService(
       answers: [

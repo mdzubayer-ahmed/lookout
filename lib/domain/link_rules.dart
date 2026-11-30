@@ -1,0 +1,125 @@
+/// Rules for the link of a watch (SPEC 4.7, security review). Pure Dart.
+abstract final class LinkRules {
+  static const maxLength = 2048;
+
+  static final _hostChars = RegExp(r'^[a-z0-9.-]+$');
+  static final _ipv4Like = RegExp(r'^[0-9.]+$');
+
+  /// True for characters a link must never contain: controls, spaces, bidi
+  /// and zero-width marks.
+  static bool badRune(int c) =>
+      c <= 0x20 ||
+      (c >= 0x7F && c <= 0x9F) ||
+      c == 0x061C ||
+      (c >= 0x200B && c <= 0x200F) ||
+      (c >= 0x202A && c <= 0x202E) ||
+      (c >= 0x2066 && c <= 0x2069);
+
+  /// The link as it is stored (`uri.toString()`), or null when it is not an
+  /// acceptable https link. [LinkRules.problem] says why.
+  static String? normalize(String? link) =>
+      problem(link) == null ? Uri.parse(link!.trim()).toString() : null;
+
+  /// Null when [link] is acceptable; otherwise `blank`, `length`, `scheme`
+  /// or `invalid`.
+  static String? problem(String? link) {
+    final value = link?.trim() ?? '';
+    if (value.isEmpty) return 'blank';
+    if (value.length > maxLength) return 'length';
+    if (value.runes.any(badRune)) return 'invalid';
+    final uri = Uri.tryParse(value);
+    if (uri == null || !uri.hasScheme || uri.scheme != 'https') {
+      return 'scheme';
+    }
+    if (uri.userInfo.isNotEmpty) return 'invalid';
+    final host = uri.host.toLowerCase();
+    if (host.isEmpty || !_hostChars.hasMatch(host)) return 'invalid';
+    if (!host.contains('.') ||
+        host.startsWith('.') ||
+        host.endsWith('..') ||
+        host.contains('..') ||
+        host == 'localhost' ||
+        host.endsWith('.localhost') ||
+        host.endsWith('.local') ||
+        host.endsWith('.internal') ||
+        _ipv4Like.hasMatch(host)) {
+      return 'invalid';
+    }
+    if (uri.hasPort && (uri.port < 1 || uri.port > 65535)) return 'invalid';
+    return null;
+  }
+
+  /// The host of [link] for display, in ASCII (punycode for non-ASCII
+  /// labels), without a leading "www.". Null when there is no host.
+  static String? displayHost(String? link) {
+    final uri = Uri.tryParse(link?.trim() ?? '');
+    if (uri == null || !uri.hasAuthority || uri.host.isEmpty) return null;
+    String decoded;
+    try {
+      decoded = Uri.decodeComponent(uri.host);
+    } on Object {
+      decoded = uri.host;
+    }
+    final host = [
+      for (final label in decoded.toLowerCase().split('.')) _toAscii(label),
+    ].join('.');
+    return host.startsWith('www.') ? host.substring(4) : host;
+  }
+
+  static String _toAscii(String label) {
+    if (label.runes.every((c) => c < 0x80)) return label;
+    return 'xn--${_punycode(label.runes.toList())}';
+  }
+
+  // RFC 3492 encoder.
+  static String _punycode(List<int> input) {
+    const base = 36, tMin = 1, tMax = 26, skew = 38, damp = 700;
+    var n = 128, delta = 0, bias = 72;
+    final out = StringBuffer();
+    for (final c in input) {
+      if (c < 0x80) out.writeCharCode(c);
+    }
+    final basic = out.length;
+    var h = basic;
+    if (basic > 0) out.write('-');
+    String digit(int d) => String.fromCharCode(d < 26 ? 97 + d : 22 + d);
+    int adapt(int d, int points, bool first) {
+      d = first ? d ~/ damp : d ~/ 2;
+      d += d ~/ points;
+      var k = 0;
+      while (d > ((base - tMin) * tMax) ~/ 2) {
+        d ~/= base - tMin;
+        k += base;
+      }
+      return k + ((base - tMin + 1) * d) ~/ (d + skew);
+    }
+
+    while (h < input.length) {
+      var m = 0x7FFFFFFF;
+      for (final c in input) {
+        if (c >= n && c < m) m = c;
+      }
+      delta += (m - n) * (h + 1);
+      n = m;
+      for (final c in input) {
+        if (c < n) delta++;
+        if (c == n) {
+          var q = delta;
+          for (var k = base; ; k += base) {
+            final t = k <= bias ? tMin : (k >= bias + tMax ? tMax : k - bias);
+            if (q < t) break;
+            out.write(digit(t + (q - t) % (base - t)));
+            q = (q - t) ~/ (base - t);
+          }
+          out.write(digit(q));
+          bias = adapt(delta, h + 1, h == basic);
+          delta = 0;
+          h++;
+        }
+      }
+      delta++;
+      n++;
+    }
+    return out.toString();
+  }
+}

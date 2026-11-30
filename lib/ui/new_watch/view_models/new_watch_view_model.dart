@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../data/repositories/ai_providers.dart';
 import '../../../data/repositories/ai_repository.dart';
 import '../../../domain/intent_parser.dart';
+import '../../../domain/link_rules.dart';
 import '../../../domain/models/enums.dart';
 import '../../../domain/models/watch_card.dart';
 import '../../../domain/models/watch_draft.dart';
@@ -97,8 +98,9 @@ class NewWatchViewModel extends Notifier<NewWatchState> {
       NewWatchState(link: _clampLink(args.link ?? ''), boardId: args.boardId);
 
   // A link from outside the app only pre-fills the field; cap its size.
-  static String _clampLink(String link) =>
-      link.length > 2048 ? link.substring(0, 2048) : link;
+  static String _clampLink(String link) => link.length > LinkRules.maxLength
+      ? link.substring(0, LinkRules.maxLength)
+      : link;
 
   /// The request box. At most 300 characters (SPEC 4.7).
   void setRequest(String text) {
@@ -108,7 +110,7 @@ class NewWatchViewModel extends Notifier<NewWatchState> {
     state = state.copyWith(request: clamped);
   }
 
-  void setLink(String text) => state = state.copyWith(link: text);
+  void setLink(String text) => state = state.copyWith(link: _clampLink(text));
 
   /// Create watch with on-device AI: runs the cascade and fills the card.
   Future<void> create() async {
@@ -172,8 +174,9 @@ class NewWatchViewModel extends Notifier<NewWatchState> {
   void setTitle(String text) => _update(state.card.copyWith(title: () => text));
 
   void setCardLink(String text) {
-    state = state.copyWith(link: text);
-    _update(state.card.copyWith(link: () => text));
+    final link = _clampLink(text);
+    state = state.copyWith(link: link);
+    _update(state.card.copyWith(link: () => link));
   }
 
   void setConditionKind(ConditionKind kind) => _update(
