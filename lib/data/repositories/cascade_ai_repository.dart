@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../domain/intent_parser.dart';
 import '../../domain/models/model_status.dart';
 import '../../domain/models/watch_card.dart';
@@ -24,6 +26,35 @@ class CascadeAiRepository implements AiRepository {
   Future<ModelStatus> modelStatus() async {
     try {
       return await _llm.status();
+    } on Object {
+      return const ModelStatus(ModelState.error);
+    }
+  }
+
+  @override
+  Stream<ModelStatus> modelStatusChanges() {
+    Stream<ModelStatus> source;
+    try {
+      source = _llm.statusChanges();
+    } on Object {
+      source = Stream.error(StateError('status'));
+    }
+    // An error becomes one error status and ends the stream.
+    return source.transform(
+      StreamTransformer.fromHandlers(
+        handleError: (_, _, sink) {
+          sink
+            ..add(const ModelStatus(ModelState.error))
+            ..close();
+        },
+      ),
+    );
+  }
+
+  @override
+  Future<ModelStatus> downloadModel({required bool wifiOnly}) async {
+    try {
+      return await _llm.download(wifiOnly: wifiOnly);
     } on Object {
       return const ModelStatus(ModelState.error);
     }

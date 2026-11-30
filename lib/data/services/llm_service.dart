@@ -8,6 +8,13 @@ abstract class LlmService {
   /// Whether the model can answer now. Never throws.
   Future<ModelStatus> status();
 
+  /// The current status first, then every change. Never emits an error.
+  Stream<ModelStatus> statusChanges();
+
+  /// Downloads the model files for this phone (Wi-Fi only check first).
+  /// Returns the status when it ends. Never throws.
+  Future<ModelStatus> download({required bool wifiOnly});
+
   /// Runs the `fill_watch_card` tool for the fields in [ask] only. Returns
   /// the tool arguments (`type`, `title`, `condition_kind`, `threshold`,
   /// `currency`, `link`, `notes`), or null when there is no usable answer.
@@ -26,6 +33,14 @@ class UnavailableLlmService implements LlmService {
 
   @override
   Future<ModelStatus> status() async =>
+      const ModelStatus(ModelState.notInstalled);
+
+  @override
+  Stream<ModelStatus> statusChanges() =>
+      Stream.value(const ModelStatus(ModelState.notInstalled));
+
+  @override
+  Future<ModelStatus> download({required bool wifiOnly}) async =>
       const ModelStatus(ModelState.notInstalled);
 
   @override
