@@ -81,17 +81,10 @@ enum DownloadResult { ready, needsWifi, checksum, network, storage }
 
 /// What is on disk for a catalog.
 class LocalModels {
-  const LocalModels({
-    required this.verified,
-    required this.partialBytes,
-    this.pinReport,
-  });
+  const LocalModels({required this.verified, this.pinReport});
 
   /// Files whose recorded hash and size check out, by file name -> path.
   final Map<String, String> verified;
-
-  /// Bytes already in `.part` files (a download to resume).
-  final int partialBytes;
 
   /// `FILE sha256=HEX` lines for verified files the catalog has no pin for.
   final String? pinReport;
@@ -165,7 +158,6 @@ class ModelDownloader {
     try {
       final dir = await _dir();
       final verified = <String, String>{};
-      var partial = 0;
       final report = <String>[];
       for (final f in files) {
         final path = _path(dir, f);
@@ -175,16 +167,13 @@ class ModelDownloader {
           if (!f.isPinned) report.add('${f.fileName} sha256=$hash');
           continue;
         }
-        final part = File('$path.part');
-        if (await part.exists()) partial += await part.length();
       }
       return LocalModels(
         verified: verified,
-        partialBytes: partial,
         pinReport: report.isEmpty ? null : report.join('\n'),
       );
     } on Object {
-      return const LocalModels(verified: {}, partialBytes: 0);
+      return const LocalModels(verified: {});
     }
   }
 

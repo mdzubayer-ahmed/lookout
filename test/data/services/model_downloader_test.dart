@@ -82,7 +82,7 @@ void main() {
     // A restart now: a .part file, nothing that looks ready.
     final local = await make().inspect([f]);
     expect(local.hasAll([f]), isFalse);
-    expect(local.partialBytes, 400);
+    expect(File('${tmp.path}/models/m.task.part').lengthSync(), 400);
     expect(onDisk('m.task').existsSync(), isFalse);
 
     final second = await make().download([f], wifiOnly: false);
