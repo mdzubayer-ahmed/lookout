@@ -499,7 +499,7 @@ void main() {
       expect(depth, lessThanOrEqualTo(256 + 4));
       expect(
         count(HtmlNestingGuard.parse(deep, maxDepth: 256), 'div'),
-        lessThan(300),
+        equals(257),
       );
       // Unclosed list items and cells are not nesting.
       final rows = '<table>${'<tr><td>a<td>b' * 2000}</table>';
@@ -587,7 +587,7 @@ void main() {
     test('unmatched end tags cannot cancel open formatting elements', () {
       final html = '${'<b>' * 300}${'</i>' * 300}';
       final doc = guarded(html);
-      // 300 <b> are bounded: Noah's Ark keeps 3, then the depth cut ends it.
+      // 300 <b> are bounded by the depth cut (about 257 survive), not by Noah's Ark.
       expect(count(doc, 'b'), lessThan(300));
       expect(shapeOf(doc).$1, lessThanOrEqualTo(260));
     });
