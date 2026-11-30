@@ -201,14 +201,17 @@ class WatchCheckRunner {
 
   Future<CheckOutcome> _lost(Watch watch, SourceFailure reason) async {
     if (reason.isTransient) return CheckFailed(reason);
+    // The watch may have been deleted or paused while its page was read.
+    final still = await _first(watches.watchOne(watch.id));
+    if (still == null) return const CheckSkipped(SkipReason.missing);
     // Notice only on the transition into Needs attention (SPEC 4.5).
-    if (watch.status == WatchStatus.active) {
+    if (still.status == WatchStatus.active) {
+      await watches.setStatus(still.id, WatchStatus.needsAttention);
       try {
-        await alerts.deliver(AlertPolicy.needsAttention(watch));
+        await alerts.deliver(AlertPolicy.needsAttention(still));
       } on Object {
-        // The status change below must still happen.
+        // The status is already changed; a failed notice changes nothing.
       }
-      await watches.setStatus(watch.id, WatchStatus.needsAttention);
     }
     return CheckLost(reason);
   }

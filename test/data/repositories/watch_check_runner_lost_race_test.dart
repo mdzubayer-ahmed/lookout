@@ -12,6 +12,14 @@ import 'package:lookout/domain/models/locator.dart';
 import 'package:lookout/domain/models/source_read.dart';
 import 'package:lookout/domain/models/watch.dart';
 
+class _FailingStatusWatches extends FakeWatchRepository {
+  _FailingStatusWatches({required super.checks, super.watches});
+
+  @override
+  Future<void> setStatus(String id, WatchStatus status) =>
+      throw StateError('offline');
+}
+
 /// Every read loses the value; [onRead] runs while the page is "loading".
 class _LostSource implements SourceRepository {
   Future<void> Function(String id)? onRead;
@@ -89,5 +97,24 @@ void main() {
     source.onRead = (id) => watches.delete(id);
     await r.runDaily();
     expect(notes.shown, isEmpty);
+  });
+
+  test('no needs-attention notice when setStatus fails', () async {
+    final checks = FakeCheckRepository();
+    final failing = _FailingStatusWatches(checks: checks, watches: [w('a')]);
+    final n = FakeNotificationRepository();
+    final r = WatchCheckRunner(
+      watches: failing,
+      checks: checks,
+      source: _LostSource(),
+      alerts: AlertCenter(
+        settings: FakeSettingsRepository(),
+        notifications: n,
+        clock: () => now,
+      ),
+      clock: () => now,
+    );
+    await r.runDaily();
+    expect(n.shown, isEmpty);
   });
 }
