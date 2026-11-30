@@ -5,10 +5,10 @@ import '../../domain/models/board_target.dart';
 import '../../domain/models/source_read.dart';
 import '../services/share_service.dart';
 import 'board_repository.dart';
+import 'check_runner_providers.dart';
 import 'fake_board_repository.dart';
 import 'repository_providers.dart';
 import 'sample_boards.dart';
-import 'source_providers.dart';
 
 /// The one in-memory board store every fake account shares, seeded once
 /// with SPEC section 6: the demo account ([SampleBoards.demoUid]) owns
@@ -62,12 +62,12 @@ class BoardValueLost implements Exception {
 }
 
 /// "Add my check" reads the target with the member's own phone, through
-/// [SourceRepository.read] (SPEC 4.4): no other member's value is used.
+/// [SourceRepository.read] and the same source as the daily run (SPEC 4.4): no other member's value is used.
 /// Throws [BoardValueLost] when it cannot be read.
 final boardValueReaderProvider = Provider<BoardValueReader>(
   (ref) => (target, checks) async {
     final read = await ref
-        .read(sourceRepositoryProvider)
+        .read(runnerSourceProvider)
         .read(target.asWatch());
     switch (read) {
       case ValueRead(:final value, :final inStock):

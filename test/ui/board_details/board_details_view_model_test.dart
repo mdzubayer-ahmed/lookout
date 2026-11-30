@@ -10,7 +10,6 @@ import 'package:lookout/data/repositories/check_runner_providers.dart';
 import 'package:lookout/data/repositories/fake_notification_repository.dart';
 import 'package:lookout/data/repositories/fake_settings_repository.dart';
 import 'package:lookout/data/repositories/fake_source_repository.dart';
-import 'package:lookout/data/repositories/source_providers.dart';
 import 'package:lookout/domain/models/alert_settings.dart';
 import 'package:lookout/domain/models/source_read.dart';
 import 'package:lookout/data/repositories/board_repository.dart';
@@ -321,7 +320,7 @@ void main() {
       final c = ProviderContainer(
         overrides: [
           ...fakes.overrides(),
-          sourceRepositoryProvider.overrideWithValue(source),
+          runnerSourceProvider.overrideWithValue(source),
         ],
       );
       addTearDown(c.dispose);
@@ -347,6 +346,20 @@ void main() {
       expect(source.readWatches.single.id, SampleBoards.jazzId);
       expect(source.readWatches.single.lastValue, isNull);
     });
+
+    test(
+      'fake mode reads the seeded sample value, like the daily run',
+      () async {
+        final (c, vm) = await open(fakes.repo);
+        expect(await vm.addMyCheck(SampleBoards.jazzId), isNull);
+        await settle();
+        final mine = fakes.repo.allChecks.singleWhere(
+          (x) => x.uid == 'me' && x.targetId == SampleBoards.jazzId,
+        );
+        expect(mine.value, 79);
+        expect(stateOf(c).target(SampleBoards.jazzId)!.checkedToday, isTrue);
+      },
+    );
 
     test('a lost value says so and saves nothing', () async {
       final source = FakeSourceRepository();

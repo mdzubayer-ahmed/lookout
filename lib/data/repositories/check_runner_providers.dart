@@ -13,6 +13,7 @@ import 'fake_source_repository.dart';
 import 'notification_repository.dart';
 import 'page_source_repository.dart';
 import 'repository_providers.dart';
+import 'sample_boards.dart';
 import 'settings_repository.dart';
 import 'source_repository.dart';
 
@@ -35,7 +36,7 @@ const liveSources = bool.fromEnvironment('LOOKOUT_LIVE_SOURCES');
 final runnerSourceProvider = Provider<SourceRepository>(
   (ref) => liveSources
       ? PageSourceRepository(PageFetchService(), const ExtractionService())
-      : FakeSourceRepository(),
+      : (FakeSourceRepository()..reads.addAll(SampleBoards.sourceReads)),
 );
 
 final alertCenterProvider = Provider<AlertCenter>(
