@@ -102,3 +102,4 @@ run after the limit resets. Owner-only tasks (Firebase console, emulator demo, v
 - Quality gate (what CI runs): `bash ops/scripts/gate.sh`
 - Unit and widget tests: `flutter test`
 - Rules tests (after the rules slice): `firebase emulators:exec --only firestore --project demo-lookout "npm --prefix test/rules test"`
+  (cloud sessions without a global CLI: `npx --yes firebase-tools@13.29.1 emulators:exec ...`, see test/rules/README.md)

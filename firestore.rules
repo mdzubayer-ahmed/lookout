@@ -1,0 +1,255 @@
+rules_version = '2';
+
+// Lookout rules. Deny by default; every cell of PLAN.md section 3 is opened
+// explicitly. Rules see the state before a batch, so the board-creation batch
+// (board + joinCode + owner member + owner name doc) uses getAfter/existsAfter.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- helpers ----------
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+
+    function isNum(v) { return v is number && v > 0 && v < 100000; }
+    function numOrNull(v) { return v == null || isNum(v); }
+
+    function validLocator(l) {
+      return l is map && l.keys().hasOnly(['path', 'index'])
+        && l.keys().hasAll(['path', 'index'])
+        && l.path is string && l.path.size() <= 300
+        && l.index is int && l.index >= 0;
+    }
+    function validCondition(c) {
+      return c is map && c.keys().hasOnly(['kind', 'threshold', 'currency'])
+        && c.keys().hasAll(['kind', 'currency'])
+        && c.kind in ['belowTarget', 'goodDeal', 'backInStock', 'onSale', 'pageChange']
+        && numOrNull(c.get('threshold', null))
+        && c.currency is string && c.currency.size() == 3;
+    }
+    // Alert kinds allowed per type (SPEC 4.1).
+    function kindMatchesType(t, k) {
+      return (t == 'price' && k in ['belowTarget', 'goodDeal'])
+        || (t == 'tickets' && k in ['onSale', 'belowTarget', 'goodDeal'])
+        || (t == 'stock' && k == 'backInStock')
+        || (t == 'page' && k == 'pageChange');
+    }
+    function validUrl(u) { return u is string && u.size() <= 2048 && u.matches('^https://.+$'); }
+    function validSourceKind(k) { return k in ['ticketmaster', 'jsonld', 'microdata', 'locator']; }
+
+    // Shared name check (mirrors DisplayName): no control, format, surrogate,
+    // private-use (RE2 has no \\p{Cn}, so unassigned stays client-side), filler or variation-selector characters, no
+    // outer or double spaces. Size counts code points; the grapheme caps are
+    // enforced by the client.
+    function cleanText(s, maxCodePoints) {
+      return s is string && s.size() >= 1 && s.size() <= maxCodePoints
+        && s == s.trim()
+        && !s.matches('(?s).*  .*')
+        && !s.matches('^[\\p{M}]+$')
+        && !s.matches('(?s)^\\p{Z}.*')
+        && !s.matches('(?s).*\\p{Z}$')
+        && !s.matches('(?s).*\\p{Z}\\p{Z}.*')
+        && !s.matches('(?s).*\\p{M}\\p{M}\\p{M}.*')
+        && !s.matches('(?s).*[\\p{Cc}\\p{Cf}\\p{Cs}\\p{Co}\\p{Zl}\\p{Zp}\\x{034F}\\x{115F}\\x{1160}\\x{2800}\\x{3164}\\x{FE00}-\\x{FE0F}\\x{FFA0}\\x{E0100}-\\x{E01EF}].*');
+    }
+
+    // ---------- users/{uid}/watches ----------
+    function validWatchBody(d) {
+      return d.type in ['price', 'tickets', 'stock', 'page']
+        && cleanText(d.title, 320)
+        && kindMatchesType(d.type, d.condition.kind)
+        && validUrl(d.sourceUrl)
+        && validSourceKind(d.sourceKind)
+        && validLocator(d.locator)
+        && validCondition(d.condition)
+        && d.status in ['active', 'paused', 'needsAttention']
+        && (d.get('statusBeforePause', null) == null
+            || d.statusBeforePause in ['active', 'needsAttention'])
+        && d.createdAt is timestamp
+        && (d.get('lastCheckedAt', null) == null || d.lastCheckedAt is timestamp)
+        && numOrNull(d.get('lastValue', null))
+        && (d.get('lastInStock', null) == null || d.lastInStock is bool)
+        && (d.get('lastChangedAt', null) == null || d.lastChangedAt is timestamp);
+    }
+
+    match /users/{uid}/watches/{wid} {
+      allow get, list: if signedIn() && me() == uid;
+
+      allow create: if signedIn() && me() == uid
+        && request.resource.data.keys().hasOnly(['type', 'title', 'sourceUrl', 'sourceKind',
+             'locator', 'condition', 'status', 'statusBeforePause', 'createdAt',
+             'lastCheckedAt', 'lastValue', 'lastInStock', 'lastChangedAt'])
+        && request.resource.data.keys().hasAll(['type', 'title', 'sourceUrl', 'sourceKind',
+             'locator', 'condition', 'status', 'createdAt'])
+        && validWatchBody(request.resource.data)
+        && request.resource.data.status == 'active'
+        && request.resource.data.get('statusBeforePause', null) == null
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.get('lastChangedAt', null) == null
+        && (request.resource.data.get('lastCheckedAt', null) == null
+            || request.resource.data.lastCheckedAt == request.time);
+
+      allow update: if signedIn() && me() == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+             ['title', 'condition', 'status', 'statusBeforePause', 'sourceKind', 'locator',
+              'lastCheckedAt', 'lastValue', 'lastInStock', 'lastChangedAt'])
+        && validWatchBody(request.resource.data)
+        && (request.resource.data.get('lastCheckedAt', null) == resource.data.get('lastCheckedAt', null)
+            || request.resource.data.lastCheckedAt == request.time)
+        && (request.resource.data.get('lastChangedAt', null) == resource.data.get('lastChangedAt', null)
+            || request.resource.data.lastChangedAt == request.time);
+
+      allow delete: if signedIn() && me() == uid;
+
+      match /checks/{cid} {
+        allow get, list: if signedIn() && me() == uid;
+        allow create: if signedIn() && me() == uid
+          && existsAfter(/databases/$(database)/documents/users/$(uid)/watches/$(wid))
+          && request.resource.data.keys().hasOnly(['value', 'inStock', 'checkedAt', 'hash'])
+          && request.resource.data.keys().hasAll(['checkedAt'])
+          && request.resource.data.checkedAt == request.time
+          && numOrNull(request.resource.data.get('value', null))
+          && (request.resource.data.get('inStock', null) == null
+              || request.resource.data.inStock is bool)
+          && (request.resource.data.get('hash', null) == null
+              || (request.resource.data.hash is string
+                  && request.resource.data.hash.matches('^[0-9a-f]{64}$')));
+        allow delete: if signedIn() && me() == uid;
+      }
+    }
+
+    // ---------- boards ----------
+    function boardPath(bid) { return /databases/$(database)/documents/boards/$(bid); }
+    function isMember(bid) {
+      return signedIn() && exists(/databases/$(database)/documents/boards/$(bid)/members/$(me()));
+    }
+    function isOwner(bid) {
+      return signedIn() && get(boardPath(bid)).data.ownerId == me();
+    }
+
+    match /boards/{bid} {
+      allow get: if isMember(bid);
+      // No list, update or delete in v1.
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['name', 'ownerId', 'joinCode', 'createdAt'])
+        && request.resource.data.keys().hasAll(['name', 'ownerId', 'joinCode', 'createdAt'])
+        && request.resource.data.ownerId == me()
+        && cleanText(request.resource.data.name, 240)
+        && request.resource.data.joinCode is string
+        && request.resource.data.joinCode.matches('^[A-HJKMNP-Z2-9]{3}-[A-HJKMNP-Z2-9]{3}$')
+        && request.resource.data.createdAt == request.time
+        && getAfter(/databases/$(database)/documents/joinCodes/$(request.resource.data.joinCode)).data.boardId == bid
+        && existsAfter(/databases/$(database)/documents/boards/$(bid)/members/$(me()));
+
+      match /members/{muid} {
+        allow get: if isMember(bid) || (signedIn() && muid == me());
+        allow list: if isMember(bid);
+
+        allow create: if signedIn() && muid == me()
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'nameKey', 'role', 'code', 'joinedAt'])
+          && request.resource.data.keys().hasAll(['uid', 'name', 'nameKey', 'role', 'code', 'joinedAt'])
+          && request.resource.data.uid == me()
+          && cleanText(request.resource.data.name, 120)
+          && request.resource.data.nameKey is string
+          && request.resource.data.nameKey == request.resource.data.nameKey.lower()
+          && request.resource.data.nameKey.size() >= 1 && request.resource.data.nameKey.size() <= 120
+          && !request.resource.data.nameKey.matches('(?s).*[/\\p{Cc}].*')
+          // For printable ASCII names the key is exactly the lower-cased name (DisplayName.key).
+          && (!request.resource.data.name.matches('^[\\x20-\\x7E]+$')
+              || request.resource.data.nameKey == request.resource.data.name.lower())
+          && getAfter(/databases/$(database)/documents/boards/$(bid)/names/$(request.resource.data.nameKey)).data.uid == me()
+          && request.resource.data.code is string
+          && request.resource.data.joinedAt == request.time
+          && (
+            // (a) join with a valid code
+            (request.resource.data.role == 'member'
+              && exists(boardPath(bid))
+              && get(/databases/$(database)/documents/joinCodes/$(request.resource.data.code)).data.boardId == bid
+              && get(boardPath(bid)).data.joinCode == request.resource.data.code)
+            ||
+            // (b) the creator, in the board batch
+            (request.resource.data.role == 'owner'
+              && !exists(boardPath(bid))
+              && getAfter(boardPath(bid)).data.ownerId == me()
+              && request.resource.data.code == getAfter(boardPath(bid)).data.joinCode)
+          );
+
+        // Leave (self, not owner) or removal (owner, not the owner record).
+        allow delete: if signedIn()
+          && resource.data.role != 'owner'
+          && (muid == me() || isOwner(bid))
+          // Leave or removal must free the name in the same batch.
+          && !existsAfter(/databases/$(database)/documents/boards/$(bid)/names/$(resource.data.nameKey));
+      }
+
+      // Name reservation (one doc per normalised name, create-only).
+      match /names/{key} {
+        allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(['uid'])
+          && request.resource.data.uid == me()
+          && key == key.lower() && key.size() >= 1 && key.size() <= 120
+          && getAfter(/databases/$(database)/documents/boards/$(bid)/members/$(me())).data.nameKey == key;
+        // Freed on leave (self) or removal (owner) in the same batch as the member doc.
+        allow delete: if signedIn()
+          && (!existsAfter(/databases/$(database)/documents/boards/$(bid)/members/$(resource.data.uid))
+              || getAfter(/databases/$(database)/documents/boards/$(bid)/members/$(resource.data.uid)).data.get('nameKey', null) != key)
+          && (resource.data.uid == me() || isOwner(bid));
+      }
+
+      match /targets/{tid} {
+        allow get, list: if isMember(bid);
+        allow create: if isOwner(bid)
+          && request.resource.data.keys().hasOnly(['title', 'type', 'sourceUrl', 'sourceKind',
+               'locator', 'condition', 'createdAt'])
+          && request.resource.data.keys().hasAll(['title', 'type', 'sourceUrl', 'sourceKind',
+               'locator', 'condition', 'createdAt'])
+          && cleanText(request.resource.data.title, 320)
+          && request.resource.data.type in ['price', 'tickets', 'stock']
+          && validUrl(request.resource.data.sourceUrl)
+          && validSourceKind(request.resource.data.sourceKind)
+          && validLocator(request.resource.data.locator)
+          && validCondition(request.resource.data.condition)
+          && kindMatchesType(request.resource.data.type, request.resource.data.condition.kind)
+          && request.resource.data.createdAt == request.time;
+        allow delete: if isOwner(bid);
+
+        match /checks/{cid} {
+          allow get, list: if isMember(bid);
+          allow create: if isMember(bid)
+            && exists(/databases/$(database)/documents/boards/$(bid)/targets/$(tid))
+            && request.resource.data.keys().hasOnly(['value', 'inStock', 'checkedAt'])
+            && request.resource.data.keys().hasAll(['value', 'inStock', 'checkedAt'])
+            && request.resource.data.checkedAt == request.time
+            && request.resource.data.inStock is bool
+            && (isNum(request.resource.data.value)
+                || (request.resource.data.value == null && request.resource.data.inStock == false))
+            && cid.size() == me().size() + 11
+            && cid[0:me().size()] == me()
+            && cid.matches('^.*_[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            && int(cid[me().size() + 1:me().size() + 5]) == request.time.year()
+            && int(cid[me().size() + 6:me().size() + 8]) == request.time.month()
+            && int(cid[me().size() + 9:me().size() + 11]) == request.time.day();
+          allow delete: if isOwner(bid);
+        }
+      }
+    }
+
+    // Collection-group list of own member records ("my boards").
+    match /{path=**}/members/{muid} {
+      allow list: if signedIn() && resource.data.uid == me();
+    }
+
+    // ---------- joinCodes ----------
+    match /joinCodes/{code} {
+      allow get: if signedIn();
+      allow create: if signedIn()
+        && code.matches('^[A-HJKMNP-Z2-9]{3}-[A-HJKMNP-Z2-9]{3}$')
+        && request.resource.data.keys().hasOnly(['boardId'])
+        && request.resource.data.keys().hasAll(['boardId'])
+        && request.resource.data.boardId is string
+        && !exists(/databases/$(database)/documents/boards/$(request.resource.data.boardId))
+        && getAfter(/databases/$(database)/documents/boards/$(request.resource.data.boardId)).data.ownerId == me()
+        && getAfter(/databases/$(database)/documents/boards/$(request.resource.data.boardId)).data.joinCode == code;
+    }
+  }
+}
