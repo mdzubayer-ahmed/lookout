@@ -8,6 +8,7 @@ import '../../core/theme/tokens.dart';
 import '../../core/watch_presentation.dart';
 import '../../core/widgets/state_views.dart';
 import '../../core/widgets/status_chip.dart';
+import '../check_copy.dart';
 import '../view_models/watch_details_view_model.dart';
 import 'edit_watch_sheet.dart';
 import 'price_chart.dart';
@@ -30,8 +31,9 @@ class WatchDetailsScreen extends ConsumerWidget {
 
     void showError(String? error) {
       if (error != null && context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(error)));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error), duration: CheckCopy.snackbarTime),
+        );
       }
     }
 
@@ -210,7 +212,12 @@ class _Details extends StatelessWidget {
         ],
         const SizedBox(height: LookoutSpacing.md),
         if (state.lastChange != null) Text(state.lastChange!, style: caption),
-        if (state.lastCheck != null) Text(state.lastCheck!, style: caption),
+        if (state.lastCheck != null)
+          // A live region: a finished check is announced.
+          Semantics(
+            liveRegion: true,
+            child: Text(state.lastCheck!, style: caption),
+          ),
         if (state.source != null) Text(state.source!, style: caption),
         const SizedBox(height: LookoutSpacing.xl),
         Wrap(
@@ -219,14 +226,14 @@ class _Details extends StatelessWidget {
           children: [
             FilledButton(
               key: WatchDetailsScreen.checkNowKey,
-              onPressed: state.checking ? null : onCheckNow,
+              onPressed: state.checking || state.isPaused ? null : onCheckNow,
               child: state.checking
                   ? const SizedBox(
                       width: LookoutSpacing.lg,
                       height: LookoutSpacing.lg,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        semanticsLabel: WatchCopy.checkNow,
+                        semanticsLabel: CheckCopy.checking,
                       ),
                     )
                   : const Text(WatchCopy.checkNow),

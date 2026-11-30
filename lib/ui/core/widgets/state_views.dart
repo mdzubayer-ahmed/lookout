@@ -68,7 +68,11 @@ class ErrorBanner extends StatelessWidget {
     required this.text,
     required this.actionLabel,
     required this.onAction,
+    this.neutral = false,
   });
+
+  /// A notice, not an error: neutral colours and an announced container.
+  final bool neutral;
 
   final String text;
   final String actionLabel;
@@ -77,30 +81,42 @@ class ErrorBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final background = neutral
+        ? scheme.surfaceContainerHighest
+        : scheme.errorContainer;
+    final foreground = neutral ? scheme.onSurface : scheme.onErrorContainer;
     final style = Theme.of(context).textTheme.bodyLarge
-        ?.copyWith(color: scheme.onErrorContainer);
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: LookoutSpacing.lg,
-        vertical: LookoutSpacing.sm,
-      ),
-      decoration: BoxDecoration(
-        color: scheme.errorContainer,
-        borderRadius: BorderRadius.circular(LookoutRadii.panel),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.error_outline, color: scheme.onErrorContainer),
-          const SizedBox(width: LookoutSpacing.md),
-          Expanded(child: Text(text, style: style)),
-          TextButton(
-            style: TextButton.styleFrom(
-              foregroundColor: scheme.onErrorContainer,
+        ?.copyWith(color: foreground);
+    return Semantics(
+      container: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: LookoutSpacing.lg,
+          vertical: LookoutSpacing.sm,
+        ),
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(LookoutRadii.panel),
+        ),
+        child: Row(
+          children: [
+            ExcludeSemantics(
+              child: Icon(
+                neutral
+                    ? Icons.notifications_off_outlined
+                    : Icons.error_outline,
+                color: foreground,
+              ),
             ),
-            onPressed: onAction,
-            child: Text(actionLabel),
-          ),
-        ],
+            const SizedBox(width: LookoutSpacing.md),
+            Expanded(child: Text(text, style: style)),
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: foreground),
+              onPressed: onAction,
+              child: Text(actionLabel),
+            ),
+          ],
+        ),
       ),
     );
   }

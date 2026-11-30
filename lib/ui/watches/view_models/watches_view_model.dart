@@ -161,7 +161,9 @@ class WatchesViewModel extends Notifier<WatchesState> {
   /// Banner "Turn on": asks Android again, then re-reads the state.
   Future<void> turnOnNotifications() async {
     final repo = ref.read(notificationRepositoryProvider);
-    await repo.requestPermission();
+    // Android stops showing its dialog after two refusals: then the only
+    // way is the app's notification settings.
+    if (!await repo.requestPermission()) await repo.openSettings();
     if (ref.mounted) ref.invalidate(notificationsEnabledProvider);
   }
 

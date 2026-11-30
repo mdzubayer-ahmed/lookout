@@ -20,6 +20,8 @@ class _FakeService implements NotificationService {
   @override
   Future<String?> launchRoute() async => null;
   @override
+  Future<void> openSettings() async {}
+  @override
   Future<bool> requestPermission() async {
     asks++;
     return enabled = true;

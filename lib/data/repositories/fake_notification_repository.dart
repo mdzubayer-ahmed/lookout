@@ -16,6 +16,7 @@ class FakeNotificationRepository implements NotificationRepository {
   final shown = <AlertNotice>[];
   final scheduled = <({AlertNotice notice, DateTime atUtc})>[];
   int permissionRequests = 0;
+  int settingsOpened = 0;
   bool _asked = false;
   String? launch;
   final _opened = StreamController<String>.broadcast();
@@ -56,4 +57,7 @@ class FakeNotificationRepository implements NotificationRepository {
     launch = null;
     return r;
   }
+
+  @override
+  Future<void> openSettings() async => settingsOpened++;
 }

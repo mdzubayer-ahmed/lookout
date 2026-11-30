@@ -26,6 +26,10 @@ abstract class NotificationRepository {
 
   /// Route of the notification that started the app, once.
   Future<String?> launchRoute();
+
+  /// Opens Android's notification settings for Lookout (when asking again
+  /// is no longer possible).
+  Future<void> openSettings();
 }
 
 class LocalNotificationRepository implements NotificationRepository {
@@ -83,4 +87,7 @@ class LocalNotificationRepository implements NotificationRepository {
     await init();
     return _service.launchRoute();
   }
+
+  @override
+  Future<void> openSettings() => _service.openSettings();
 }

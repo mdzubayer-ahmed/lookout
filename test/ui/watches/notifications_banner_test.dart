@@ -49,5 +49,14 @@ void main() {
     await tester.tap(find.text('Turn on'));
     await tester.pumpAndSettle();
     expect(find.byKey(WatchesScreen.notificationsBannerKey), findsOneWidget);
+    // Android will not ask again: the app's notification settings open.
+    expect(fakes.notifications.settingsOpened, 1);
+  });
+
+  testWidgets('Turn on granted does not open settings', (tester) async {
+    final fakes = await pump(tester, enabled: false);
+    await tester.tap(find.text('Turn on'));
+    await tester.pumpAndSettle();
+    expect(fakes.notifications.settingsOpened, 0);
   });
 }

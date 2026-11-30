@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
@@ -24,6 +25,9 @@ abstract class NotificationService {
 
   /// The route of the notification that started the app from closed.
   Future<String?> launchRoute();
+
+  /// Opens Android's notification settings for Lookout.
+  Future<void> openSettings();
 }
 
 class LocalNotificationService implements NotificationService {
@@ -31,6 +35,10 @@ class LocalNotificationService implements NotificationService {
     : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
   final FlutterLocalNotificationsPlugin _plugin;
+
+  static const _settingsChannel = MethodChannel(
+    'ca.mun.mzahmed.lookout/settings',
+  );
 
   static const channelId = 'lookout_alerts';
   static const channelName = 'Lookout alerts';
@@ -41,6 +49,9 @@ class LocalNotificationService implements NotificationService {
       channelName,
       importance: Importance.high,
       priority: Priority.high,
+      visibility: NotificationVisibility.private,
+      // The plugin has no publicVersion: Android shows its own hidden-content
+      // text on the lock screen.
     ),
   );
 
@@ -97,5 +108,14 @@ class LocalNotificationService implements NotificationService {
     final d = await _plugin.getNotificationAppLaunchDetails();
     if (d == null || !d.didNotificationLaunchApp) return null;
     return d.notificationResponse?.payload;
+  }
+
+  @override
+  Future<void> openSettings() async {
+    try {
+      await _settingsChannel.invokeMethod<void>('openNotificationSettings');
+    } on PlatformException {
+      // No settings screen to open: the banner stays.
+    }
   }
 }

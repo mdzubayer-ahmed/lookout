@@ -293,12 +293,24 @@ class WatchDetailsViewModel extends Notifier<WatchDetailsState> {
   /// time. Returns null on success or the "Check failed: reason" text.
   Future<String?> checkNow() async {
     if (state.checking) return null;
+    // Cooldown: a repeat tap within a minute does nothing.
+    final lastTap = ref.read(lastCheckNowProvider)[watchId];
+    final now = ref.read(clockProvider)();
+    if (lastTap != null && now.difference(lastTap) < CheckCopy.cooldown) {
+      return null;
+    }
     final flag = ref.read(checkingProvider(watchId).notifier);
     final runner = ref.read(watchCheckRunnerProvider);
     flag.set(true);
     try {
-      return switch (await runner.checkNow(watchId)) {
-        CheckSaved() || CheckLost() => null,
+      final outcome = await runner.checkNow(watchId);
+      // Only a real read starts the cooldown; a failure can be retried.
+      if (outcome is CheckSaved || outcome is CheckLost) {
+        ref.read(lastCheckNowProvider.notifier).stamp(watchId, now);
+      }
+      return switch (outcome) {
+        CheckSaved() => null,
+        CheckLost() => CheckCopy.failed(CheckCopy.lost),
         CheckFailed(:final reason) => CheckCopy.failed(
           CheckCopy.reason(reason),
         ),
@@ -315,6 +327,20 @@ class WatchDetailsViewModel extends Notifier<WatchDetailsState> {
   /// Deletes the watch and its checks.
   Future<String?> delete() => _run(() => _watches.delete(watchId));
 }
+
+/// When Check now last started per watch (for the 60 s cooldown). Lives for
+/// the app, so leaving and re-opening the screen does not reset it.
+class LastCheckNowNotifier extends Notifier<Map<String, DateTime>> {
+  @override
+  Map<String, DateTime> build() => {};
+
+  void stamp(String watchId, DateTime at) => state = {...state, watchId: at};
+}
+
+final lastCheckNowProvider =
+    NotifierProvider<LastCheckNowNotifier, Map<String, DateTime>>(
+      LastCheckNowNotifier.new,
+    );
 
 /// True while a Check now runs for the watch. Kept apart from the view
 /// model because Riverpod rebuilds it whenever the watch changes.

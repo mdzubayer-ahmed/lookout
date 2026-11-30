@@ -5,6 +5,17 @@ import '../../domain/models/source_read.dart';
 abstract final class CheckCopy {
   static String failed(String reason) => 'Check failed: $reason';
 
+  /// Spoken label of the spinner while a check runs.
+  static const checking = 'Checking';
+
+  /// Check now ignores a second tap on the same watch for this long.
+  static const cooldown = Duration(seconds: 60);
+
+  /// Snackbar time, long enough to read with a screen reader.
+  static const snackbarTime = Duration(seconds: 6);
+
+  static const lost = 'the value is no longer on the page';
+
   static const missing = 'this watch no longer exists';
 
   static String reason(SourceFailure failure) => switch (failure) {

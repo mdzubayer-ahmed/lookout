@@ -77,6 +77,7 @@ class _WatchesScreenState extends ConsumerState<WatchesScreen> {
                         ),
                         child: ErrorBanner(
                           key: WatchesScreen.notificationsBannerKey,
+                          neutral: true,
                           text: WatchCopy.notificationsOff,
                           actionLabel: WatchCopy.turnOn,
                           onAction: vm.turnOnNotifications,
