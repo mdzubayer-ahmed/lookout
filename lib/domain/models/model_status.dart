@@ -71,4 +71,22 @@ class ModelStatus {
 
   @override
   String toString() => 'ModelStatus(${state.name})';
+
+  /// Copy with some fields replaced. Nullable fields take a thunk so they
+  /// can be cleared: `copyWith(issue: () => null)`.
+  ModelStatus copyWith({
+    ModelState? state,
+    String? Function()? modelName,
+    double? Function()? progress,
+    int? Function()? sizeBytes,
+    ModelIssue? Function()? issue,
+    String? Function()? pinReport,
+  }) => ModelStatus(
+    state ?? this.state,
+    modelName: modelName == null ? this.modelName : modelName(),
+    progress: progress == null ? this.progress : progress(),
+    sizeBytes: sizeBytes == null ? this.sizeBytes : sizeBytes(),
+    issue: issue == null ? this.issue : issue(),
+    pinReport: pinReport == null ? this.pinReport : pinReport(),
+  );
 }
