@@ -1,0 +1,6 @@
+{
+  "name": "Sample Concert",
+  "id": "Z7r9jZ1A7abcd",
+  "dates": { "status": { "code": "offsale" } },
+  "priceRanges": [{ "type": "standard", "currency": "CAD", "min": 55, "max": 80 }]
+}

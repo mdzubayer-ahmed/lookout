@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../domain/models/model_status.dart';
 import '../../domain/models/watch_card.dart';
 import 'llm_service.dart';
@@ -15,16 +17,47 @@ typedef LlmCall = ({
 /// `Map` is returned, `null` is "no answer", anything else is thrown.
 class FakeLlmService implements LlmService {
   FakeLlmService({
-    this.modelStatus = const ModelStatus(ModelState.ready),
+    ModelStatus modelStatus = const ModelStatus(ModelState.ready),
     List<Object?> answers = const [],
-  }) : answers = [...answers];
+    this.downloadResult,
+  }) : answers = [...answers],
+       _status = modelStatus;
 
-  ModelStatus modelStatus;
+  ModelStatus _status;
+  final _changes = StreamController<ModelStatus>.broadcast();
+
+  /// The status [status] returns; setting it emits on [statusChanges].
+  ModelStatus get modelStatus => _status;
+  set modelStatus(ModelStatus value) {
+    _status = value;
+    _changes.add(value);
+  }
+
   final List<Object?> answers;
   final List<LlmCall> calls = [];
 
+  /// What [download] ends with; null keeps the current status.
+  ModelStatus? downloadResult;
+
+  /// The `wifiOnly` of every [download] call.
+  final List<bool> downloadCalls = [];
+
   @override
-  Future<ModelStatus> status() async => modelStatus;
+  Future<ModelStatus> status() async => _status;
+
+  @override
+  Stream<ModelStatus> statusChanges() async* {
+    yield _status;
+    yield* _changes.stream;
+  }
+
+  @override
+  Future<ModelStatus> download({required bool wifiOnly}) async {
+    downloadCalls.add(wifiOnly);
+    final result = downloadResult;
+    if (result != null) modelStatus = result;
+    return _status;
+  }
 
   @override
   Future<Map<String, Object?>?> fillWatchCard({

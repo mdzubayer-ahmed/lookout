@@ -4,6 +4,7 @@ import './alert_center.dart';
 import './watch_check_runner.dart';
 import '../services/extraction_service.dart';
 import '../services/page_fetch_service.dart';
+import '../services/ticketmaster_service.dart';
 import 'fake_notification_repository.dart';
 import 'fake_settings_repository.dart';
 import 'fake_source_repository.dart';
@@ -12,6 +13,7 @@ import 'page_source_repository.dart';
 import 'repository_providers.dart';
 import 'settings_repository.dart';
 import 'source_repository.dart';
+import 'ticketmaster_source_repository.dart';
 
 /// Phone-local settings. The fake until `main` installs the real one.
 final settingsRepositoryProvider = Provider<SettingsRepository>(
@@ -29,11 +31,15 @@ final notificationRepositoryProvider = Provider<NotificationRepository>(
 const liveSources = bool.fromEnvironment('LOOKOUT_LIVE_SOURCES');
 
 /// What the check runner reads pages with (never the model).
-final runnerSourceProvider = Provider<SourceRepository>(
-  (ref) => liveSources
-      ? PageSourceRepository(PageFetchService(), const ExtractionService())
-      : FakeSourceRepository(),
-);
+final runnerSourceProvider = Provider<SourceRepository>((ref) {
+  if (!liveSources) return FakeSourceRepository();
+  // Ticketmaster first for event links with a saved key (SPEC 4.2, D28).
+  return TicketmasterSourceRepository(
+    inner: PageSourceRepository(PageFetchService(), const ExtractionService()),
+    settings: ref.watch(settingsRepositoryProvider),
+    service: TicketmasterService(),
+  );
+});
 
 final alertCenterProvider = Provider<AlertCenter>(
   (ref) => AlertCenter(

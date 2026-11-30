@@ -1,15 +1,24 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../domain/models/alert_settings.dart';
+import '../../domain/ticketmaster_key.dart';
+import '../services/secure_store_service.dart';
 import 'settings_repository.dart';
 
 /// [SettingsRepository] on SharedPreferencesAsync, which reads from disk on
 /// every call, so the background isolate and the app always agree.
 class PrefsSettingsRepository implements SettingsRepository {
-  PrefsSettingsRepository([SharedPreferencesAsync? prefs])
-    : _prefs = prefs ?? SharedPreferencesAsync();
+  PrefsSettingsRepository({
+    SharedPreferencesAsync? prefs,
+    SecureStoreService? secure,
+  }) : _prefs = prefs ?? SharedPreferencesAsync(),
+       _secure = secure ?? FlutterSecureStoreService();
 
   final SharedPreferencesAsync _prefs;
+  final SecureStoreService _secure;
+
+  static const _wifiOnly = 'settings.modelWifiOnly';
+  static const _keyName = 'ticketmaster.key';
 
   static const _quietStart = 'settings.quietStartMinute';
   static const _quietEnd = 'settings.quietEndMinute';
@@ -26,7 +35,8 @@ class PrefsSettingsRepository implements SettingsRepository {
     return AlertSettings(
       quietStartMinute: _minute(start) ?? d.quietStartMinute,
       quietEndMinute: _minute(end) ?? d.quietEndMinute,
-      repeatAfterDays: repeat != null && repeat >= 1 && repeat <= 30
+      repeatAfterDays:
+          repeat != null && AlertSettings.repeatChoices.contains(repeat)
           ? repeat
           : d.repeatAfterDays,
     );
@@ -70,6 +80,34 @@ class PrefsSettingsRepository implements SettingsRepository {
       if (e.key.startsWith(_alertPrefix) && v is int && v < cutoff) {
         await _prefs.remove(e.key);
       }
+    }
+  }
+
+  @override
+  Future<bool> modelWifiOnly() async => await _prefs.getBool(_wifiOnly) ?? true;
+
+  @override
+  Future<void> setModelWifiOnly(bool value) => _prefs.setBool(_wifiOnly, value);
+
+  @override
+  Future<bool> hasTicketmasterKey() async => await ticketmasterKey() != null;
+
+  @override
+  Future<void> setTicketmasterKey(String key) async {
+    if (!TicketmasterKey.isValid(key)) throw const InvalidTicketmasterKey();
+    await _secure.write(_keyName, TicketmasterKey.clean(key));
+  }
+
+  @override
+  Future<void> clearTicketmasterKey() => _secure.delete(_keyName);
+
+  @override
+  Future<String?> ticketmasterKey() async {
+    try {
+      final v = await _secure.read(_keyName);
+      return v == null || v.isEmpty ? null : v;
+    } on Object {
+      return null;
     }
   }
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../domain/intent_parser.dart';
 import '../../domain/models/model_status.dart';
 import 'ai_repository.dart';
@@ -7,11 +9,26 @@ import 'ai_repository.dart';
 class FakeAiRepository implements AiRepository {
   FakeAiRepository({
     this.latency = Duration.zero,
-    this.status = const ModelStatus(ModelState.notInstalled),
+    this._status = const ModelStatus(ModelState.notInstalled),
+    this.downloadResult,
   });
 
   final Duration latency;
-  ModelStatus status;
+  ModelStatus _status;
+  final _changes = StreamController<ModelStatus>.broadcast();
+
+  /// Setting it emits on [modelStatusChanges].
+  ModelStatus get status => _status;
+  set status(ModelStatus value) {
+    _status = value;
+    _changes.add(value);
+  }
+
+  /// What [downloadModel] ends with; null keeps the current status.
+  ModelStatus? downloadResult;
+
+  /// The `wifiOnly` of every [downloadModel] call.
+  final List<bool> downloadCalls = [];
 
   /// The next answer. Set [failWith] instead to make the call throw.
   DraftResult? next;
@@ -21,7 +38,21 @@ class FakeAiRepository implements AiRepository {
   final List<({String request, String? link})> calls = [];
 
   @override
-  Future<ModelStatus> modelStatus() async => status;
+  Future<ModelStatus> modelStatus() async => _status;
+
+  @override
+  Stream<ModelStatus> modelStatusChanges() async* {
+    yield _status;
+    yield* _changes.stream;
+  }
+
+  @override
+  Future<ModelStatus> downloadModel({required bool wifiOnly}) async {
+    downloadCalls.add(wifiOnly);
+    final result = downloadResult;
+    if (result != null) status = result;
+    return _status;
+  }
 
   @override
   Future<DraftResult> draftWatch(String request, {String? link}) async {
