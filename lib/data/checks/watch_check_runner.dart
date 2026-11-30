@@ -1,0 +1,234 @@
+import '../../domain/alert_policy.dart';
+import '../../domain/check_ids.dart';
+import '../../domain/models/check.dart';
+import '../../domain/models/enums.dart';
+import '../../domain/models/source_read.dart';
+import '../../domain/models/watch.dart';
+import '../repositories/check_repository.dart';
+import '../repositories/source_repository.dart';
+import '../repositories/watch_repository.dart';
+import 'alert_center.dart';
+
+/// Why a watch was not checked.
+enum SkipReason { paused, notDue, missing }
+
+/// The result of checking one watch.
+sealed class CheckOutcome {
+  const CheckOutcome();
+}
+
+/// The value was read and one check saved; [delivery] is set when an alert
+/// was raised.
+final class CheckSaved extends CheckOutcome {
+  const CheckSaved(this.check, this.delivery);
+
+  final Check check;
+  final AlertDelivery? delivery;
+}
+
+/// The value is gone from the page: the watch needs attention.
+final class CheckLost extends CheckOutcome {
+  const CheckLost(this.reason);
+
+  final SourceFailure reason;
+}
+
+/// A temporary problem (offline, timeout): nothing saved, no status change.
+final class CheckFailed extends CheckOutcome {
+  const CheckFailed(this.reason);
+
+  final SourceFailure reason;
+}
+
+final class CheckSkipped extends CheckOutcome {
+  const CheckSkipped(this.why);
+
+  final SkipReason why;
+}
+
+/// What one daily run did.
+class RunReport {
+  const RunReport({
+    this.saved = 0,
+    this.lost = 0,
+    this.failed = 0,
+    this.skipped = 0,
+    this.stoppedEarly = false,
+  });
+
+  final int saved;
+  final int lost;
+  final int failed;
+  final int skipped;
+
+  /// The time budget ran out before every watch was looked at.
+  final bool stoppedEarly;
+}
+
+/// Checks watches: the daily background run and Check now use the same
+/// steps (SPEC 4.4). Pages are read only through [SourceRepository.read],
+/// which analyses large pages in a killable isolate. Page text never reaches
+/// this class or any log.
+class WatchCheckRunner {
+  WatchCheckRunner({
+    required this.watches,
+    required this.checks,
+    required this.source,
+    required this.alerts,
+    required this.clock,
+    this.startCutoff = const Duration(minutes: 8),
+    this.dueAfter = const Duration(hours: 20),
+    this.readTimeout = const Duration(seconds: 60),
+  });
+
+  final WatchRepository watches;
+  final CheckRepository checks;
+  final SourceRepository source;
+  final AlertCenter alerts;
+  final DateTime Function() clock;
+
+  /// No new check starts after this long into a run.
+  final Duration startCutoff;
+
+  /// A watch checked more recently than this is skipped by the daily run.
+  final Duration dueAfter;
+
+  /// Safety net around one page read.
+  final Duration readTimeout;
+
+  /// Checks every due watch, then stops starting new ones at the cutoff. One
+  /// failing watch never stops the others.
+  Future<RunReport> runDaily() async {
+    final started = clock();
+    var saved = 0, lost = 0, failed = 0, skipped = 0;
+    var stopped = false;
+    final List<Watch> all;
+    try {
+      all = await watches.watchAll().first;
+    } on Object {
+      return const RunReport();
+    }
+    for (final watch in all) {
+      if (clock().difference(started) >= startCutoff) {
+        stopped = true;
+        break;
+      }
+      final outcome = await _guarded(watch, daily: true);
+      switch (outcome) {
+        case CheckSaved():
+          saved++;
+        case CheckLost():
+          lost++;
+        case CheckFailed():
+          failed++;
+        case CheckSkipped():
+          skipped++;
+      }
+    }
+    return RunReport(
+      saved: saved,
+      lost: lost,
+      failed: failed,
+      skipped: skipped,
+      stoppedEarly: stopped,
+    );
+  }
+
+  /// Check now: one watch, any time (the 20 hour rule does not apply).
+  Future<CheckOutcome> checkNow(String watchId) async {
+    final Watch? watch;
+    try {
+      watch = await watches.watchOne(watchId).first;
+    } on Object {
+      return const CheckFailed(SourceFailure.network);
+    }
+    if (watch == null) return const CheckSkipped(SkipReason.missing);
+    return _guarded(watch, daily: false);
+  }
+
+  Future<CheckOutcome> _guarded(Watch watch, {required bool daily}) async {
+    try {
+      return await _check(watch, daily: daily);
+    } on Object {
+      // Repository or source trouble: this watch fails, the run goes on.
+      return const CheckFailed(SourceFailure.network);
+    }
+  }
+
+  Future<CheckOutcome> _check(Watch watch, {required bool daily}) async {
+    final now = clock();
+    if (daily) {
+      if (watch.status == WatchStatus.paused) {
+        return const CheckSkipped(SkipReason.paused);
+      }
+      final last = watch.lastCheckedAt;
+      if (last != null && now.difference(last) < dueAfter) {
+        return const CheckSkipped(SkipReason.notDue);
+      }
+    }
+    final SourceRead read;
+    try {
+      read = await source.read(watch).timeout(readTimeout);
+    } on Object {
+      return const CheckFailed(SourceFailure.timeout);
+    }
+    switch (read) {
+      case ValueLost(:final reason):
+        return _lost(watch, reason);
+      case ValueRead():
+        return _saved(watch, read, now, daily: daily);
+    }
+  }
+
+  Future<CheckOutcome> _lost(Watch watch, SourceFailure reason) async {
+    if (reason.isTransient) return CheckFailed(reason);
+    // Notice only on the transition into Needs attention (SPEC 4.5).
+    if (watch.status == WatchStatus.active) {
+      await watches.setStatus(watch.id, WatchStatus.needsAttention);
+      await alerts.deliver(AlertPolicy.needsAttention(watch));
+    }
+    return CheckLost(reason);
+  }
+
+  Future<CheckOutcome> _saved(
+    Watch watch,
+    ValueRead read,
+    DateTime now, {
+    required bool daily,
+  }) async {
+    final earlier = await checks
+        .forWatch(watch.id, since: DateTime.utc(2000))
+        .first;
+    final id = daily
+        ? CheckIds.daily(watch.id, now)
+        : CheckIds.manual(watch.id, now);
+    // One scheduled check per watch per UTC day, even across two runs.
+    if (earlier.any((c) => c.id == id)) {
+      return const CheckSkipped(SkipReason.notDue);
+    }
+    final previous = earlier.isEmpty ? null : earlier.last;
+    final check = Check(
+      id: id,
+      watchId: watch.id,
+      checkedAt: now,
+      value: read.value,
+      inStock: read.inStock,
+      hash: read.hash,
+    );
+    await checks.add(check);
+    final changed =
+        watch.type == WatchType.page &&
+        previous?.hash != null &&
+        read.hash != previous!.hash;
+    await watches.recordCheck(watch.id, check, changedAt: changed ? now : null);
+    final notice = AlertPolicy.watchAlert(
+      watch: watch,
+      latest: check,
+      previous: previous,
+      history: [...earlier, check],
+      now: now,
+    );
+    final delivery = notice == null ? null : await alerts.deliver(notice);
+    return CheckSaved(check, delivery);
+  }
+}
