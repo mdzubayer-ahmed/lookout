@@ -26,6 +26,13 @@ service cloud.firestore {
         && numOrNull(c.get('threshold', null))
         && c.currency is string && c.currency.size() == 3;
     }
+    // Alert kinds allowed per type (SPEC 4.1).
+    function kindMatchesType(t, k) {
+      return (t == 'price' && k in ['belowTarget', 'goodDeal'])
+        || (t == 'tickets' && k in ['onSale', 'belowTarget', 'goodDeal'])
+        || (t == 'stock' && k == 'backInStock')
+        || (t == 'page' && k == 'pageChange');
+    }
     function validUrl(u) { return u is string && u.size() <= 2048 && u.matches('^https://.+$'); }
     function validSourceKind(k) { return k in ['ticketmaster', 'jsonld', 'microdata', 'locator']; }
 
@@ -38,13 +45,18 @@ service cloud.firestore {
         && s == s.trim()
         && !s.matches('(?s).*  .*')
         && !s.matches('^[\\p{M}]+$')
-        && !s.matches('(?s).*[\\p{Cc}\\p{Cf}\\p{Cs}\\p{Co}\\x{034F}\\x{115F}\\x{1160}\\x{2800}\\x{3164}\\x{FE00}-\\x{FE0F}\\x{FFA0}\\x{E0100}-\\x{E01EF}].*');
+        && !s.matches('(?s)^\\p{Z}.*')
+        && !s.matches('(?s).*\\p{Z}$')
+        && !s.matches('(?s).*\\p{Z}\\p{Z}.*')
+        && !s.matches('(?s).*\\p{M}\\p{M}\\p{M}.*')
+        && !s.matches('(?s).*[\\p{Cc}\\p{Cf}\\p{Cs}\\p{Co}\\p{Zl}\\p{Zp}\\x{034F}\\x{115F}\\x{1160}\\x{2800}\\x{3164}\\x{FE00}-\\x{FE0F}\\x{FFA0}\\x{E0100}-\\x{E01EF}].*');
     }
 
     // ---------- users/{uid}/watches ----------
     function validWatchBody(d) {
       return d.type in ['price', 'tickets', 'stock', 'page']
-        && d.title is string && d.title.size() >= 1 && d.title.size() <= 80
+        && cleanText(d.title, 320)
+        && kindMatchesType(d.type, d.condition.kind)
         && validUrl(d.sourceUrl)
         && validSourceKind(d.sourceKind)
         && validLocator(d.locator)
@@ -134,10 +146,14 @@ service cloud.firestore {
         allow list: if isMember(bid);
 
         allow create: if signedIn() && muid == me()
-          && request.resource.data.keys().hasOnly(['uid', 'name', 'role', 'code', 'joinedAt'])
-          && request.resource.data.keys().hasAll(['uid', 'name', 'role', 'code', 'joinedAt'])
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'nameKey', 'role', 'code', 'joinedAt'])
+          && request.resource.data.keys().hasAll(['uid', 'name', 'nameKey', 'role', 'code', 'joinedAt'])
           && request.resource.data.uid == me()
           && cleanText(request.resource.data.name, 120)
+          && request.resource.data.nameKey is string
+          && request.resource.data.nameKey == request.resource.data.nameKey.lower()
+          && request.resource.data.nameKey.size() >= 1 && request.resource.data.nameKey.size() <= 120
+          && getAfter(/databases/$(database)/documents/boards/$(bid)/names/$(request.resource.data.nameKey)).data.uid == me()
           && request.resource.data.code is string
           && request.resource.data.joinedAt == request.time
           && (
@@ -166,7 +182,7 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['uid'])
           && request.resource.data.uid == me()
           && key == key.lower() && key.size() >= 1 && key.size() <= 120
-          && existsAfter(/databases/$(database)/documents/boards/$(bid)/members/$(me()));
+          && getAfter(/databases/$(database)/documents/boards/$(bid)/members/$(me())).data.nameKey == key;
         // Freed on leave (self) or removal (owner) in the same batch as the member doc.
         allow delete: if signedIn()
           && !existsAfter(/databases/$(database)/documents/boards/$(bid)/members/$(resource.data.uid))
@@ -186,6 +202,7 @@ service cloud.firestore {
           && validSourceKind(request.resource.data.sourceKind)
           && validLocator(request.resource.data.locator)
           && validCondition(request.resource.data.condition)
+          && kindMatchesType(request.resource.data.type, request.resource.data.condition.kind)
           && request.resource.data.createdAt == request.time;
         allow delete: if isOwner(bid);
 
@@ -199,7 +216,9 @@ service cloud.firestore {
             && request.resource.data.inStock is bool
             && (isNum(request.resource.data.value)
                 || (request.resource.data.value == null && request.resource.data.inStock == false))
-            && cid.matches('^' + me() + '_[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            && cid.size() == me().size() + 11
+            && cid[0:me().size()] == me()
+            && cid.matches('^.*_[0-9]{4}-[0-9]{2}-[0-9]{2}$')
             && int(cid[me().size() + 1:me().size() + 5]) == request.time.year()
             && int(cid[me().size() + 6:me().size() + 8]) == request.time.month()
             && int(cid[me().size() + 9:me().size() + 11]) == request.time.day();

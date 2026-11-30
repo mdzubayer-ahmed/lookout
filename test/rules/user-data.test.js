@@ -52,7 +52,7 @@ describe('user data: watches and checks', () => {
     it('watches create: client lastCheckedAt denied', () =>
       assertFails(setDoc(ref(alice()), watch({ lastCheckedAt: Timestamp.now() }))));
     it('watches create: title empty denied', () => assertFails(setDoc(ref(alice()), watch({ title: '' }))));
-    it('watches create: title over 80 denied', () => assertFails(setDoc(ref(alice()), watch({ title: 'x'.repeat(81) }))));
+    it('watches create: title over 320 denied', () => assertFails(setDoc(ref(alice()), watch({ title: 'x'.repeat(321) }))));
     it('watches create: locator path over 300 denied', () =>
       assertFails(setDoc(ref(alice()), watch({ locator: { path: 'p'.repeat(301), index: 0 } }))));
     it('watches create: locator negative index denied', () =>
@@ -69,6 +69,19 @@ describe('user data: watches and checks', () => {
       assertFails(setDoc(ref(alice()), watch({ condition: condition({ currency: 'CA' }) }))));
     it('watches create: lastValue 0 denied', () =>
       assertFails(setDoc(ref(alice()), watch({ lastValue: 0 }))));
+    it('watches create: title with RLO denied', () => assertFails(setDoc(ref(alice()), watch({ title: 'a\u202Eb' }))));
+    it('watches create: title with NUL denied', () => assertFails(setDoc(ref(alice()), watch({ title: 'a\u0000b' }))));
+    it('watches create: title nbsp only denied', () => assertFails(setDoc(ref(alice()), watch({ title: '\u00A0' }))));
+    it('watches create: page type with pageChange allowed', () =>
+      assertSucceeds(setDoc(ref(alice()), watch({ type: 'page', condition: condition({ kind: 'pageChange', threshold: null }) }))));
+    it('watches create: page type with belowTarget denied', () =>
+      assertFails(setDoc(ref(alice()), watch({ type: 'page', condition: condition({ kind: 'belowTarget' }) }))));
+    it('watches create: price type with pageChange denied', () =>
+      assertFails(setDoc(ref(alice()), watch({ condition: condition({ kind: 'pageChange' }) }))));
+    it('watches create: stock type with belowTarget denied', () =>
+      assertFails(setDoc(ref(alice()), watch({ type: 'stock', condition: condition({ kind: 'belowTarget' }) }))));
+    it('watches create: tickets type with onSale allowed', () =>
+      assertSucceeds(setDoc(ref(alice()), watch({ type: 'tickets', condition: condition({ kind: 'onSale' }) }))));
     it('watches create: statusBeforePause set denied', () =>
       assertFails(setDoc(ref(alice()), watch({ statusBeforePause: 'active' }))));
   });
@@ -93,6 +106,8 @@ describe('user data: watches and checks', () => {
       assertFails(updateDoc(ref(alice()), { lastChangedAt: Timestamp.now() })));
     it('watches update: lastChangedAt request.time allowed', () =>
       assertSucceeds(updateDoc(ref(alice()), { lastChangedAt: ts() })));
+    it('watches update: condition kind not allowed for the type denied', () =>
+      assertFails(updateDoc(ref(alice()), { condition: condition({ kind: 'backInStock' }) })));
     it('watches update: new field denied', () => assertFails(updateDoc(ref(alice()), { sneaky: true })));
     it('watches update: bad status denied', () => assertFails(updateDoc(ref(alice()), { status: 'gone' })));
     it('watches update: lastValue 100000 denied', () => assertFails(updateDoc(ref(alice()), { lastValue: 100000 })));

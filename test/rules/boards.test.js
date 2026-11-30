@@ -4,8 +4,8 @@ const { newEnv, ts, utcDay, dayOffset, target, condition, seedBoard, CODE, Times
 
 const NEWCODE = 'N3W-4PQ';
 const board = (over = {}) => ({ name: 'Winter books', ownerId: 'carol', joinCode: NEWCODE, createdAt: ts(), ...over });
-const owner = (over = {}) => ({ uid: 'carol', name: 'Carol', role: 'owner', code: NEWCODE, joinedAt: ts(), ...over });
-const joiner = (uid, name, over = {}) => ({ uid, name, role: 'member', code: CODE, joinedAt: ts(), ...over });
+const owner = (over = {}) => ({ uid: 'carol', name: 'Carol', nameKey: 'carol', role: 'owner', code: NEWCODE, joinedAt: ts(), ...over });
+const joiner = (uid, name, over = {}) => ({ uid, name, nameKey: name.toLowerCase(), role: 'member', code: CODE, joinedAt: ts(), ...over });
 
 describe('boards', () => {
   let env;
@@ -106,7 +106,7 @@ describe('boards', () => {
 
   describe('members', () => {
     const mref = (db, uid) => doc(db, `boards/b1/members/${uid}`);
-    function join(db, uid, name, { mem = joiner(uid, name), key = name.toLowerCase(), skipName = false } = {}) {
+    function join(db, uid, name, { key = name.toLowerCase(), mem = joiner(uid, name, { nameKey: key }), skipName = false } = {}) {
       const b = writeBatch(db);
       b.set(mref(db, uid), mem);
       if (!skipName) b.set(doc(db, `boards/b1/names/${key}`), { uid });
@@ -163,10 +163,51 @@ describe('boards', () => {
       assertFails(join(as('stranger'), 'stranger', 'MAX', { key: 'max' }).commit()));
     for (const [k, v] of Object.entries({
       empty: '', 'zero-width': 'a​b', control: 'a\u0001', filler: 'ㅤ', 'marks only': '́',
-      'trailing space': 'Sam ', 'double space': 'S  m', 'over 120': 'x'.repeat(121), 'variation selector': 'a️',
+      'trailing space': 'Sam ', 'double space': 'S  m', 'ideographic space only': '\u3000', 'nbsp only': '\u00A0', 'line separator': 'a\u2028b', 'leading nbsp': '\u00A0Sam', 'trailing ideographic space': 'Sam\u3000', 'double nbsp': 'a\u00A0\u00A0b', 'three combining marks': 'a\u0301\u0302\u0303', 'over 120': 'x'.repeat(121), 'variation selector': 'a️',
     })) {
       it(`members create: name ${k} denied`, () => assertFails(join(as('stranger'), 'stranger', v, { key: 'sam' }).commit()));
     }
+
+    it('members create: join without a names doc denied (A2)', () =>
+      assertFails(join(as('stranger'), 'stranger', 'Sam', { skipName: true }).commit()));
+    it('members create: names doc owned by another uid denied', () => {
+      const db = as('stranger'); const b = writeBatch(db);
+      b.set(mref(db, 'stranger'), joiner('stranger', 'Sam'));
+      b.set(doc(db, 'boards/b1/names/sam'), { uid: 'mem' });
+      return assertFails(b.commit());
+    });
+    it('members create: nameKey missing denied', () => {
+      const m = joiner('stranger', 'Sam'); delete m.nameKey;
+      return assertFails(join(as('stranger'), 'stranger', 'Sam', { mem: m }).commit());
+    });
+    it('members create: upper-case nameKey denied', () =>
+      assertFails(join(as('stranger'), 'stranger', 'Sam', { key: 'SAM' }).commit()));
+    it('members create: nameKey over 120 denied', () =>
+      assertFails(join(as('stranger'), 'stranger', 'Sam', { key: 'x'.repeat(121) }).commit()));
+    it('members create: squatting another name doc with an unrelated nameKey denied (A1)', () => {
+      const db = as('stranger'); const b = writeBatch(db);
+      b.set(mref(db, 'stranger'), joiner('stranger', 'Sam'));
+      b.set(doc(db, 'boards/b1/names/sam'), { uid: 'stranger' });
+      b.set(doc(db, 'boards/b1/names/alice'), { uid: 'stranger' });
+      return assertFails(b.commit());
+    });
+    it('members create: nameKey pointing at a key not in the batch denied (A2)', () =>
+      assertFails(join(as('stranger'), 'stranger', 'Sam', { mem: joiner('stranger', 'Sam', { nameKey: 'ghost' }) }).commit()));
+    it('names create: squatting a key that is not my member nameKey denied (A1)', () =>
+      assertFails(setDoc(doc(as('mem'), 'boards/b1/names/alice'), { uid: 'mem' })));
+    it('names create: key different from the member nameKey denied in a join batch', () => {
+      const db = as('stranger'); const b = writeBatch(db);
+      b.set(mref(db, 'stranger'), joiner('stranger', 'Sam'));
+      b.set(doc(db, 'boards/b1/names/other'), { uid: 'stranger' });
+      return assertFails(b.commit());
+    });
+    it('names delete: owner removing a member together with the squat-free name doc allowed (A17)', () => {
+      const db = as('owner'); const b = writeBatch(db);
+      b.delete(mref(db, 'mem')); b.delete(doc(db, 'boards/b1/names/max'));
+      return assertSucceeds(b.commit());
+    });
+    it('names delete: owner deleting the owner own name doc denied', () =>
+      assertFails(deleteDoc(doc(as('owner'), 'boards/b1/names/olive'))));
     it('members create: unicode name allowed', () =>
       assertSucceeds(join(as('stranger'), 'stranger', 'José 😀', { key: 'jose 😀' }).commit()));
 
@@ -273,10 +314,20 @@ describe('boards', () => {
     it('targets create: bad sourceKind denied', () => assertFails(setDoc(tref(as('owner'), 't2'), target({ sourceKind: 'x' }))));
     for (const [k, v] of Object.entries({
       empty: '', 'zero-width': 'a​b', control: 'a\u0000', filler: 'ㅤ', 'marks only': '́́',
-      'trailing space': 'Book ', 'double space': 'a  b', 'over 320': 'x'.repeat(321),
+      'trailing space': 'Book ', 'double space': 'a  b', 'ideographic space only': '\u3000', 'nbsp only': '\u00A0', 'line separator': 'a\u2028b', 'three combining marks': 'a\u0301\u0302\u0303', 'over 320': 'x'.repeat(321),
     })) {
       it(`targets create: title ${k} denied`, () => assertFails(setDoc(tref(as('owner'), 't2'), target({ title: v }))));
     }
+    it('targets create: type price with onSale denied', () =>
+      assertFails(setDoc(tref(as('owner'), 't2'), target({ condition: condition({ kind: 'onSale' }) }))));
+    it('targets create: type price with pageChange denied', () =>
+      assertFails(setDoc(tref(as('owner'), 't2'), target({ condition: condition({ kind: 'pageChange' }) }))));
+    it('targets create: type stock with backInStock allowed', () =>
+      assertSucceeds(setDoc(tref(as('owner'), 't2'), target({ type: 'stock', condition: condition({ kind: 'backInStock', threshold: null }) }))));
+    it('targets create: type stock with goodDeal denied', () =>
+      assertFails(setDoc(tref(as('owner'), 't2'), target({ type: 'stock', condition: condition({ kind: 'goodDeal' }) }))));
+    it('targets create: type tickets with onSale allowed', () =>
+      assertSucceeds(setDoc(tref(as('owner'), 't2'), target({ type: 'tickets', condition: condition({ kind: 'onSale' }) }))));
     it('targets update: owner denied', () => assertFails(updateDoc(tref(as('owner')), { title: 'New' })));
     it('targets update: member denied', () => assertFails(updateDoc(tref(as('mem')), { title: 'New' })));
     it('targets update: signed-out denied', () => assertFails(updateDoc(tref(out()), { title: 'New' })));

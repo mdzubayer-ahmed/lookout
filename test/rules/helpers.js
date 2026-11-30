@@ -61,14 +61,14 @@ async function seedBoard(env) {
     const now = Timestamp.now();
     await setDoc(doc(db, 'boards/b1'), { name: 'Textbooks', ownerId: 'owner', joinCode: CODE, createdAt: now });
     await setDoc(doc(db, 'joinCodes', CODE), { boardId: 'b1' });
-    await setDoc(doc(db, 'boards/b1/members/owner'), { uid: 'owner', name: 'Olive', role: 'owner', code: CODE, joinedAt: now });
-    await setDoc(doc(db, 'boards/b1/members/mem'), { uid: 'mem', name: 'Max', role: 'member', code: CODE, joinedAt: now });
+    await setDoc(doc(db, 'boards/b1/members/owner'), { uid: 'owner', name: 'Olive', nameKey: 'olive', role: 'owner', code: CODE, joinedAt: now });
+    await setDoc(doc(db, 'boards/b1/members/mem'), { uid: 'mem', name: 'Max', nameKey: 'max', role: 'member', code: CODE, joinedAt: now });
     await setDoc(doc(db, 'boards/b1/names/olive'), { uid: 'owner' });
     await setDoc(doc(db, 'boards/b1/names/max'), { uid: 'mem' });
     await setDoc(doc(db, 'boards/b1/targets/t1'), target({ createdAt: now }));
     await setDoc(doc(db, 'boards/b2'), { name: 'Other', ownerId: 'other', joinCode: 'B2B-222', createdAt: now });
     await setDoc(doc(db, 'joinCodes', 'B2B-222'), { boardId: 'b2' });
-    await setDoc(doc(db, 'boards/b2/members/other'), { uid: 'other', name: 'Otto', role: 'owner', code: 'B2B-222', joinedAt: now });
+    await setDoc(doc(db, 'boards/b2/members/other'), { uid: 'other', name: 'Otto', nameKey: 'otto', role: 'owner', code: 'B2B-222', joinedAt: now });
     await setDoc(doc(db, 'boards/b2/targets/t1'), target({ createdAt: now }));
   });
 }
