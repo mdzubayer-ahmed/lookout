@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../data/repositories/ai_providers.dart';
 import '../../../data/repositories/repository_providers.dart';
 import '../../../data/repositories/source_providers.dart';
 import '../../../data/repositories/source_repository.dart';
@@ -89,12 +90,14 @@ class ConfirmValueState {
     String? errorText,
     bool retry = true,
     List<Candidate> candidates = const [],
+    int selected = 0,
   }) => ConfirmValueState(
     phase: phase,
     mode: mode ?? this.mode,
     type: type ?? this.type,
     title: title ?? this.title,
     candidates: candidates,
+    selected: selected,
     errorText: errorText,
     canRetry: retry,
   );
@@ -137,6 +140,7 @@ class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
     final String url;
     final WatchType type;
     final String title;
+    Watch? again;
     if (args.watchId != null) {
       final watch = await _watchOnce(args.watchId!);
       if (!ref.mounted || id != _loadId) return;
@@ -148,6 +152,7 @@ class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
         return;
       }
       (url, type, title) = (watch.sourceUrl, watch.type, watch.title);
+      again = watch;
     } else if (args.boardId != null) {
       state = state._with(
         phase: ConfirmPhase.failed,
@@ -179,6 +184,10 @@ class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
           for (final c in candidates)
             if (c.inPage) c,
         ].take(maxShownCandidates).toList();
+        final selected = again == null || shown.isEmpty
+            ? 0
+            : await _refind(again, shown);
+        if (!ref.mounted || id != _loadId) return;
         state = shown.isEmpty
             ? state._with(
                 phase: ConfirmPhase.noCandidates,
@@ -190,6 +199,7 @@ class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
                 type: type,
                 title: title,
                 candidates: shown,
+                selected: selected,
               );
       case CandidatesFailed(:final reason):
         state = reason == SourceFailure.noCandidates
@@ -204,6 +214,24 @@ class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
                 title: title,
                 errorText: ConfirmCopy.reason(reason),
               );
+    }
+  }
+
+  /// Again mode (D30, D32): the candidate the on-device model says is the
+  /// watched value now. With no model or no answer it is the top one.
+  Future<int> _refind(Watch watch, List<Candidate> shown) async {
+    try {
+      final i = await ref
+          .read(aiRepositoryProvider)
+          .refind(
+            shown,
+            oldTitle: watch.title,
+            oldValue: watch.lastValue,
+            oldCurrency: watch.condition.currency,
+          );
+      return i != null && i >= 0 && i < shown.length ? i : 0;
+    } on Object {
+      return 0;
     }
   }
 

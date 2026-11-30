@@ -4,8 +4,11 @@ import 'locator.dart';
 /// One value found on a page, shown numbered on Confirm value (SPEC 2.4).
 ///
 /// Only [sourceKind] and [locator] are saved with a watch. [context],
-/// [wasValue] and [detail] are display text from the page: never stored,
-/// never synced and never sent to a model prompt (ADR-0001, ADR-0003).
+/// [wasValue] and [detail] are display text from the page: never stored and
+/// never synced (ADR-0003). Re-find (D32) may give the ON-DEVICE model each
+/// numbered candidate's [value] and its [context], cut to 60 chars,
+/// stripped of control and bidi characters and quoted as data; it never
+/// leaves the phone and never acts as an instruction (ADR-0001).
 class Candidate {
   const Candidate({
     required this.number,
