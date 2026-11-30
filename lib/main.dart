@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -16,14 +18,6 @@ Future<void> main() async {
     service: LocalNotificationService(),
     settings: settings,
   );
-  try {
-    await notifications.init();
-    final background = WorkmanagerBackgroundService(callbackDispatcher);
-    await background.initialize();
-    await background.registerDaily();
-  } on Object {
-    // No Android services here (tests, desktop): the app still runs.
-  }
   runApp(
     ProviderScope(
       overrides: [
@@ -33,4 +27,20 @@ Future<void> main() async {
       child: const LookoutApp(),
     ),
   );
+  WidgetsBinding.instance.addPostFrameCallback(
+    (_) => unawaited(_startServices(notifications)),
+  );
+}
+
+/// Notification plugin, WorkManager and the daily registration: started after
+/// the first frame so they never delay start-up.
+Future<void> _startServices(LocalNotificationRepository notifications) async {
+  try {
+    await notifications.init();
+    final background = WorkmanagerBackgroundService(callbackDispatcher);
+    await background.initialize();
+    await background.registerDaily();
+  } on Object {
+    // No Android services here (tests, desktop): the app still runs.
+  }
 }

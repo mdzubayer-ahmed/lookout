@@ -73,11 +73,25 @@ void main() {
     });
 
     test('200 KB of "111 " is scanned in linear time (SEC-1)', () {
-      final text = '111 ' * 50000;
-      final s = Stopwatch()..start();
-      expect(PriceText.centsIn(text), isEmpty);
-      expect(s.elapsedMilliseconds, lessThan(200));
-      expect(PriceText.findAll(text), isEmpty);
+      int best(String text) {
+        var min = 1 << 30;
+        for (var i = 0; i < 3; i++) {
+          final s = Stopwatch()..start();
+          PriceText.centsIn(text);
+          if (s.elapsedMilliseconds < min) min = s.elapsedMilliseconds;
+        }
+        return min;
+      }
+
+      final t100 = '111 ' * 25000;
+      final t200 = '111 ' * 50000;
+      PriceText.centsIn(t100); // warm up
+      final a = best(t100);
+      final b = best(t200);
+      expect(b, lessThanOrEqualTo(a * 3 + 5));
+      expect(b, lessThan(5000));
+      expect(PriceText.centsIn(t200), isEmpty);
+      expect(PriceText.findAll(t200), isEmpty);
     });
 
     test('space thousands without cents and with comma cents (B19)', () {

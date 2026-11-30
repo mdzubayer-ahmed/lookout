@@ -38,32 +38,49 @@ class LocalNotificationRepository implements NotificationRepository {
   final SettingsRepository _settings;
   final _opened = StreamController<String>.broadcast();
 
-  /// Call once at start-up.
-  Future<void> init() => _service.init(onTap: _opened.add);
+  Future<void>? _ready;
+
+  /// Safe to call many times: the plugin starts once. Every method waits for
+  /// it, so `main` can start it after the first frame.
+  Future<void> init() => _ready ??= _service.init(onTap: _opened.add);
 
   @override
-  Future<bool> enabled() => _service.areEnabled();
+  Future<bool> enabled() async {
+    await init();
+    return _service.areEnabled();
+  }
 
   @override
-  Future<bool> requestPermission() => _service.requestPermission();
+  Future<bool> requestPermission() async {
+    await init();
+    return _service.requestPermission();
+  }
 
   @override
   Future<bool> requestPermissionOnce() async {
     if (await _settings.notificationPermissionAsked()) return enabled();
     await _settings.markNotificationPermissionAsked();
-    return _service.requestPermission();
+    return requestPermission();
   }
 
   @override
-  Future<void> show(AlertNotice notice) => _service.show(notice);
+  Future<void> show(AlertNotice notice) async {
+    await init();
+    return _service.show(notice);
+  }
 
   @override
-  Future<void> scheduleAt(AlertNotice notice, DateTime atUtc) =>
-      _service.scheduleAt(notice, atUtc);
+  Future<void> scheduleAt(AlertNotice notice, DateTime atUtc) async {
+    await init();
+    return _service.scheduleAt(notice, atUtc);
+  }
 
   @override
   Stream<String> get openedRoutes => _opened.stream;
 
   @override
-  Future<String?> launchRoute() => _service.launchRoute();
+  Future<String?> launchRoute() async {
+    await init();
+    return _service.launchRoute();
+  }
 }
