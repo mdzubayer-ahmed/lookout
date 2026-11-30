@@ -16,6 +16,7 @@ class WatchFakes {
     watches = FakeWatchRepository(
       checks: checks,
       watches: seeded ? data.watches : const [],
+      clock: () => this.now,
     );
   }
 

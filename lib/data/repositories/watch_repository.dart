@@ -1,5 +1,8 @@
+import '../../domain/models/candidate.dart';
 import '../../domain/models/condition.dart';
 import '../../domain/models/enums.dart';
+import '../../domain/models/locator.dart';
+import '../../domain/models/watch_draft.dart';
 import '../../domain/models/watch.dart';
 
 /// Thrown when a watch cannot be read or written (offline, permission).
@@ -29,6 +32,20 @@ abstract class WatchRepository {
   /// Pause, Resume, or Needs attention. Pausing records the previous status
   /// in [Watch.statusBeforePause]; any other status clears it.
   Future<void> setStatus(String id, WatchStatus status);
+
+  /// Confirm value (new watch): saves the watch as active together with its
+  /// first check, the picked [candidate]'s value. Returns the new id.
+  Future<String> create(WatchDraft draft, Candidate candidate);
+
+  /// Confirm value (again): the watch reads [locator] from now on, becomes
+  /// active, and gets a new check holding the picked [value] / [inStock].
+  Future<void> updateLocator(
+    String id,
+    SourceKind kind,
+    Locator locator, {
+    double? value,
+    bool? inStock,
+  });
 
   /// Deletes the watch's checks first, then the watch.
   Future<void> delete(String id);

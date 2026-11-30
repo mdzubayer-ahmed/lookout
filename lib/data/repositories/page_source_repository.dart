@@ -1,0 +1,88 @@
+import '../../domain/models/enums.dart';
+import '../../domain/models/source_read.dart';
+import '../../domain/models/watch.dart';
+import '../services/extraction_service.dart';
+import '../services/page_fetch_service.dart';
+import 'source_repository.dart';
+
+/// Reads real pages: [PageFetchService] downloads, [ExtractionService]
+/// finds values, and only values written in the visible text are kept.
+class PageSourceRepository implements SourceRepository {
+  PageSourceRepository(this._fetch, this._extract);
+
+  final PageFetchService _fetch;
+  final ExtractionService _extract;
+
+  @override
+  Future<SourceResult> candidates(String url, WatchType type) async {
+    final Uri uri;
+    try {
+      uri = Uri.parse(url);
+    } on FormatException {
+      return const CandidatesFailed(SourceFailure.notHttps);
+    }
+    final page = await _fetch.fetch(uri);
+    if (page is FetchFailure) return CandidatesFailed(page.reason);
+    final html = (page as FetchOk).body;
+    try {
+      final found = await _extract.analyzeAsync(html, type);
+      if (found.candidates.isEmpty) {
+        return const CandidatesFailed(SourceFailure.noCandidates);
+      }
+      return CandidatesFound(found.candidates);
+    } on Object {
+      // A hostile page must end in a typed failure, never an exception.
+      return const CandidatesFailed(SourceFailure.noCandidates);
+    }
+  }
+
+  @override
+  Future<SourceRead> read(Watch watch) async {
+    if (watch.sourceKind == SourceKind.ticketmaster) {
+      return const ValueLost(SourceFailure.locatorMissed);
+    }
+    final Uri uri;
+    try {
+      uri = Uri.parse(watch.sourceUrl);
+    } on FormatException {
+      return const ValueLost(SourceFailure.notHttps);
+    }
+    final page = await _fetch.fetch(uri);
+    if (page is FetchFailure) return ValueLost(page.reason);
+    final html = (page as FetchOk).body;
+    try {
+      final r = await _extract.analyzeReadAsync(
+        html,
+        watch.type,
+        watch.sourceKind,
+        watch.locator,
+      );
+      if (watch.type == WatchType.page) {
+        final hash = r.hash;
+        return hash == null
+            ? const ValueLost(SourceFailure.locatorMissed)
+            : ValueRead(hash: hash);
+      }
+      final found = r.found;
+      if (found == null) return const ValueLost(SourceFailure.locatorMissed);
+      final value = found.value;
+      if (watch.type == WatchType.stock) {
+        // Stock: the flag is the reading. A price is returned only while it
+        // is still written in the page.
+        if (found.inStock == null) {
+          return const ValueLost(SourceFailure.locatorMissed);
+        }
+        return ValueRead(
+          inStock: found.inStock,
+          value: value != null && r.valueInPage ? value : null,
+        );
+      }
+      if (value == null || !r.valueInPage) {
+        return const ValueLost(SourceFailure.locatorMissed);
+      }
+      return ValueRead(value: value, inStock: found.inStock);
+    } on Object {
+      return const ValueLost(SourceFailure.locatorMissed);
+    }
+  }
+}

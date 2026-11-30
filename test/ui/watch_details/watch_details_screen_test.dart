@@ -82,7 +82,8 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, WatchCopy.confirmValue));
     await tester.pumpAndSettle();
     expect(appBarTitle('Confirm value'), findsOneWidget);
-    expect(find.text('watch: ${SampleData.tiresId}'), findsOneWidget);
+    expect(find.text('Is this the price you mean?'), findsOneWidget);
+    expect(find.text(r'$129.99'), findsOneWidget);
   });
 
   testWidgets('an unknown id says the watch no longer exists', (tester) async {
