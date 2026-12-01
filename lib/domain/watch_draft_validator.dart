@@ -1,4 +1,5 @@
 import 'intent_parser.dart';
+import 'rule_text.dart';
 import 'link_rules.dart';
 import 'models/enums.dart';
 import 'models/watch_card.dart';
@@ -88,6 +89,13 @@ abstract final class WatchDraftValidator {
       errors[CardField.title] = CardError.titleLength;
     } else if (title.runes.any(IntentParser.strippedRune)) {
       errors[CardField.title] = CardError.titleInvalid;
+    } else {
+      // What is stored must not be empty or only combining marks (the rule
+      // `^\p{M}+$`).
+      final stored = IntentParser.normalize(title);
+      if (stored.isEmpty || stored.runes.every(RuleText.isMark)) {
+        errors[CardField.title] = CardError.titleInvalid;
+      }
     }
 
     final linkError = _linkError(card.link);

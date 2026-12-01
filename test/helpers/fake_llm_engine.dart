@@ -16,6 +16,10 @@ class FakeLlmEngine implements LlmEngine {
 
   /// When set, [load] throws it.
   Object? loadError;
+
+  /// When set, [load] waits this long before it finishes, like a native
+  /// load that ignores the caller's timeout and still sets the model.
+  Duration? loadDelay;
   int running = 0;
   int maxRunning = 0;
 
@@ -29,7 +33,10 @@ class FakeLlmEngine implements LlmEngine {
     events.add('load ${file.tier.name}');
     final e = loadError;
     if (e != null) throw e;
+    final delay = loadDelay;
+    if (delay != null) await Future<void>.delayed(delay);
     _loaded = file;
+    if (delay != null) events.add('loaded ${file.tier.name}');
   }
 
   @override

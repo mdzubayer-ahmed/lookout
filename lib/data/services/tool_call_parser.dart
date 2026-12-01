@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../../domain/intent_parser.dart';
 import '../../domain/models/watch_card.dart';
+import '../../domain/price_text.dart';
 import 'llm_engine.dart';
 import 'llm_prompts.dart';
 
@@ -21,7 +22,37 @@ abstract final class ToolCallParser {
     caseSensitive: false,
   );
 
+  static final _fourDigits = RegExp(r'^\d{4}$');
   static final _number = RegExp(r'\d[\d,]*(?:\.\d+)?');
+  static final _letter = RegExp(r'[A-Za-z]');
+
+  /// A currency sign or word right before / right after a number.
+  static final _currencyBefore = RegExp(r'[$€£]\s?$');
+  static final _currencyAfter = RegExp(
+    r'^\s?(?:[$€£]|(?:dollars|bucks|cad|usd|eur|euros?|gbp)\b)',
+    caseSensitive: false,
+  );
+
+  /// A target cue right before a number: "under $900", "drops to 120".
+  static final _cueBefore = RegExp(
+    r'(?:\b(?:under|below|beneath|less than|lower than|cheaper than|'
+    r'no more than|(?:drops?|falls?|goes|go|gets?) (?:to|under|below))|<=?)'
+    r'\s?(?:of\s)?(?:[$€£]\s?)?$',
+    caseSensitive: false,
+  );
+
+  /// "40 or less", "60 dollars or under".
+  static final _orLessAfter = RegExp(
+    r'^\s?(?:[$€£]|dollars|bucks|cad|usd|eur|euros?|gbp)?\s?(?:or|and) '
+    r'(?:less|under|below|lower|cheaper)\b',
+    caseSensitive: false,
+  );
+
+  /// A product-model suffix after a number: "iPhone 15 Pro", "S24 Ultra".
+  static final _modelAfter = RegExp(
+    r'^\s(?:pro|max|plus|ultra|mini|air|lite|gen|series|edition|se)\b',
+    caseSensitive: false,
+  );
 
   /// The `fill_watch_card` arguments for the fields in [ask], or null when
   /// nothing usable came back. A `threshold` is kept only when that number
@@ -129,17 +160,42 @@ abstract final class ToolCallParser {
   static double? _toNumber(Object raw) {
     if (raw is num) return raw.isFinite ? raw.toDouble() : null;
     if (raw is String) {
-      return double.tryParse(raw.trim().replaceAll(RegExp(r'[$,\s]'), ''));
+      return PriceText.parseAmount(raw);
     }
     return null;
   }
 
-  /// Whether [v] is one of the numbers written in [request].
+  /// Whether [v] is a price written in [request] (D37, T14). Numbers that
+  /// touch letters ("WH1000", "256GB"), model numbers ("iPhone 15 Pro") and
+  /// years 1900-2100 do not count unless a currency sign or word is next to
+  /// them. When the request marks a price (currency or a cue such as
+  /// "under", "cheaper than", "drops to", "or less"), only marked numbers
+  /// count, so "iPhone 15 Pro under $900" accepts 900 and refuses 15.
   static bool _writtenIn(double v, String request) {
+    final eligible = <double>[];
+    final marked = <double>[];
     for (final m in _number.allMatches(request)) {
-      final n = double.tryParse(m.group(0)!.replaceAll(',', ''));
-      if (n != null && (n - v).abs() < 0.005) return true;
+      final raw = m.group(0)!.replaceFirst(RegExp(r',+$'), '');
+      final n = PriceText.parseAmount(raw);
+      if (n == null) continue;
+      final before = request.substring(0, m.start);
+      final after = request.substring(m.start + raw.length);
+      final currency =
+          _currencyBefore.hasMatch(before) || _currencyAfter.hasMatch(after);
+      final touches =
+          (before.isNotEmpty && _letter.hasMatch(before[before.length - 1])) ||
+          (after.isNotEmpty && _letter.hasMatch(after[0]));
+      final year = _fourDigits.hasMatch(raw) && n >= 1900 && n <= 2100;
+      final model = _modelAfter.hasMatch(after);
+      if (!currency && (touches || year || model)) continue;
+      eligible.add(n);
+      if (currency ||
+          _cueBefore.hasMatch(before) ||
+          _orLessAfter.hasMatch(after)) {
+        marked.add(n);
+      }
     }
-    return false;
+    final pool = marked.isNotEmpty ? marked : eligible;
+    return pool.any((n) => (n - v).abs() < 0.005);
   }
 }

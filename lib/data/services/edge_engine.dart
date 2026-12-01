@@ -1,7 +1,9 @@
+import 'dart:async' show TimeoutException;
 import 'dart:ffi' show Abi;
 
 // The only file under lib/ that imports flutter_edge_ai (ADR-0008); the
 // package's own ModelCatalog/ModelFile names clash with ours, hence the prefix.
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_edge_ai/flutter_edge_ai.dart' as edge;
 import 'package:flutter_edge_ai_litertlm/flutter_edge_ai_litertlm.dart'
     show LiteRtLmEngine, LiteRtLmLogLevel;
@@ -34,6 +36,16 @@ class FlutterEdgeEngine implements LlmEngine {
   edge.ModelType _type = edge.ModelType.functionGemma;
   ModelFile? _loaded;
 
+  /// Bumped by every [close]. A [load] that finds it changed when the
+  /// native load returns was cancelled (timed out and closed by the
+  /// caller): it frees that late model instead of keeping it (T14).
+  int _epoch = 0;
+
+  /// The last [load] started. A new load waits for it first: the plugin's
+  /// model cache may give two loads in flight the same instance, so a late
+  /// load must free its model before the next one builds (T14).
+  Future<void>? _loading;
+
   @override
   ModelFile? get loaded => _loaded;
 
@@ -51,8 +63,35 @@ class FlutterEdgeEngine implements LlmEngine {
   }();
 
   @override
-  Future<void> load(ModelFile file, String path) async {
+  Future<void> load(ModelFile file, String path) {
+    final previous = _loading ?? Future<void>.value();
+    final run = settle(previous).then((_) => _load(file, path));
+    // Only a load that really started replaces the one to wait for: after a
+    // timeout the old native load is still in flight and stays the one every
+    // later load waits for.
+    _loading = run.then<void>(
+      (_) {},
+      onError: (Object e) {
+        if (e is TimeoutException) return previous;
+      },
+    );
+    return run;
+  }
+
+  /// Waits for an earlier load at most [cap]. An earlier load that failed
+  /// lets the next one run. One that has not finished by then throws a
+  /// [TimeoutException]: starting [_load] next to it could leave this load
+  /// with a model the old one closes (the plugin cache may hand both the
+  /// same instance).
+  @visibleForTesting
+  static Future<void> settle(
+    Future<void> previous, {
+    Duration cap = const Duration(seconds: 5),
+  }) => previous.then<void>((_) {}, onError: (Object _) {}).timeout(cap);
+
+  Future<void> _load(ModelFile file, String path) async {
     await close();
+    final epoch = _epoch;
     await _init();
     final type = file.tier == ModelTier.tier1
         ? edge.ModelType.functionGemma
@@ -64,10 +103,15 @@ class FlutterEdgeEngine implements LlmEngine {
       modelType: type,
       fileType: fileType,
     ).fromFile(path).install();
-    _model = await edge.FlutterEdgeAi.getActiveModel(
+    final model = await edge.FlutterEdgeAi.getActiveModel(
       maxTokens: EngineRequest.maxTokens,
       preferredBackend: edge.PreferredBackend.cpu,
     );
+    if (epoch != _epoch) {
+      await model.close();
+      throw StateError('load cancelled');
+    }
+    _model = model;
     _type = type;
     _loaded = file;
   }
@@ -125,6 +169,7 @@ class FlutterEdgeEngine implements LlmEngine {
 
   @override
   Future<void> close() async {
+    _epoch++;
     final chat = _chat;
     final model = _model;
     _chat = null;
