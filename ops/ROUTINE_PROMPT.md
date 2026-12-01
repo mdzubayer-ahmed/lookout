@@ -21,9 +21,9 @@ Do this, in order:
    (you already hold the lock). Run `bash ops/scripts/cloud-setup.sh` with a 600000 ms Bash timeout.
 2. Read the owner's replies with `bash ops/scripts/pr.sh inbox 24` and act on them; owner inputs also sit
    under "Owner inputs" in .ops-state/STATE.md.
-3. Run Scrum sprints back to back as the runbook's "Sprint cycle" says. Every sprint has planning, design,
-   development, testing, reviews (code, security, UI, performance), release, sprint review,
-   retrospective, metrics and a brief, each done by the matching agent in .claude/agents (the
+3. Run Scrum sprints as the runbook's "Sprint cycle" says. Every sprint has planning, design,
+   development, testing, reviews (code, security, UI, performance), documentation, release, sprint
+   review, retrospective, metrics and a brief, each done by the matching agent in .claude/agents (the
    scrum-master keeps the record). Run independent agents and independent backlog items in parallel.
    Before every step that launches agents run `bash ops/scripts/usage.sh decide step <label> <agents>`
    and wrap up cleanly when it says WRAP_UP; after each batch run `usage.sh mark step-end <label> <agents>`.
@@ -37,7 +37,7 @@ Do this, in order:
    StopFailure hook then releases the lock and the next scheduled run continues from what is pushed.
 6. Whenever the owner's input is needed, notify them exactly as the runbook's "Talking to the owner"
    section says (`pr.sh notify` plus PushNotification if available), and post a brief after every sprint
-   with `pr.sh brief`. Never skip these.
+   with `pr.sh brief`. End every PR description with the line: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 7. Before ending, always do the runbook's hand-off: update `.ops-state/STATE.md`, append a line to
    `.ops-state/RUNLOG.md`, run `bash ops/scripts/usage.sh mark wrap-up`, then `bash ops/scripts/lock.sh release`.
 Owner-only, never do: billing, plans, spending limits, routines or schedules, repository settings,
