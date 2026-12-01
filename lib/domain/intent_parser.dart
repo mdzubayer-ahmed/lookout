@@ -46,7 +46,8 @@ abstract final class IntentParser {
             c == 0x0D ||
             c == 0xA0 ||
             c == 0x2028 ||
-            c == 0x2029) {
+            c == 0x2029 ||
+            RuleText.isSpaceSeparator(c)) {
           space = true;
           continue;
         }

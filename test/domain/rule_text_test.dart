@@ -34,4 +34,11 @@ void main() {
       'x\u0301\u0302b',
     );
   });
+
+  test('U+1680 is whitespace: trimmed and collapsed', () {
+    expect(IntentParser.normalize('\u1680Jazz night'), 'Jazz night');
+    expect(IntentParser.normalize('Jazz night\u1680'), 'Jazz night');
+    expect(IntentParser.normalize('Jazz \u1680night'), 'Jazz night');
+    expect(IntentParser.normalize('Jazz\u1680 night'), 'Jazz night');
+  });
 }
