@@ -14,23 +14,19 @@ import 'package:lookout/domain/watch_draft_validator.dart';
 // denied. Expected: the validator strips (or refuses) every code point the
 // rule refuses, as DisplayName already does for member names.
 void main() {
-  test(
-    'a board target title with U+FE0F is stored without it',
-    () {
-      const card = WatchCard(
-        type: WatchType.tickets,
-        title: 'Jazz night ❤️',
-        link: 'https://shop.example/jazz',
-        conditionKind: ConditionKind.onSale,
-      );
-      final check = WatchDraftValidator.validate(card, board: true);
-      // Either refused on the card, or saved without the selector.
-      if (check is CardValid) {
-        expect(check.draft.title.runes, isNot(contains(0xFE0F)));
-      } else {
-        expect(check, isA<CardInvalid>());
-      }
-    },
-    skip: 'B46: titles with U+FE0F pass the validator but the rules deny them',
-  );
+  test('a board target title with U+FE0F is stored without it', () {
+    const card = WatchCard(
+      type: WatchType.tickets,
+      title: 'Jazz night ❤️',
+      link: 'https://shop.example/jazz',
+      conditionKind: ConditionKind.onSale,
+    );
+    final check = WatchDraftValidator.validate(card, board: true);
+    // Either refused on the card, or saved without the selector.
+    if (check is CardValid) {
+      expect(check.draft.title.runes, isNot(contains(0xFE0F)));
+    } else {
+      expect(check, isA<CardInvalid>());
+    }
+  });
 }

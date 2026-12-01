@@ -2,6 +2,7 @@ import 'package:unorm_dart/unorm_dart.dart' as unorm;
 
 import 'models/enums.dart';
 import 'notice_text.dart';
+import 'rule_text.dart';
 import 'price_text.dart';
 import 'models/watch_card.dart';
 
@@ -37,12 +38,26 @@ abstract final class IntentParser {
       final folded = unorm.nfkc(head);
       final out = StringBuffer();
       var space = false;
+      var marks = 0;
       for (final c in folded.runes) {
-        if (c == 0x20 || c == 0x09 || c == 0x0A || c == 0x0D || c == 0xA0) {
+        if (c == 0x20 ||
+            c == 0x09 ||
+            c == 0x0A ||
+            c == 0x0D ||
+            c == 0xA0 ||
+            c == 0x2028 ||
+            c == 0x2029) {
           space = true;
           continue;
         }
-        if (strippedRune(c)) continue;
+        // Also what firestore.rules cleanText refuses (see RuleText).
+        if (strippedRune(c) || RuleText.refusedRune(c)) continue;
+        if (RuleText.isMark(c)) {
+          // The rule refuses 3 marks in a row: keep at most 2.
+          if (++marks > 2) continue;
+        } else {
+          marks = 0;
+        }
         if (space && out.isNotEmpty) out.write(' ');
         space = false;
         out.writeCharCode(c);
