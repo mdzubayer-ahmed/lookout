@@ -201,6 +201,8 @@ void main() {
         directory: () async => tmp,
         isOnWifi: () async => true,
       );
+      // Tests run in debug mode, so this proves only the wiring to
+      // kDebugMode, not the release or profile behaviour.
       expect(d.allowUnpinned, kDebugMode);
     },
   );
@@ -212,6 +214,9 @@ void main() {
         'cdn-lfs.huggingface.co',
         'cdn-lfs-us-1.hf.co',
         'cas-bridge.xethub.hf.co',
+        'us.gcp.cdn.hf.co',
+        'cdn-lfs.hf.co',
+        'cdn-lfs-eu-12.hf.co',
       ]) {
         expect(ModelDownloader.isModelHost(h), isTrue, reason: h);
       }
@@ -224,6 +229,12 @@ void main() {
         'attacker.hf.co',
         'x.cas-bridge.xethub.hf.co',
         'xcdn-lfs.hf.co',
+        'cdn-lfsX.evil.hf.co',
+        'cdn-lfs.evil.hf.co',
+        'cdn-lfs-us.hf.co',
+        'cdn-lfs-us-1.hf.co.evil.example',
+        'x.us.gcp.cdn.hf.co',
+        'eu.gcp.cdn.hf.co',
         'cdn-lfs.hf.co.evil.example',
       ]) {
         expect(ModelDownloader.isModelHost(h), isFalse, reason: h);

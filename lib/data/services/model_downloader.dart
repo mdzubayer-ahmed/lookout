@@ -133,15 +133,18 @@ class ModelDownloader {
   /// false stops the transfer and keeps the `.part` file for a resume.
   final Stream<bool> Function()? _wifiChanges;
 
-  /// Hosts a model download may touch, on every hop: huggingface.co and its
-  /// CDNs (LFS `cdn-lfs*.huggingface.co` / `cdn-lfs*.hf.co`, Xet
-  /// `cas-bridge.xethub.hf.co`). Anything else ends the download.
+  static final _lfsHost = RegExp(r'^cdn-lfs(-[a-z]{2}-\d+)?\.hf\.co$');
+  static const _exactHosts = {'cas-bridge.xethub.hf.co', 'us.gcp.cdn.hf.co'};
+
+  /// Hosts a model download may touch, on every hop: huggingface.co and
+  /// `*.huggingface.co`, the LFS CDN (`cdn-lfs.hf.co`, `cdn-lfs-us-1.hf.co`)
+  /// and two exact Xet/CDN hosts. Anything else ends the download.
   static bool isModelHost(String host) {
     final h = host.toLowerCase();
     return h == 'huggingface.co' ||
         h.endsWith('.huggingface.co') ||
-        h == 'cas-bridge.xethub.hf.co' ||
-        (h.startsWith('cdn-lfs') && h.endsWith('.hf.co'));
+        _exactHosts.contains(h) ||
+        _lfsHost.hasMatch(h);
   }
 
   Future<Directory> _dir() async {
