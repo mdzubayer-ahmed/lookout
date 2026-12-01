@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- No cleartext HTTP; only the system certificate store is trusted. -->
+<!-- Covers native networking (Firebase, native plugins), not Dart's
+     HttpClient. Dart's own https-only checks live in page_fetch_service,
+     model_downloader and ticketmaster. No cleartext HTTP; only the system
+     certificate store is trusted. -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false">
         <trust-anchors>

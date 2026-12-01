@@ -62,5 +62,27 @@ void main() {
       expect(xml, isNot(contains('src="user"')));
       expect(xml, isNot(contains('cleartextTrafficPermitted="true"')));
     });
+
+    test('debug build allows cleartext only to the emulator host', () {
+      final xml = _read(
+        'android/app/src/debug/res/xml/network_security_config.xml',
+      );
+      expect(xml, isNot(contains('src="user"')));
+      expect(
+        RegExp(r'<base-config cleartextTrafficPermitted="false"').hasMatch(xml),
+        isTrue,
+      );
+      final permitted = RegExp(
+        r'<domain-config cleartextTrafficPermitted="true">(.*?)</domain-config>',
+        dotAll: true,
+      ).allMatches(xml).toList();
+      expect(permitted, hasLength(1));
+      final domains = RegExp(r'<domain [^>]*>([^<]+)</domain>')
+          .allMatches(permitted.single.group(1)!)
+          .map((m) => m.group(1))
+          .toSet();
+      expect(domains, {'10.0.2.2', 'localhost'});
+      expect(xml, isNot(contains('includeSubdomains="true"')));
+    });
   });
 }
