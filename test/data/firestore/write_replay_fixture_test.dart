@@ -21,9 +21,12 @@ import 'repository_contract.dart';
 const fixturePath = 'test/fixtures/firestore_writes/app_writes.json';
 
 Object? _encode(Object? v) {
-  if (v is FieldValue) return {r'$serverTimestamp': true};
-  if (v is Map)
+  if (v is FieldValue) {
+    return {r'$serverTimestamp': true};
+  }
+  if (v is Map) {
     return {for (final e in v.entries) '${e.key}': _encode(e.value)};
+  }
   if (v is List) return [for (final x in v) _encode(x)];
   return v;
 }
@@ -34,7 +37,13 @@ String _path(String p) => p.replaceFirst(_today, r'_{today}');
 
 String _mask(String p) => p
     .split('/')
-    .map((s) => RegExp(r'^[A-Za-z0-9]{20}$').hasMatch(s) ? '*' : s)
+    .map(
+      (s) =>
+          RegExp(r'^[A-Za-z0-9]{20}(_.*)?$|^[A-Z2-9]{3}-[A-Z2-9]{3}$')
+              .hasMatch(s)
+          ? '*'
+          : s,
+    )
     .join('/');
 
 Future<List<Map<String, Object?>>> generate() async {
