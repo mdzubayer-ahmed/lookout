@@ -73,17 +73,31 @@ void main() {
     });
 
     test('200 KB of "111 " finishes and finds nothing (SEC-1)', () {
-      // No timing ratio (B44): a loaded CI box made it flaky. The only clock
-      // check is a very generous budget that a quadratic scan would still
-      // blow (200 KB squared is minutes), so correctness is what is asserted.
-      final text = '111 ' * 50000;
-      final s = Stopwatch()..start();
-      final cents = PriceText.centsIn(text);
-      final found = PriceText.findAll(text);
-      s.stop();
-      expect(cents, isEmpty);
-      expect(found, isEmpty);
-      expect(s.elapsed, lessThan(const Duration(seconds: 30)));
+      // Clock-noise tolerant (B44): warm up, best of 3 per size, 8x the
+      // input must cost under 24x the time (linear is about 8x, quadratic
+      // about 64x). A floor of 5 ms absorbs timer noise on a fast first run.
+      int best(String text) {
+        var min = 1 << 30;
+        for (var i = 0; i < 3; i++) {
+          final s = Stopwatch()..start();
+          PriceText.centsIn(text);
+          PriceText.findAll(text);
+          s.stop();
+          if (s.elapsedMicroseconds < min) min = s.elapsedMicroseconds;
+        }
+        return min;
+      }
+
+      final small = '111 ' * 6250; // 25 KB
+      final large = '111 ' * 50000; // 200 KB
+      PriceText.centsIn(small); // warm up
+      PriceText.centsIn(large);
+      final a = best(small);
+      final b = best(large);
+      expect(b, lessThan((a < 5000 ? 5000 : a) * 24));
+      expect(b, lessThan(30 * 1000 * 1000)); // 30 s
+      expect(PriceText.centsIn(large), isEmpty);
+      expect(PriceText.findAll(large), isEmpty);
     });
 
     test('space thousands without cents and with comma cents (B19)', () {
