@@ -1,4 +1,5 @@
 import '../../domain/models/enums.dart';
+import '../../domain/off_sale.dart';
 import '../../domain/models/watch.dart';
 
 /// User-facing text for screens 2 and 5, word for word from SPEC.md.
@@ -140,11 +141,10 @@ class WatchPresentation {
   /// A tickets or stock watch whose latest check is off sale / out of stock
   /// is not a deal, whatever its older value was (B50). The deal score may
   /// still use that value for display (D11).
-  bool get isDeal => _active && !_offSale && (isGoodDeal || watch.targetMet);
-
-  bool get _offSale =>
-      (watch.type == WatchType.tickets || watch.type == WatchType.stock) &&
-      watch.lastInStock == false;
+  bool get isDeal =>
+      _active &&
+      !isOffSale(watch.type, watch.lastInStock) &&
+      (isGoodDeal || watch.targetMet);
 
   /// The status word: chip on details, second part of the card line.
   StatusLabel? get status {

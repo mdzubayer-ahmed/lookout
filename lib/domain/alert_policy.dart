@@ -7,6 +7,7 @@ import 'models/source_read.dart';
 import 'models/watch.dart';
 import 'board_alert_policy.dart';
 import 'money_text.dart';
+import 'off_sale.dart';
 import 'notice_text.dart';
 import 'short_title.dart';
 
@@ -37,17 +38,20 @@ abstract final class AlertPolicy {
     String? reason;
     String? headline;
     final deal = DealScore.from(history, now);
+    // No deal reading when the latest check has no value or is off sale.
+    final dealOk =
+        latest.value != null && !isOffSale(watch.type, latest.inStock);
     switch (c.kind) {
       case ConditionKind.belowTarget:
         final v = latest.value;
         final t = c.threshold;
-        if (v != null && t != null && v <= t) {
+        if (dealOk && v != null && t != null && v <= t) {
           reason = deal.notificationReason(target: t);
         }
       case ConditionKind.goodDeal:
         // No deal alert from an older value when the latest check has none
         // (off sale / out of stock, B48).
-        if (latest.value != null) {
+        if (dealOk) {
           reason = deal.notificationReason();
         }
       case ConditionKind.backInStock:
@@ -71,7 +75,7 @@ abstract final class AlertPolicy {
     // Price and tickets watches always also alert on a good deal (SPEC 4.1);
     // the deal reason wins over the condition's own text.
     if (watch.type == WatchType.price || watch.type == WatchType.tickets) {
-      if (latest.value != null && deal.isGoodDeal) {
+      if (dealOk && deal.isGoodDeal) {
         reason = deal.notificationReason() ?? reason;
       }
     }
