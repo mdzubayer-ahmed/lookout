@@ -344,4 +344,16 @@ void main() {
     expect(onDisk('m.task').readAsBytesSync(), _bytes);
     expect(onDisk('m.task.part.pin').existsSync(), isFalse);
   });
+
+  test('a malformed pin file discards the .part and starts from 0', () async {
+    Directory('${tmp.path}/models').createSync();
+    onDisk('m.task.part').writeAsBytesSync(List<int>.filled(400, 7));
+    // Invalid UTF-8: readAsString throws.
+    onDisk('m.task.part.pin').writeAsBytesSync([0xFF, 0xFE, 0xC0]);
+    final r = await make().download([
+      _file(sha: sha256Hex(_bytes)),
+    ], wifiOnly: false);
+    expect(r.result, DownloadResult.ready);
+    expect(onDisk('m.task').readAsBytesSync(), _bytes);
+  });
 }

@@ -285,8 +285,17 @@ class ModelDownloader {
     try {
       if (await part.exists()) {
         // Bytes left by an older catalog pin must not be resumed.
-        if (await pin.exists() && await pin.readAsString() != pinText) {
+        var stale = false;
+        if (await pin.exists()) {
+          try {
+            stale = await pin.readAsString() != pinText;
+          } on Object {
+            stale = true; // unreadable or malformed pin
+          }
+        }
+        if (stale) {
           await part.delete();
+          await _delete(pin);
         } else {
           have = await part.length();
         }
