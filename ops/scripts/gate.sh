@@ -51,6 +51,13 @@ else
   echo "node not found; skipped"
 fi
 
+step "usage budget regression tests"
+if command -v node >/dev/null 2>&1; then
+  node ops/scripts/usage.test.mjs || bad "usage tests"
+else
+  echo "node not found; skipped"
+fi
+
 step "flutter test"
 if [ -d test ] && [ -n "$(find test -name '*_test.dart' -print -quit)" ]; then
   flutter test || bad "tests failing"
