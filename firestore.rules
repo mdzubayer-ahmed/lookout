@@ -38,8 +38,9 @@ service cloud.firestore {
 
     // Shared name check (mirrors DisplayName): no control, format, surrogate,
     // private-use (RE2 has no \\p{Cn}, so unassigned stays client-side), filler or variation-selector characters, no
-    // outer or double spaces. Size counts code points; the grapheme caps are
-    // enforced by the client.
+    // outer or double spaces. size() counts UTF-16 code units (an astral
+    // character such as U+20000 counts 2); the grapheme caps are enforced by
+    // the client.
     function cleanText(s, maxCodePoints) {
       return s is string && s.size() >= 1 && s.size() <= maxCodePoints
         && s == s.trim()
