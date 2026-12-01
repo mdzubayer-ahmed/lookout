@@ -31,7 +31,7 @@ Facts (code.claude.com docs, Nov 2026):
    review, retrospective, metrics and an owner brief. A new **scrum-master** agent (Haiku, cheap) keeps the
    record in `ops/state:sprints/S<NN>.md` and `METRICS.md`. Definition of Done is in ops/templates/SPRINT.md.
 3. **Fast resume after a reset.** The StopFailure hook logs the limit hit and releases the lock at once.
-   Two routines (:17 and :47) mean a new run starts within 30 minutes of the reset. Runs take the lock
+   Two routines (:17 and :47; amended below to one hourly routine) start runs after the reset. Runs take the lock
    before reading anything or installing Flutter, so a run that finds the lock busy costs almost nothing.
 
 4. **Guardrails hold for longer, parallel runs.** Worktrees live inside the repo under `.wt/` (git- and
@@ -41,6 +41,23 @@ Facts (code.claude.com docs, Nov 2026):
    so a branch cannot weaken the checks that guard it. The deadline is enforced in usage.sh (wrap up an hour
    before), pr.sh (open, merge) and pre-push. Heartbeat refuses once the lock is released, so a leftover
    process cannot re-take it.
+
+## Amendment (2026-12-01, owner request)
+The first day showed every run ending on the limit: the cloud never runs the status line, so there was no
+usage reading, and one sprint costs more than a whole window (windows that hit the limit held 47-58k
+units, about 80-100 minutes of team work). Changes:
+1. **Check before every step, not every sprint.** `usage.sh decide step <label> <agents>` compares the
+   room left in the window (budget - used - hand-off reserve) with the learned per-agent cost of that
+   step; WRAP_UP means hand off now. Sprints may span runs and resume at the recorded step.
+2. **Window model.** `usage.sh preflight` opens a new window when none is open, the open one is over 5
+   hours old, or it ended in a limit hit; otherwise it counts every team run in the open window. A run
+   that starts in a nearly used window releases the lock and ends before setup.
+3. **Budget.** The median of past windows that ended in a limit hit (windows under half the median are
+   dropped: the owner's own Claude use shares the window), default 45k units; currently ~49.8k.
+4. **One routine, hourly (:17).** The :47 routine is disabled to cut failed runs.
+5. **Documentation every sprint.** docs-writer documents each item after the reviews and before release.
+Limits: the owner's own Claude use in the same window is invisible to the team, so a limit can still be
+hit; the StopFailure hook stays as the fallback.
 
 ## Consequences
 - Throughput follows the usage window instead of the clock; the owner sees one brief per sprint.
