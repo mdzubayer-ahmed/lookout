@@ -1,3 +1,4 @@
+import '../../domain/models/candidate.dart';
 import '../../domain/models/model_status.dart';
 import '../../domain/models/watch_card.dart';
 
@@ -39,7 +40,18 @@ abstract class AiRepository {
   Stream<ModelStatus> modelStatusChanges();
 
   /// Downloads the model files for this phone. With [wifiOnly] and no Wi-Fi
-  /// nothing is requested and the result has `ModelStatus.issue == ModelIssue.needsWifi`.
+  /// nothing is requested and the result has `ModelIssue.needsWifi`.
   /// Returns the status when the download ends. Never throws.
   Future<ModelStatus> downloadModel({required bool wifiOnly});
+
+  /// Re-find (Confirm value `?watch=`, D30, D32): the index into
+  /// [candidates] the on-device model says is the watched value now, or
+  /// null (no model, no match, a bad answer). Only the first 8 candidates
+  /// are offered. Never throws.
+  Future<int?> refind(
+    List<Candidate> candidates, {
+    required String oldTitle,
+    double? oldValue,
+    String oldCurrency = 'CAD',
+  });
 }

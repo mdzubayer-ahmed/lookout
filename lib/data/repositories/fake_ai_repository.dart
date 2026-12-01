@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../../domain/intent_parser.dart';
+import '../../domain/models/candidate.dart';
 import '../../domain/models/model_status.dart';
 import 'ai_repository.dart';
 
@@ -65,5 +66,21 @@ class FakeAiRepository implements AiRepository {
           IntentParser.parse(request, link: link).card,
           quickRulesOnly: !status.isReady,
         );
+  }
+
+  /// What [refind] answers; every call is in [refindCalls].
+  int? refindAnswer;
+  final List<List<Candidate>> refindCalls = [];
+
+  @override
+  Future<int?> refind(
+    List<Candidate> candidates, {
+    required String oldTitle,
+    double? oldValue,
+    String oldCurrency = 'CAD',
+  }) async {
+    refindCalls.add(candidates);
+    if (latency > Duration.zero) await Future<void>.delayed(latency);
+    return refindAnswer;
   }
 }

@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lookout/data/repositories/ai_providers.dart';
+import 'package:lookout/data/repositories/fake_ai_repository.dart';
 import 'package:lookout/data/repositories/fake_source_repository.dart';
 import 'package:lookout/data/repositories/fake_watch_repository.dart';
 import 'package:lookout/data/repositories/repository_providers.dart';
@@ -21,6 +23,8 @@ import 'package:lookout/ui/core/common_copy.dart';
 import 'package:lookout/ui/core/pending_draft.dart';
 
 import '../../helpers/watch_fakes.dart';
+
+const _tiresUrl = 'https://www.canadiantire.ca/en/winter-tires-205-55r16';
 
 const draft = WatchDraft(
   type: WatchType.price,
@@ -425,6 +429,73 @@ void main() {
       sub.close();
       await loading;
       expect(error, isNull);
+    });
+  });
+
+  group('again mode re-find (criterion 7, D30)', () {
+    const args = (watchId: SampleData.tiresId, boardId: null);
+    late FakeAiRepository ai;
+
+    Future<ConfirmValueState> loadWith(int? answer) async {
+      ai = FakeAiRepository()..refindAnswer = answer;
+      final c = ProviderContainer(
+        overrides: [
+          ...fakes.overrides,
+          sourceRepositoryProvider.overrideWithValue(source),
+          aiRepositoryProvider.overrideWithValue(ai),
+        ],
+      );
+      addTearDown(c.dispose);
+      final sub = c.listen(confirmValueViewModelProvider(args), (_, _) {});
+      addTearDown(sub.close);
+      await c.read(confirmValueViewModelProvider(args).notifier).load();
+      return sub.read();
+    }
+
+    setUp(() {
+      source.pages[_tiresUrl] = [
+        cand(1, 99.0),
+        cand(2, 5.0, inPage: false),
+        cand(3, 149.0),
+        cand(4, 159.0),
+      ];
+    });
+
+    test('the re-found candidate is highlighted', () async {
+      final s = await loadWith(2);
+      expect(s.phase, ConfirmPhase.ready);
+      expect(s.highlighted?.value, 159.0);
+      // Only verified candidates are offered to the model.
+      expect(ai.refindCalls.single.map((c) => c.value), [99.0, 149.0, 159.0]);
+    });
+
+    test('no answer or no model: the T06 top candidate', () async {
+      final s = await loadWith(null);
+      expect(s.selected, 0);
+      expect(s.highlighted?.value, 99.0);
+    });
+
+    test('an out-of-range answer falls back to the top candidate', () async {
+      expect((await loadWith(7)).selected, 0);
+      expect((await loadWith(-1)).selected, 0);
+    });
+
+    test('new mode never asks the model to re-find', () async {
+      ai = FakeAiRepository()..refindAnswer = 1;
+      final c = ProviderContainer(
+        overrides: [
+          ...fakes.overrides,
+          sourceRepositoryProvider.overrideWithValue(source),
+          aiRepositoryProvider.overrideWithValue(ai),
+        ],
+      );
+      addTearDown(c.dispose);
+      c.read(pendingDraftProvider.notifier).set(draft);
+      final sub = c.listen(confirmValueViewModelProvider(newArgs), (_, _) {});
+      addTearDown(sub.close);
+      await c.read(confirmValueViewModelProvider(newArgs).notifier).load();
+      expect(ai.refindCalls, isEmpty);
+      expect(sub.read().selected, 0);
     });
   });
 }
