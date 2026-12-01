@@ -1,0 +1,419 @@
+{
+  "steps": [
+    {
+      "actor": "ana",
+      "name": "watch create + first check",
+      "writes": [
+        {
+          "kind": "set",
+          "path": "users/ana/watches/UhQd3UQK6HwffIUBisIT",
+          "data": {
+            "type": "price",
+            "title": "Sony WH-1000XM5",
+            "sourceUrl": "https://example.com/p/1",
+            "sourceKind": "jsonld",
+            "locator": {
+              "path": "script[0]",
+              "index": 0
+            },
+            "condition": {
+              "kind": "belowTarget",
+              "threshold": 299.0,
+              "currency": "CAD"
+            },
+            "status": "active",
+            "createdAt": {
+              "$serverTimestamp": true
+            },
+            "lastCheckedAt": {
+              "$serverTimestamp": true
+            },
+            "lastValue": 349.99,
+            "lastInStock": true
+          }
+        },
+        {
+          "kind": "set",
+          "path": "users/ana/watches/UhQd3UQK6HwffIUBisIT/checks/d1WmZ5FHpUrqJTp6Lrru",
+          "data": {
+            "checkedAt": {
+              "$serverTimestamp": true
+            },
+            "value": 349.99,
+            "inStock": true
+          }
+        }
+      ]
+    },
+    {
+      "actor": "ana",
+      "name": "watch update",
+      "writes": [
+        {
+          "kind": "update",
+          "path": "users/ana/watches/UhQd3UQK6HwffIUBisIT",
+          "data": {
+            "title": "Headphones",
+            "condition": {
+              "kind": "goodDeal",
+              "currency": "CAD"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "actor": "ana",
+      "name": "watch pause",
+      "writes": [
+        {
+          "kind": "update",
+          "path": "users/ana/watches/UhQd3UQK6HwffIUBisIT",
+          "data": {
+            "status": "paused",
+            "statusBeforePause": "active"
+          }
+        }
+      ]
+    },
+    {
+      "actor": "ana",
+      "name": "watch resume",
+      "writes": [
+        {
+          "kind": "update",
+          "path": "users/ana/watches/UhQd3UQK6HwffIUBisIT",
+          "data": {
+            "status": "active",
+            "statusBeforePause": null
+          }
+        }
+      ]
+    },
+    {
+      "actor": "ana",
+      "name": "check add",
+      "writes": [
+        {
+          "kind": "set",
+          "path": "users/ana/watches/UhQd3UQK6HwffIUBisIT/checks/UhQd3UQK6HwffIUBisIT_{today}",
+          "data": {
+            "checkedAt": {
+              "$serverTimestamp": true
+            },
+            "value": 320.0,
+            "inStock": true
+          }
+        }
+      ]
+    },
+    {
+      "actor": "ana",
+      "name": "watch recordCheck",
+      "writes": [
+        {
+          "kind": "update",
+          "path": "users/ana/watches/UhQd3UQK6HwffIUBisIT",
+          "data": {
+            "lastCheckedAt": {
+              "$serverTimestamp": true
+            },
+            "lastInStock": true,
+            "lastValue": 320.0,
+            "lastChangedAt": {
+              "$serverTimestamp": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "actor": "ana",
+      "name": "watch updateLocator + check",
+      "writes": [
+        {
+          "kind": "update",
+          "path": "users/ana/watches/UhQd3UQK6HwffIUBisIT",
+          "data": {
+            "sourceKind": "microdata",
+            "locator": {
+              "path": "p",
+              "index": 1
+            },
+            "status": "active",
+            "statusBeforePause": null,
+            "lastCheckedAt": {
+              "$serverTimestamp": true
+            },
+            "lastValue": 330.0,
+            "lastInStock": true
+          }
+        },
+        {
+          "kind": "set",
+          "path": "users/ana/watches/UhQd3UQK6HwffIUBisIT/checks/LMXSli5CvjmqVVaT6IIk",
+          "data": {
+            "checkedAt": {
+              "$serverTimestamp": true
+            },
+            "value": 330.0,
+            "inStock": true
+          }
+        }
+      ]
+    },
+    {
+      "actor": "ana",
+      "name": "watch delete",
+      "writes": [
+        {
+          "kind": "delete",
+          "path": "users/ana/watches/UhQd3UQK6HwffIUBisIT/checks/d1WmZ5FHpUrqJTp6Lrru",
+          "data": null
+        },
+        {
+          "kind": "delete",
+          "path": "users/ana/watches/UhQd3UQK6HwffIUBisIT/checks/UhQd3UQK6HwffIUBisIT_{today}",
+          "data": null
+        },
+        {
+          "kind": "delete",
+          "path": "users/ana/watches/UhQd3UQK6HwffIUBisIT/checks/LMXSli5CvjmqVVaT6IIk",
+          "data": null
+        }
+      ]
+    },
+    {
+      "actor": "ana",
+      "name": "watch delete",
+      "writes": [
+        {
+          "kind": "delete",
+          "path": "users/ana/watches/UhQd3UQK6HwffIUBisIT",
+          "data": null
+        }
+      ]
+    },
+    {
+      "actor": "ana",
+      "name": "board create",
+      "writes": [
+        {
+          "kind": "set",
+          "path": "boards/vKey8rGVrn1liqojxCGo",
+          "data": {
+            "name": "Textbooks",
+            "ownerId": "ana",
+            "joinCode": "9HE-3ZB",
+            "createdAt": {
+              "$serverTimestamp": true
+            }
+          }
+        },
+        {
+          "kind": "set",
+          "path": "joinCodes/9HE-3ZB",
+          "data": {
+            "boardId": "vKey8rGVrn1liqojxCGo"
+          }
+        },
+        {
+          "kind": "set",
+          "path": "boards/vKey8rGVrn1liqojxCGo/members/ana",
+          "data": {
+            "uid": "ana",
+            "name": "Ana",
+            "nameKey": "ana",
+            "role": "owner",
+            "code": "9HE-3ZB",
+            "joinedAt": {
+              "$serverTimestamp": true
+            }
+          }
+        },
+        {
+          "kind": "set",
+          "path": "boards/vKey8rGVrn1liqojxCGo/names/ana",
+          "data": {
+            "uid": "ana"
+          }
+        }
+      ]
+    },
+    {
+      "actor": "ben",
+      "name": "board join",
+      "writes": [
+        {
+          "kind": "set",
+          "path": "boards/vKey8rGVrn1liqojxCGo/members/ben",
+          "data": {
+            "uid": "ben",
+            "name": "Ben",
+            "nameKey": "ben",
+            "role": "member",
+            "code": "9HE-3ZB",
+            "joinedAt": {
+              "$serverTimestamp": true
+            }
+          }
+        },
+        {
+          "kind": "set",
+          "path": "boards/vKey8rGVrn1liqojxCGo/names/ben",
+          "data": {
+            "uid": "ben"
+          }
+        }
+      ]
+    },
+    {
+      "actor": "cy",
+      "name": "board join",
+      "writes": [
+        {
+          "kind": "set",
+          "path": "boards/vKey8rGVrn1liqojxCGo/members/cy",
+          "data": {
+            "uid": "cy",
+            "name": "Cy",
+            "nameKey": "cy",
+            "role": "member",
+            "code": "9HE-3ZB",
+            "joinedAt": {
+              "$serverTimestamp": true
+            }
+          }
+        },
+        {
+          "kind": "set",
+          "path": "boards/vKey8rGVrn1liqojxCGo/names/cy",
+          "data": {
+            "uid": "cy"
+          }
+        }
+      ]
+    },
+    {
+      "actor": "ana",
+      "name": "target add",
+      "writes": [
+        {
+          "kind": "set",
+          "path": "boards/vKey8rGVrn1liqojxCGo/targets/izuiCVQOzoPh5ZiuLzLg",
+          "data": {
+            "title": "Sony WH-1000XM5",
+            "type": "price",
+            "sourceUrl": "https://example.com/p/1",
+            "sourceKind": "jsonld",
+            "locator": {
+              "path": "script[0]",
+              "index": 0
+            },
+            "condition": {
+              "kind": "belowTarget",
+              "threshold": 299.0,
+              "currency": "CAD"
+            },
+            "createdAt": {
+              "$serverTimestamp": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "actor": "ben",
+      "name": "board check add",
+      "writes": [
+        {
+          "kind": "set",
+          "path": "boards/vKey8rGVrn1liqojxCGo/targets/izuiCVQOzoPh5ZiuLzLg/checks/ben_{today}",
+          "data": {
+            "value": 300.0,
+            "inStock": true,
+            "checkedAt": {
+              "$serverTimestamp": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "actor": "ana",
+      "name": "board check add",
+      "writes": [
+        {
+          "kind": "set",
+          "path": "boards/vKey8rGVrn1liqojxCGo/targets/izuiCVQOzoPh5ZiuLzLg/checks/ana_{today}",
+          "data": {
+            "value": 310.0,
+            "inStock": true,
+            "checkedAt": {
+              "$serverTimestamp": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "actor": "ana",
+      "name": "board check delete",
+      "writes": [
+        {
+          "kind": "delete",
+          "path": "boards/vKey8rGVrn1liqojxCGo/targets/izuiCVQOzoPh5ZiuLzLg/checks/ben_{today}",
+          "data": null
+        }
+      ]
+    },
+    {
+      "actor": "ben",
+      "name": "board leave",
+      "writes": [
+        {
+          "kind": "delete",
+          "path": "boards/vKey8rGVrn1liqojxCGo/members/ben",
+          "data": null
+        },
+        {
+          "kind": "delete",
+          "path": "boards/vKey8rGVrn1liqojxCGo/names/ben",
+          "data": null
+        }
+      ]
+    },
+    {
+      "actor": "ana",
+      "name": "board remove member",
+      "writes": [
+        {
+          "kind": "delete",
+          "path": "boards/vKey8rGVrn1liqojxCGo/members/cy",
+          "data": null
+        },
+        {
+          "kind": "delete",
+          "path": "boards/vKey8rGVrn1liqojxCGo/names/cy",
+          "data": null
+        }
+      ]
+    },
+    {
+      "actor": "ana",
+      "name": "target remove with checks",
+      "writes": [
+        {
+          "kind": "delete",
+          "path": "boards/vKey8rGVrn1liqojxCGo/targets/izuiCVQOzoPh5ZiuLzLg/checks/ana_{today}",
+          "data": null
+        },
+        {
+          "kind": "delete",
+          "path": "boards/vKey8rGVrn1liqojxCGo/targets/izuiCVQOzoPh5ZiuLzLg",
+          "data": null
+        }
+      ]
+    }
+  ]
+}
