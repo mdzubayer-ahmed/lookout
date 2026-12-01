@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lookout/data/services/model_catalog.dart';
 import 'package:lookout/data/services/model_downloader.dart';
@@ -192,6 +193,16 @@ void main() {
     },
   );
 
+  test('unpinned files are allowed in debug builds only (profile is release)',
+      () {
+    final d = ModelDownloader(
+      http: http,
+      directory: () async => tmp,
+      isOnWifi: () async => true,
+    );
+    expect(d.allowUnpinned, kDebugMode);
+  });
+
   group('redirect hosts', () {
     test('Hugging Face and its CDNs are allowed, nothing else', () {
       for (final h in [
@@ -208,6 +219,10 @@ void main() {
         'evilhuggingface.co',
         'hf.co.evil.example',
         'xhf.co',
+        'attacker.hf.co',
+        'x.cas-bridge.xethub.hf.co',
+        'xcdn-lfs.hf.co',
+        'cdn-lfs.hf.co.evil.example',
       ]) {
         expect(ModelDownloader.isModelHost(h), isFalse, reason: h);
       }

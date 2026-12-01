@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:crypto/crypto.dart';
-import 'package:flutter/foundation.dart' show kReleaseMode;
+import 'package:flutter/foundation.dart' show kDebugMode;
 
 import 'model_catalog.dart';
 
@@ -113,14 +113,14 @@ class ModelDownloader {
     this._wifiChanges,
   }) : _allowedHost = allowedHost ?? isModelHost,
        _hasher = hasher ?? _isolateSha256,
-       allowUnpinned = allowUnpinned ?? !kReleaseMode;
+       allowUnpinned = allowUnpinned ?? kDebugMode;
 
   final ModelHttp _http;
   final Future<Directory> Function() _directory;
   final Future<bool> Function() _isOnWifi;
   final Future<String> Function(String path) _hasher;
 
-  /// Debug/profile only (ADR-0008): a file with no SHA-256 pin may be
+  /// Debug builds only (ADR-0008; profile counts as release): a file with no SHA-256 pin may be
   /// downloaded so the owner can read its hash and pin it. Release builds
   /// refuse unpinned files before any request and never treat one as ready.
   final bool allowUnpinned;
@@ -140,7 +140,8 @@ class ModelDownloader {
     final h = host.toLowerCase();
     return h == 'huggingface.co' ||
         h.endsWith('.huggingface.co') ||
-        h.endsWith('.hf.co');
+        h == 'cas-bridge.xethub.hf.co' ||
+        (h.startsWith('cdn-lfs') && h.endsWith('.hf.co'));
   }
 
   Future<Directory> _dir() async {
