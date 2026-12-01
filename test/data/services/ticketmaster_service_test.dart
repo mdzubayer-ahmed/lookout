@@ -143,6 +143,29 @@ void main() {
       );
     });
 
+    test('an endless error body is cut off, status kept', () async {
+      final url = await serve((r) async {
+        r.response.statusCode = 500;
+        final chunk = List.filled(64 * 1024, 0x20);
+        try {
+          // Never ends on its own; only the client closing stops it.
+          for (var i = 0; i < 100000; i++) {
+            r.response.add(chunk);
+            await r.response.flush();
+          }
+        } on Object {
+          // The client hung up: expected.
+        }
+      });
+      final res = await TicketmasterService.ioFetch(
+        url,
+        HttpClient(),
+        timeout: const Duration(seconds: 5),
+      );
+      expect(res.statusCode, 500);
+      expect(res.body, isEmpty);
+    });
+
     test('a slow server is cut off at the timeout', () async {
       final url = await serve((r) async {});
       await expectLater(
