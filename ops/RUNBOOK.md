@@ -49,15 +49,17 @@ prompt with "Read .claude/agents/<role>.md and act as that agent."
 
 First finish what is in flight: an open PR with green CI and approvals → merge it (step 4.I); an open PR
 with red CI or CHANGES REQUESTED → fix it; an unfinished sprint (a sprint file without a Review section) →
-resume it at the first unfinished step. Then start a new sprint.
+resume it at the recorded next step. A fresh container has no `.wt/` worktrees: recreate each from its
+pushed branch with `git worktree add .wt/<item> -B feature/<name> origin/feature/<name>` (never from main,
+which would throw the branch's work away). Then start a new sprint.
 
 ## 4. Sprint cycle (repeat until the usage check says WRAP_UP)
 **Budget check before every step that launches agents** (planning, design, dev, test, review, fix, docs,
 release): `bash ops/scripts/usage.sh decide step <label> <number of agents>`.
 - `CONTINUE` → launch the batch. When the batch is done: `bash ops/scripts/usage.sh mark step-end <label>
   <number of agents>` (this teaches the per-agent cost), then heartbeat.
-- `WRAP_UP` → do not launch it. Push every worktree, write the sprint record so far (which step is next),
-  `bash ops/scripts/usage.sh mark wrap-up`, and hand off (step 5). A sprint may span several runs; the
+- `WRAP_UP` → do not launch it. Wait for agents already running to hand back, push every worktree, write
+  the sprint record so far (which step and track are next), and hand off (step 5). A sprint may span several runs; the
   next run resumes it at that step. If the batch does not fit but a smaller one does (fewer agents, or
   one track instead of three), launch the smaller one instead.
 Labels: planning, design, dev, test, review, fix, docs, release, retro, other.
@@ -108,8 +110,11 @@ touch different files or different worktrees.
   feature list, AGENTS.md "Run and test" when commands changed, `docs/demo/DEMO_STEPS.md` (emulator
   steps for this item), and one `CHANGELOG.md` line under "Unreleased" per item.
 - Every command it documents is run (or traced to code) first. One commit: "Document <item> ...".
-- code-reviewer checks the docs diff for accuracy together with the bookkeeping commit (a quick,
-  read-only pass; re-run only if the docs are wrong). Never the owner's AI write-up or video script.
+- Docs accuracy review: `decide step review 1`, then code-reviewer reads only the docs diff against the
+  code (read-only; re-run only if the docs are wrong). Never the owner's AI write-up or video script.
+- Parallel tracks all touch README, ARCHITECTURE, DEMO_STEPS and CHANGELOG. When step I.1 merges main
+  into a later branch and these files conflict, keep both sides (each item's lines are independent), then
+  re-run the gate. Per-item detail lives in its own `docs/features/<item>.md`, which never conflicts.
 
 **H. Bookkeeping commit** per branch: BACKLOG status `done`, PLAN slice ticked, REQUIREMENTS items
 ticked, ERRORS.md entries for corrected agent mistakes (facts only). Branch rules: at least 3 meaningful
@@ -143,7 +148,7 @@ update STATE.md; heartbeat (pushes ops/state).
 **M. Next cycle?** `bash ops/scripts/usage.sh decide sprint`:
 - FULL_SPRINT → start the next sprint at A right away.
 - MINI_SPRINT → one small item that can finish and merge within the remaining budget, then decide again.
-- WRAP_UP → `bash ops/scripts/usage.sh mark wrap-up`, hand off (step 5) and end the session. The next
+- WRAP_UP → hand off (step 5) and end the session. The next
   hourly run checks the window in its preflight and starts once a new window has begun.
 Also stop when the backlog is done or everything left is blocked on the owner (then run bug-hunter and
 security-specialist over main, file findings, hand off).
@@ -153,7 +158,8 @@ security-specialist over main, file findings, hand off).
    blockers, new owner questions, bugs, and the last usage decision with its numbers.
 2. Append one line to `.ops-state/RUNLOG.md`:
    `| <UTC time> | <run id> | <sprints and items done> | <PRs opened/merged> | <stopped because> |`
-3. `bash ops/scripts/lock.sh release` (commits and pushes ops/state).
+3. `bash ops/scripts/usage.sh mark wrap-up` (so the next run counts this run's full cost), then
+   `bash ops/scripts/lock.sh release` (commits and pushes ops/state).
 The hand-off itself costs about 2-3k units, which is why `usage.sh` keeps a reserve. If a usage limit
 cuts the run off anyway (the owner's own Claude use shares the window), the StopFailure hook logs it
 and releases the lock; the next run recovers from the branches and the sprint file.

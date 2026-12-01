@@ -1,6 +1,6 @@
 # Cloud routine prompt (versioned copy)
 
-This is the exact prompt the two Claude Code cloud routines send. If you change it here, update the
+This is the exact prompt the Claude Code cloud routine sends. If you change it here, update the
 routine at claude.ai/code/routines too. Schedule: one routine, `17 * * * *` (UTC, hourly). The :47 routine is disabled (owner, 2026-12-01: fewer failed runs). Model: Opus 5.5.
 Environment: Default (Anthropic cloud). Allowed tools: Bash, Read, Write, Edit, Glob, Grep, Agent, WebFetch,
 WebSearch, Skill.
@@ -39,7 +39,7 @@ Do this, in order:
    section says (`pr.sh notify` plus PushNotification if available), and post a brief after every sprint
    with `pr.sh brief`. Never skip these.
 7. Before ending, always do the runbook's hand-off: update `.ops-state/STATE.md`, append a line to
-   `.ops-state/RUNLOG.md`, and run `bash ops/scripts/lock.sh release`.
+   `.ops-state/RUNLOG.md`, run `bash ops/scripts/usage.sh mark wrap-up`, then `bash ops/scripts/lock.sh release`.
 Owner-only, never do: billing, plans, spending limits, routines or schedules, repository settings,
 rulesets, collaborators, secrets, Actions settings, Firebase project settings or deploys. Never enter
 credentials, force-push, delete branches, or send app data to any cloud AI
