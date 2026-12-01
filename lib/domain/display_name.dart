@@ -27,7 +27,8 @@ class DisplayName {
   /// Default_Ignorable_Code_Point members that are not in a category above
   /// (Mongolian free variation selectors, Khmer inherent vowels, the
   /// reserved blocks around U+2065 and U+FFF0, Unicode tags, variation
-  /// selectors supplement, Bamum-style shorthand format controls).
+  /// selectors supplement, Duployan shorthand format controls U+1BCA0-1BCA3,
+  /// musical symbol format controls U+1D173-1D17A).
   static final _ignorable = RegExp(
     r'[\u17B4\u17B5\u180B-\u180F\u2065\uFFF0-\uFFF8'
     r'\u{1BCA0}-\u{1BCA3}\u{1D173}-\u{1D17A}\u{E0000}-\u{E0FFF}]',
