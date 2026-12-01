@@ -9,7 +9,9 @@ plugins {
 
 android {
     namespace = "ca.mun.mzahmed.lookout"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications 23.0.4 and androidx.core 1.19 need compileSdk 37 (AAR metadata
+    // check). compileSdk only selects the API stubs; minSdk 30 and targetSdk are unchanged.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
