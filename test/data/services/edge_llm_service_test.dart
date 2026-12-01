@@ -93,7 +93,9 @@ void main() {
     ModelCatalog catalog, {
     bool wifi = true,
     Duration? generateTimeout,
+    Duration loadTimeout = const Duration(seconds: 20),
   }) => EdgeLlmService(
+    loadTimeout: loadTimeout,
     onAppPaused: (onPaused) {
       pauseCallback = onPaused;
       return () => pauseHookRemoved = true;
@@ -310,6 +312,45 @@ void main() {
         idleFire!();
         await pumpEventQueue();
         expect(engine.loaded, isNull);
+      },
+    );
+
+    test(
+      'a load that finishes after its timeout is closed at once (T14)',
+      () async {
+        install([_t1]);
+        engine.loadDelay = const Duration(milliseconds: 80);
+        final llm = make(_x86, loadTimeout: const Duration(milliseconds: 10));
+        final out = await llm.fillWatchCard(
+          request: _request,
+          ask: {CardField.type},
+        );
+        expect(out, isNull);
+        expect(logs.last, contains('outcome=loadFailed'));
+        // The native load keeps running and sets the model late.
+        await Future<void>.delayed(const Duration(milliseconds: 150));
+        await pumpEventQueue();
+        expect(engine.loaded, isNull, reason: 'late model left resident');
+        expect(engine.events, ['load tier1', 'loaded tier1', 'close']);
+      },
+    );
+
+    test(
+      'a late load does not close the model of a newer run (T14)',
+      () async {
+        install([_t1]);
+        engine.loadDelay = const Duration(milliseconds: 80);
+        final llm = make(_x86, loadTimeout: const Duration(milliseconds: 10));
+        await llm.fillWatchCard(request: _request, ask: {CardField.type});
+        engine.loadDelay = null;
+        engine.replies.add(_fill({'type': 'price'}));
+        expect(
+          await llm.fillWatchCard(request: _request, ask: {CardField.type}),
+          {'type': 'price'},
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 150));
+        await pumpEventQueue();
+        expect(engine.loaded, _t1, reason: 'late close hit the newer model');
       },
     );
 

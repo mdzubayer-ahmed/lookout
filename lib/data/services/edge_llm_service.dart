@@ -311,7 +311,14 @@ class EdgeLlmService implements LlmService {
       if (_engine.loaded != file) {
         try {
           await _engine.close();
-          await _engine.load(file, path).timeout(loadTimeout);
+          final load = _engine.load(file, path);
+          final token = _generation;
+          try {
+            await load.timeout(loadTimeout);
+          } on TimeoutException {
+            _closeLateLoad(load, token);
+            rethrow;
+          }
           if (_issue == ModelIssue.engine) _issue = null;
         } on Object {
           outcome = 'loadFailed';
@@ -346,6 +353,25 @@ class EdgeLlmService implements LlmService {
       );
       _armIdle();
     }
+  }
+
+  /// A timed-out native load keeps running and can still set the model
+  /// after [_closeQuietly]. When it finishes, close that late model at
+  /// once, unless a newer run ([token] is stale) has started and now owns
+  /// the engine (it reloads or uses the model, and its idle timer frees it).
+  void _closeLateLoad(Future<void> load, int token) {
+    unawaited(
+      load.then(
+        (_) {
+          _queue = _queue.then((_) async {
+            if (token == _generation) await _closeQuietly();
+          });
+        },
+        onError: (Object _) {
+          // The late load failed: nothing was loaded.
+        },
+      ),
+    );
   }
 
   void _armIdle() {

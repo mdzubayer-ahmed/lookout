@@ -34,6 +34,16 @@ class FlutterEdgeEngine implements LlmEngine {
   edge.ModelType _type = edge.ModelType.functionGemma;
   ModelFile? _loaded;
 
+  /// Bumped by every [close]. A [load] that finds it changed when the
+  /// native load returns was cancelled (timed out and closed by the
+  /// caller): it frees that late model instead of keeping it (T14).
+  int _epoch = 0;
+
+  /// The last [load] started. A new load waits for it first: the plugin's
+  /// model cache may give two loads in flight the same instance, so a late
+  /// load must free its model before the next one builds (T14).
+  Future<void>? _loading;
+
   @override
   ModelFile? get loaded => _loaded;
 
@@ -51,8 +61,18 @@ class FlutterEdgeEngine implements LlmEngine {
   }();
 
   @override
-  Future<void> load(ModelFile file, String path) async {
+  Future<void> load(ModelFile file, String path) {
+    final previous = _loading ?? Future<void>.value();
+    final run = previous
+        .then<void>((_) {}, onError: (Object _) {})
+        .then((_) => _load(file, path));
+    _loading = run;
+    return run;
+  }
+
+  Future<void> _load(ModelFile file, String path) async {
     await close();
+    final epoch = _epoch;
     await _init();
     final type = file.tier == ModelTier.tier1
         ? edge.ModelType.functionGemma
@@ -64,10 +84,15 @@ class FlutterEdgeEngine implements LlmEngine {
       modelType: type,
       fileType: fileType,
     ).fromFile(path).install();
-    _model = await edge.FlutterEdgeAi.getActiveModel(
+    final model = await edge.FlutterEdgeAi.getActiveModel(
       maxTokens: EngineRequest.maxTokens,
       preferredBackend: edge.PreferredBackend.cpu,
     );
+    if (epoch != _epoch) {
+      await model.close();
+      throw StateError('load cancelled');
+    }
+    _model = model;
     _type = type;
     _loaded = file;
   }
@@ -125,6 +150,7 @@ class FlutterEdgeEngine implements LlmEngine {
 
   @override
   Future<void> close() async {
+    _epoch++;
     final chat = _chat;
     final model = _model;
     _chat = null;
