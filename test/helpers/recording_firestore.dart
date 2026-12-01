@@ -62,9 +62,13 @@ class _RecordingBatch implements WriteBatch {
   }
 
   @override
-  void update(DocumentReference document, Map<Object, Object?> data) {
+  void update<T>(DocumentReference<T> document, T data) {
     _writes.add(
-      RecordedWrite('update', document.path, data.cast<String, Object?>()),
+      RecordedWrite(
+        'update',
+        document.path,
+        (data as Map).cast<String, Object?>(),
+      ),
     );
     _inner.update(document, data);
   }
