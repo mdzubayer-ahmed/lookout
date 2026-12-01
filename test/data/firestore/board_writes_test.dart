@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lookout/data/repositories/board_repository.dart';
 import 'package:lookout/data/repositories/firestore_board_repository.dart';
@@ -235,8 +234,9 @@ class _Unreachable extends RecordingFirestore {
 
   @override
   CollectionReference<Map<String, dynamic>> collection(String path) {
-    if (path == 'joinCodes')
+    if (path == 'joinCodes') {
       throw FirebaseException(plugin: 'cloud_firestore', code: 'unavailable');
+    }
     return super.collection(path);
   }
 }
