@@ -48,7 +48,9 @@ void main() {
     test('manifest uses it and forbids cleartext', () {
       expect(
         manifest,
-        contains('android:networkSecurityConfig="@xml/network_security_config"'),
+        contains(
+          'android:networkSecurityConfig="@xml/network_security_config"',
+        ),
       );
       expect(manifest, contains('android:usesCleartextTraffic="false"'));
     });

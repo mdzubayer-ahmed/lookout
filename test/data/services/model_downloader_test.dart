@@ -193,15 +193,17 @@ void main() {
     },
   );
 
-  test('unpinned files are allowed in debug builds only (profile is release)',
-      () {
-    final d = ModelDownloader(
-      http: http,
-      directory: () async => tmp,
-      isOnWifi: () async => true,
-    );
-    expect(d.allowUnpinned, kDebugMode);
-  });
+  test(
+    'unpinned files are allowed in debug builds only (profile is release)',
+    () {
+      final d = ModelDownloader(
+        http: http,
+        directory: () async => tmp,
+        isOnWifi: () async => true,
+      );
+      expect(d.allowUnpinned, kDebugMode);
+    },
+  );
 
   group('redirect hosts', () {
     test('Hugging Face and its CDNs are allowed, nothing else', () {
