@@ -1,3 +1,5 @@
+import 'package:characters/characters.dart';
+
 import 'intent_parser.dart';
 import 'rule_text.dart';
 import 'link_rules.dart';
@@ -85,7 +87,7 @@ abstract final class WatchDraftValidator {
     final title = card.title?.trim() ?? '';
     if (title.isEmpty) {
       errors[CardField.title] = CardError.missing;
-    } else if (title.length > maxTitle) {
+    } else if (title.characters.length > maxTitle) {
       errors[CardField.title] = CardError.titleLength;
     } else if (title.runes.any(IntentParser.strippedRune)) {
       errors[CardField.title] = CardError.titleInvalid;

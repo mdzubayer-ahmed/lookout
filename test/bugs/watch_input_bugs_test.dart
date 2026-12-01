@@ -41,5 +41,5 @@ void main() {
       conditionKind: ConditionKind.onSale,
     );
     expect(WatchDraftValidator.errorsOf(card), isEmpty);
-  }, skip: 'B52: New watch title limit counts UTF-16 units, not characters');
+  });
 }
