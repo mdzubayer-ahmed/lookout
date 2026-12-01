@@ -34,7 +34,7 @@ function run(ledger, now, runId, cost, ...args) {
   const f = join(dir, `l${n++}.tsv`);
   writeFileSync(f, ledger);
   const out = execFileSync('node', [SCRIPT, ...args], {
-    env: { ...process.env, OPS_USAGE_LOG: f, OPS_NOW: String(now), OPS_RUN_ID: runId, OPS_RUN_COST: String(cost) },
+    env: { ...process.env, OPS_USAGE_LOG: f, OPS_NOW: String(now), OPS_RUN_ID: runId, OPS_RUN_COST: String(cost), OPS_NO_PROBE: '1' },
   }).toString();
   return { out, ledger: readFileSync(f, 'utf8') };
 }
@@ -90,6 +90,31 @@ const check = (name, ok, detail) => cases.push([name, ok, detail]);
   check('18.3k room >= one dev agent (10k): CONTINUE', fresh.out.startsWith('CONTINUE'), fresh.out);
   const sprint = run(L, t0 + 3600, 'R1', 30000, 'decide', 'sprint');
   check('sprint with 8.4k room: MINI_SPRINT', sprint.out.startsWith('MINI_SPRINT'), sprint.out);
+}
+// 4b. Review findings: chained windows, the boundary, one huge sample, the preflight message.
+{
+  const t0 = T('2026-12-01T15:18:00Z');
+  // R5 worked past its window's end (20:18) and used 33k after it; R6 at 22:18 must count that.
+  const L = HEAD + [
+    `${iso(t0)}\tR5\twindow-start\t0\t\t`,
+    `${iso(t0 + 60)}\tR5\trun-start\t100\t\t`,
+    `${iso(t0 + 4.9 * 3600)}\tR5\tstep-end\t40000\t\tdev/2`,
+    `${iso(t0 + 7 * 3600)}\tR5\twrap-up\t73000\t\t`,
+  ].join('\n') + '\n';
+  const r6 = run(L, t0 + 7 * 3600 + 60, 'R6', 200, 'preflight');
+  // 45000 budget - (33000 after the boundary + 200 own) - 6600 reserve = 5200 (without chaining: 38200).
+  check('work past the window end is counted in the next window', /^GO: 5200 units/.test(r6.out) && /chained/.test(r6.ledger), r6.out);
+  // The next hourly run arriving 1 minute before start+5h is already in a new window.
+  const L2 = HEAD + [`${iso(t0)}\tR1\twindow-start\t0\t\t`, `${iso(t0 + 600)}\tR1\twrap-up\t47000\t\t`].join('\n') + '\n';
+  const edge = run(L2, t0 + 5 * 3600 - 60, 'R2', 100, 'preflight');
+  check('one minute before start+5h counts as a new window: GO', edge.out.startsWith('GO') && /new window/.test(edge.out), edge.out);
+  // A single huge dev sample must not block dev in a fresh window.
+  const L3 = HEAD + [
+    `${iso(t0)}\tR1\twindow-start\t0\t\t`, `${iso(t0 + 10)}\tR1\trun-start\t0\t\t`,
+    `${iso(t0 + 3000)}\tR1\tstep-end\t41000\t\tdev/1`, `${iso(t0 + 3100)}\tR1\twrap-up\t42000\t\t`,
+  ].join('\n') + '\n';
+  const big = run(L3, t0 + 6 * 3600, 'R2', 500, 'decide', 'step', 'dev', '1');
+  check('one huge sample does not block a dev agent in a fresh window', big.out.startsWith('CONTINUE'), big.out);
 }
 // 5. The deadline wins over everything.
 {

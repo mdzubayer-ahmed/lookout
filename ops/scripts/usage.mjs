@@ -39,6 +39,9 @@ const DEFAULT_BUDGET = 45000;     // units; Nov 29-30 windows that hit the limit
 const HANDOFF_RESERVE = 3000;     // units kept for STATE/RUNLOG/brief/release after the last step
 const SAFETY_FRACTION = 0.08;     // of the budget, for estimate error
 const MIN_STEP = 3000;            // below this much room a run does nothing useful
+const EARLY_SLACK_S = 600;        // treat a window as over 10 minutes early (our start time lags the real one)
+const MIN_SAMPLE = 500;           // step samples smaller than this are mark noise
+const FRESH_FRACTION = 0.25;      // below this share of the budget used, one agent always fits
 const STEP_DEFAULT = { planning: 5000, design: 3000, dev: 9000, test: 4000, review: 6000, fix: 6000,
   docs: 3000, release: 3000, retro: 2000, other: 5000 };   // per agent; learned medians replace them
 const PROBE_MAX_AGE_S = 15 * 60;
@@ -55,13 +58,15 @@ const slug = (p) => p.replace(/[^A-Za-z0-9]/g, '-');
 const median = (a) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
 
 function probe() {
+  if (process.env.OPS_NO_PROBE) return null;
   let best = null;
   for (const f of new Set([join(COMMON, 'ops-usage.json'), join(ROOT, '.ops-usage.json'), join(MAIN, '.ops-usage.json')])) {
     try {
       const p = JSON.parse(readFileSync(f, 'utf8'));
       const five = p.five_hour;
       if (!five || typeof five.used_percentage !== 'number') continue;
-      if (now() - (p.written_at || 0) > PROBE_MAX_AGE_S) continue;
+      const age = now() - (p.written_at || 0);
+      if (age < 0 || age > PROBE_MAX_AGE_S) continue;
       if (five.resets_at && five.resets_at < now()) continue;
       if (!best || p.written_at > best.written_at) best = { used: five.used_percentage, resets_at: five.resets_at || null, written_at: p.written_at };
     } catch { /* missing or unreadable */ }
@@ -175,27 +180,33 @@ function learnedBudget(rows) {
   return { budget: Math.round(median(clean)), samples: clean.length };
 }
 
-function stepCost(rows, label, n) {
+function stepCost(rows, label, n, cap = 0) {
   const deltas = [];
   rows.forEach((r, i) => {
     const [name, agents] = r.label.split('/');
     if (r.event !== 'step-end' || name !== label) return;
     for (let k = i - 1; k >= 0; k--) if (rows[k].run === r.run) { deltas.push((r.cost - rows[k].cost) / Math.max(1, Number(agents) || 1)); break; }
   });
-  const per = median(deltas.filter((d) => d > 0)) ?? STEP_DEFAULT[label] ?? STEP_DEFAULT.other;
+  const recent = deltas.filter((d) => d >= MIN_SAMPLE).slice(-7);   // adapt to the latest work
+  let per = median(recent) ?? STEP_DEFAULT[label] ?? STEP_DEFAULT.other;
+  if (cap) per = Math.min(per, cap);   // one huge sample must not block a step forever
   return Math.round(per * Math.max(1, n));
 }
 
-// The open window: [start, isNewIfWeStartNow].
+// The open window, or where a new one would start. A window is treated as over 10 minutes before
+// start+5h (our logged start lags the real first request). If team work went on past a window's end, the
+// next window began at that end, not when the next preflight runs, so it is chained forward in 5-hour steps.
 function currentWindow(rows) {
   const p = probe();
   if (p && p.resets_at) return { start: p.resets_at - WINDOW_S, fromProbe: true, open: true };
   const starts = rows.filter((r) => r.event === 'window-start');
-  if (!starts.length) return { start: null, open: false };
-  const s = starts[starts.length - 1].t;
-  const hitAfter = rows.some((r) => r.event === 'limit-hit' && r.t >= s);
-  const open = !hitAfter && now() < s + WINDOW_S;
-  return { start: s, open };
+  if (!starts.length) return { start: null, open: false, nextStart: now() };
+  let s = starts[starts.length - 1].t;
+  if (rows.some((r) => r.event === 'limit-hit' && r.t >= s)) return { start: s, open: false, nextStart: now() };
+  if (now() < s + WINDOW_S - EARLY_SLACK_S) return { start: s, open: true };
+  while (now() >= s + WINDOW_S - EARLY_SLACK_S && rows.some((r) => r.event !== 'window-start' && r.t >= s + WINDOW_S)) s += WINDOW_S;
+  if (now() < s + WINDOW_S - EARLY_SLACK_S && s > starts[starts.length - 1].t) return { start: s, open: false, nextStart: s, chained: true };
+  return { start: s, open: false, nextStart: now() };
 }
 
 function status() {
@@ -218,12 +229,12 @@ function status() {
     remaining_units: budget - used, reserve_units: reserve, room_units: budget - used - reserve };
 }
 
-function log(event, label = '', s = status()) {
+function log(event, label = '', s = status(), at = now()) {
   if (!existsSync(LOG)) {
     if (!existsSync(STATE_DIR) && !process.env.OPS_USAGE_LOG) throw new Error('no .ops-state worktree; run lock.sh first');
     appendFileSync(LOG, 'utc\trun\tevent\tcost_units\tfive_hour_pct\tlabel\n');
   }
-  appendFileSync(LOG, `${new Date(now() * 1000).toISOString()}\t${runId()}\t${event}\t${s.run_cost_units}\t${s.five_hour_used_pct ?? ''}\t${label}\n`);
+  appendFileSync(LOG, `${new Date(at * 1000).toISOString()}\t${runId()}\t${event}\t${s.run_cost_units}\t${s.five_hour_used_pct ?? ''}\t${label}\n`);
 }
 
 const nearDeadline = () => now() >= DEADLINE - 3600;
@@ -232,11 +243,12 @@ function preflight() {
   if (nearDeadline()) return ['STOP', 'less than an hour to the code deadline'];
   const rows = readLog();
   const win = currentWindow(rows);
-  if (!win.open && !win.fromProbe) log('window-start', '', { run_cost_units: 0, five_hour_used_pct: null });
+  const isNew = !win.open && !win.fromProbe;
+  if (isNew) log('window-start', win.chained ? 'chained' : '', { run_cost_units: 0, five_hour_used_pct: null }, win.nextStart);
   log('run-start');
   const s = status();
   if (s.room_units < MIN_STEP) return ['STOP', `window nearly used (${s.used_units}/${s.budget_units} units, reserve ${s.reserve_units}); release the lock and end`];
-  return ['GO', `${s.room_units} units of room in this window (budget ${s.budget_units}, ${s.window_open ? 'window already open' : 'new window'})`];
+  return ['GO', `${s.room_units} units of room (budget ${s.budget_units}, ${isNew ? 'new window' : 'window already open'})`];
 }
 
 function decide(kind, label, n) {
@@ -244,14 +256,19 @@ function decide(kind, label, n) {
   const rows = readLog();
   const s = status();
   if (kind === 'sprint') {
-    const full = stepCost(rows, 'planning', 1) + stepCost(rows, 'dev', 1);
-    const mini = Math.min(stepCost(rows, 'fix', 1), stepCost(rows, 'docs', 1));
+    const cap = Math.round(0.5 * (s.budget_units - s.reserve_units));
+    const full = stepCost(rows, 'planning', 1, cap) + stepCost(rows, 'dev', 1, cap);
+    const mini = Math.min(stepCost(rows, 'fix', 1, cap), stepCost(rows, 'docs', 1, cap));
     if (s.room_units >= full) return ['FULL_SPRINT', `${s.room_units} units of room; planning + first dev batch ~${full}`];
     if (s.room_units >= mini) return ['MINI_SPRINT', `${s.room_units} units of room; enough for one small step (~${mini})`];
     return ['WRAP_UP', `${Math.max(0, s.room_units)} units of room after the hand-off reserve`];
   }
-  const need = stepCost(rows, label || 'other', n);
+  const cap = Math.round(0.5 * (s.budget_units - s.reserve_units));
+  const need = stepCost(rows, label || 'other', n, cap);
   if (s.room_units >= need) return ['CONTINUE', `${s.room_units} units of room; ${label} x${n} ~${need}`];
+  if (n === 1 && s.used_units < FRESH_FRACTION * s.budget_units && s.room_units >= MIN_STEP) {
+    return ['CONTINUE', `fresh window (${s.used_units}/${s.budget_units} used): one ${label} agent always runs`];
+  }
   return ['WRAP_UP', `${label} x${n} needs ~${need} but only ${Math.max(0, s.room_units)} units of room are left; hand off now`];
 }
 
