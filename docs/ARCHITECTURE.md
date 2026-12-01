@@ -18,8 +18,12 @@ lib/
     repositories/                abstract + fake + firebase/real implementation per repository
       auth_repository.dart, watch_repository.dart, check_repository.dart, board_repository.dart,
       settings_repository.dart, ai_repository.dart (CascadeAiRepository), source_repository.dart
+      firebase_auth_repository.dart, firestore_watch_repository.dart, firestore_check_repository.dart,
+      firestore_board_repository.dart, firestore_mappers.dart      (T12a; default backend stays fake)
     services/                    thin wrappers, the only place with platform imports
-      auth_service.dart, firestore_service.dart          (firebase_*)
+      app_config.dart                                    (LOOKOUT_BACKEND / LOOKOUT_LIVE_SOURCES / LOOKOUT_EMULATOR_HOST)
+      firebase_bootstrap.dart                            (start Firebase: fake none, emulator, firebase; offline cache)
+      auth_service.dart, firestore_writer.dart           (firebase_*; commit with timeout, batched deletes)
       page_fetch_service.dart                            (http + SSRF guard + size/time caps)
       extraction_service.dart                            (JSON-LD / microdata / meta / text candidates)
       ticketmaster_service.dart                          (Discovery API, key from secure storage)
@@ -73,6 +77,14 @@ fires only when checks from at least two different members on the same day meet 
 check, resumable, SHA-256 pin) -> files in the app support folder. `CascadeAiRepository` uses the model for
 `draftWatch` (Tier 1, retry on Tier 2 on arm64) and `refind` (Confirm value again). Release builds refuse
 unpinned model files. Details: `docs/features/T08.md`, `docs/adr/0008-model-lifecycle-and-pins.md`.
+
+**7. Backend switch (T12a).** `AppConfig` (`--dart-define=LOOKOUT_BACKEND=fake|emulator|firebase`, default
+`fake`) is read in `main`. `bootstrapFirebase` starts nothing for `fake`, the demo project on the Firebase
+emulators for `emulator` (never in release), or the owner's project for `firebase`; on failure the app shows
+a plain error screen. The repository providers pick `Fake*` or `Firestore*` from `AppConfig` only, keyed on
+the uid. Check reads are bounded (60-day window plus two one-document queries). Writes go through
+`FirestoreWriter` (3 s commit timeout, so offline writes queue). The background dispatcher starts Firebase in
+its own isolate and skips the run when signed out. Details: `docs/features/T12a.md`.
 
 ## State and navigation
 - One view model per screen (Notifier/AsyncNotifier). Views never touch repositories.
