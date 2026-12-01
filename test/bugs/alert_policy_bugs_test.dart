@@ -51,7 +51,7 @@ void main() {
       now: now,
     );
     expect(n, isNull, reason: 'got "${n?.title}" / "${n?.body}"');
-  }, skip: 'B48: off-sale tickets watch alerts on a stale good deal');
+  });
 
   // BUG: B49. AlertPolicy.suppressed (alert_policy.dart:107-108) compares a
   // full R x 24 h, but the daily run starts "about every 24 h" and checks a

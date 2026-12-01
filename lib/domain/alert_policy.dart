@@ -45,7 +45,11 @@ abstract final class AlertPolicy {
           reason = deal.notificationReason(target: t);
         }
       case ConditionKind.goodDeal:
-        reason = deal.notificationReason();
+        // No deal alert from an older value when the latest check has none
+        // (off sale / out of stock, B48).
+        if (latest.value != null) {
+          reason = deal.notificationReason();
+        }
       case ConditionKind.backInStock:
         if (previous != null && _on(previous) == false && _on(latest) == true) {
           reason = 'Back in stock';
@@ -67,7 +71,9 @@ abstract final class AlertPolicy {
     // Price and tickets watches always also alert on a good deal (SPEC 4.1);
     // the deal reason wins over the condition's own text.
     if (watch.type == WatchType.price || watch.type == WatchType.tickets) {
-      if (deal.isGoodDeal) reason = deal.notificationReason() ?? reason;
+      if (latest.value != null && deal.isGoodDeal) {
+        reason = deal.notificationReason() ?? reason;
+      }
     }
     if (reason == null) return null;
     final v = latest.value;

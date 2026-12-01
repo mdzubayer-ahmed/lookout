@@ -136,7 +136,15 @@ class WatchPresentation {
   bool get _active => watch.status == WatchStatus.active;
 
   /// Shown under the Deals filter: a good deal or a target met now.
-  bool get isDeal => _active && (isGoodDeal || watch.targetMet);
+  ///
+  /// A tickets or stock watch whose latest check is off sale / out of stock
+  /// is not a deal, whatever its older value was (B50). The deal score may
+  /// still use that value for display (D11).
+  bool get isDeal => _active && !_offSale && (isGoodDeal || watch.targetMet);
+
+  bool get _offSale =>
+      (watch.type == WatchType.tickets || watch.type == WatchType.stock) &&
+      watch.lastInStock == false;
 
   /// The status word: chip on details, second part of the card line.
   StatusLabel? get status {

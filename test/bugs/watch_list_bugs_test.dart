@@ -36,5 +36,5 @@ void main() {
     final p = WatchPresentation(w, now: now);
     expect(p.statusLine, WatchCopy.notOnSale);
     expect(p.isDeal, isFalse);
-  }, skip: 'B50: Deals filter lists a tickets watch that is not on sale');
+  });
 }
