@@ -119,12 +119,14 @@ abstract final class BoardAlertPolicy {
     switch (t.condition.kind) {
       case ConditionKind.belowTarget:
         final limit = t.condition.threshold;
-        return v != null && limit != null && v <= limit;
+        return c.inStock != false && v != null && limit != null && v <= limit;
       case ConditionKind.onSale:
       case ConditionKind.backInStock:
         return c.inStock ?? v != null;
       case ConditionKind.goodDeal:
-        return v != null && _isGoodDeal(t, checks, day, v);
+        return c.inStock != false &&
+            v != null &&
+            _isGoodDeal(t, checks, day, v);
       case ConditionKind.pageChange:
         return false;
     }
