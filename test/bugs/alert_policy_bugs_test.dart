@@ -64,5 +64,5 @@ void main() {
     final last = DateTime.utc(2026, 11, 28, 12, 30, 10);
     final next = DateTime.utc(2026, 11, 29, 12, 30); // next daily run
     expect(AlertPolicy.suppressed(last, next, 1), isFalse);
-  }, skip: 'B49: repeat window of R x 24 h swallows the next daily alert');
+  });
 }

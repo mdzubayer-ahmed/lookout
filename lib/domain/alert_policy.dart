@@ -106,8 +106,20 @@ abstract final class AlertPolicy {
 
   /// True while an earlier alert at [last] is still inside the repeat
   /// window of [repeatAfterDays] days.
+  ///
+  /// The daily run checks a watch once it is [dailyDueAfter] old, so the
+  /// window is R x 24 h minus that slack: the next daily run after R days
+  /// is not swallowed by a few seconds of jitter (B49).
   static bool suppressed(DateTime? last, DateTime now, int repeatAfterDays) =>
-      last != null && now.difference(last) < Duration(days: repeatAfterDays);
+      last != null &&
+      now.difference(last) <
+          Duration(days: repeatAfterDays) - (_day - dailyDueAfter);
+
+  static const _day = Duration(days: 1);
+
+  /// How old a watch's last check must be before the daily run checks it
+  /// again (SPEC 4.4: about every 24 h, with slack for scheduler drift).
+  static const dailyDueAfter = Duration(hours: 20);
 
   /// When [nowLocal] is inside quiet hours, the local time they end;
   /// otherwise null. Start is inclusive, end exclusive.

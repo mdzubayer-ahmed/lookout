@@ -78,7 +78,7 @@ class WatchCheckRunner {
     required this.alerts,
     required this.clock,
     this.startCutoff = const Duration(minutes: 7, seconds: 30),
-    this.dueAfter = const Duration(hours: 20),
+    this.dueAfter = AlertPolicy.dailyDueAfter,
     this.readTimeout = const Duration(seconds: 25),
     this.watchTimeout = const Duration(seconds: 60),
   });
