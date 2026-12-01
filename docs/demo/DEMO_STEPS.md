@@ -19,7 +19,7 @@ so the data is the same on every start. Items marked **[owner setup]** need some
 2. Tap the "Deals" chip. Expected: only watches that are a good deal or at target.
 3. Tap "Needs attention". Expected: Winter tires only.
 4. Tap "All".
-5. Pull a notification banner check: if "Notifications are off, so Lookout cannot alert you." shows, tap "Turn on" and allow.
+5. If the banner "Notifications are off, so Lookout cannot alert you." shows, tap "Turn on" and allow.
 
 ## 3. Watch details and deal score (T05)
 1. Tap Sony WH-1000XM5. Expected: big value, status chip, 60-day chart with a dashed "median" line and a dotted "target $150" line, a "Why:" line (percent below the median), "Last check", "Source ... checks".
@@ -76,7 +76,6 @@ The full procedure, with adb commands for the background run, is in [T09-emulato
 4. Tap the Jazz night target. Expected: "Shared history" sheet with a chart and checks.
 5. Tap "Add my check". Expected: a new check from you; the button reads "Checked today".
 6. As owner, delete a check (confirm "Delete this check?") and tap "Remove target" (confirm). Expected: it disappears.
-7. Alert: a board alert needs two different members to see the same condition today (sample data shows it in the Jazz night notice).
 
 ## 10. Settings (T11)
 1. Settings tab. Expected: Alerts (Quiet hours "10 p.m. to 8 a.m.", Repeat alert after "3 days"), On-device AI, Sources (Ticketmaster key "Not set"), Account (your email, "Sign out").
