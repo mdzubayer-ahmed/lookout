@@ -163,7 +163,7 @@ abstract final class LlmPrompts {
     final user = StringBuffer()
       ..writeln('Watch: ${asData(oldTitle, maxTitle)}')
       ..writeln(
-        'Last value: ${oldValue == null ? 'unknown' : '${_num(oldValue)} $oldCurrency'}',
+        'Last value: ${oldValue == null ? 'unknown' : '${_num(oldValue)} ${_currency(oldCurrency)}'}',
       )
       ..writeln('Values on the page now:');
     for (final o in shown) {
@@ -196,13 +196,19 @@ abstract final class LlmPrompts {
 
   static String _value(CandidateOption o) {
     final v = o.value;
-    if (v != null) return '${_num(v)} ${o.currency}';
+    if (v != null) return '${_num(v)} ${_currency(o.currency)}';
     return switch (o.inStock) {
       true => 'in stock',
       false => 'out of stock',
       null => 'no value',
     };
   }
+
+  static final _isoCurrency = RegExp(r'^[A-Z]{3}$');
+
+  /// Page-derived currency text goes into the prompt, so only a three-letter
+  /// ISO-style code is let through; anything else becomes CAD.
+  static String _currency(String c) => _isoCurrency.hasMatch(c) ? c : 'CAD';
 
   static String _num(double v) =>
       v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);

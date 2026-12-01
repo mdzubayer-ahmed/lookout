@@ -117,6 +117,9 @@ class TicketmasterService {
   /// Biggest answer read; an event is a few KB.
   static const maxBodyBytes = 512 * 1024;
 
+  /// Most bytes read from a non-200 body (same cap as the page fetch).
+  static const maxErrorBytes = 2 * 1024 * 1024;
+
   static Future<TmResponse> _ioFetch(Uri url) => ioFetch(url, HttpClient());
 
   /// GET over [client] without following redirects. The body is read only
@@ -147,7 +150,12 @@ class TicketmasterService {
     req.followRedirects = false;
     final res = await req.close();
     if (res.statusCode != 200) {
-      await res.drain<void>();
+      // Read at most the page-fetch cap of an error body, then hang up.
+      var drained = 0;
+      await for (final chunk in res) {
+        drained += chunk.length;
+        if (drained > maxErrorBytes) break;
+      }
       return TmResponse(res.statusCode, '');
     }
     if (res.contentLength > maxBodyBytes) {

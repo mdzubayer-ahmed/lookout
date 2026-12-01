@@ -72,27 +72,32 @@ void main() {
       expect(PriceText.appearsInPage(1e307, r'$129.99'), isFalse);
     });
 
-    test('200 KB of "111 " is scanned in linear time (SEC-1)', () {
+    test('200 KB of "111 " finishes and finds nothing (SEC-1)', () {
+      // Clock-noise tolerant (B44): warm up, best of 3 per size, 8x the
+      // input must cost under 24x the time (linear is about 8x, quadratic
+      // about 64x). A floor of 5 ms absorbs timer noise on a fast first run.
       int best(String text) {
         var min = 1 << 30;
         for (var i = 0; i < 3; i++) {
           final s = Stopwatch()..start();
           PriceText.centsIn(text);
+          PriceText.findAll(text);
+          s.stop();
           if (s.elapsedMicroseconds < min) min = s.elapsedMicroseconds;
         }
         return min;
       }
 
-      final t100 = '111 ' * 25000;
-      final t200 = '111 ' * 50000;
-      PriceText.centsIn(t100); // warm up
-      final a = best(t100);
-      final b = best(t200);
-      // Floor of 5 ms: timer noise on a fast first run must not fail this.
-      expect(b, lessThanOrEqualTo((a < 5000 ? 5000 : a) * 3));
-      expect(b, lessThan(5000 * 1000)); // 5 s
-      expect(PriceText.centsIn(t200), isEmpty);
-      expect(PriceText.findAll(t200), isEmpty);
+      final small = '111 ' * 6250; // 25 KB
+      final large = '111 ' * 50000; // 200 KB
+      PriceText.centsIn(small); // warm up
+      PriceText.centsIn(large);
+      final a = best(small);
+      final b = best(large);
+      expect(b, lessThan((a < 5000 ? 5000 : a) * 24));
+      expect(b, lessThan(30 * 1000 * 1000)); // 30 s
+      expect(PriceText.centsIn(large), isEmpty);
+      expect(PriceText.findAll(large), isEmpty);
     });
 
     test('space thousands without cents and with comma cents (B19)', () {

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lookout/data/services/model_catalog.dart';
 import 'package:lookout/data/services/model_downloader.dart';
@@ -192,6 +193,20 @@ void main() {
     },
   );
 
+  test(
+    'unpinned files are allowed in debug builds only (profile is release)',
+    () {
+      final d = ModelDownloader(
+        http: http,
+        directory: () async => tmp,
+        isOnWifi: () async => true,
+      );
+      // Tests run in debug mode, so this proves only the wiring to
+      // kDebugMode, not the release or profile behaviour.
+      expect(d.allowUnpinned, kDebugMode);
+    },
+  );
+
   group('redirect hosts', () {
     test('Hugging Face and its CDNs are allowed, nothing else', () {
       for (final h in [
@@ -199,6 +214,9 @@ void main() {
         'cdn-lfs.huggingface.co',
         'cdn-lfs-us-1.hf.co',
         'cas-bridge.xethub.hf.co',
+        'us.gcp.cdn.hf.co',
+        'cdn-lfs.hf.co',
+        'cdn-lfs-eu-12.hf.co',
       ]) {
         expect(ModelDownloader.isModelHost(h), isTrue, reason: h);
       }
@@ -208,6 +226,16 @@ void main() {
         'evilhuggingface.co',
         'hf.co.evil.example',
         'xhf.co',
+        'attacker.hf.co',
+        'x.cas-bridge.xethub.hf.co',
+        'xcdn-lfs.hf.co',
+        'cdn-lfsX.evil.hf.co',
+        'cdn-lfs.evil.hf.co',
+        'cdn-lfs-us.hf.co',
+        'cdn-lfs-us-1.hf.co.evil.example',
+        'x.us.gcp.cdn.hf.co',
+        'eu.gcp.cdn.hf.co',
+        'cdn-lfs.hf.co.evil.example',
       ]) {
         expect(ModelDownloader.isModelHost(h), isFalse, reason: h);
       }
