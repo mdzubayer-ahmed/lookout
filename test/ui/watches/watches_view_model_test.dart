@@ -75,8 +75,9 @@ void main() {
     final loading = ProviderContainer(
       overrides: [
         ...fakes.overrides,
-        watchChecksProvider(SampleData.sonyId)
-            .overrideWith((ref) => StreamController<List<Check>>().stream),
+        dealScoreInputsProvider.overrideWith(
+          (ref, key) => Completer<List<Check>>().future,
+        ),
       ],
     );
     addTearDown(loading.dispose);

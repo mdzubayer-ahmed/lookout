@@ -29,8 +29,11 @@ class FirestoreCheckRepository implements CheckRepository {
   final DateTime Function() _clock;
 
   /// How many newest or earliest checks are looked at when the very first or
-  /// last one has no value (stock watches): a small constant, never the
-  /// whole history.
+  /// last one has no value (stock watches). A bound, not a guarantee: a
+  /// history whose oldest (or newest) [_probe] checks all lack a value yields
+  /// no earliest (or newest valued) check, where the fake would find one.
+  /// Reads: window + 2 for a valued history; at most window + 2 * ([_probe] + 1)
+  /// + 2 when the ends have no value.
   static const _probe = 8;
 
   CollectionReference<Map<String, dynamic>> _col(String watchId) => firestore
@@ -89,41 +92,55 @@ class FirestoreCheckRepository implements CheckRepository {
   }) async {
     if (uid.isEmpty) return const [];
     final keep = <String, Check>{};
-    final window = _checks(watchId, await _since(watchId, windowStart).get());
+    // Round 1: the window and the earliest valued check are independent.
+    final first = await Future.wait([
+      _since(watchId, windowStart).get().then((s) => _checks(watchId, s)),
+      _firstValued(watchId, newest: false),
+    ]);
+    final window = first[0]! as List<Check>;
+    final earliest = first[1] as Check?;
     for (final c in window) {
       keep[c.id] = c;
     }
-    final earliest = await _firstValued(watchId, newest: false);
     if (earliest != null) keep[earliest.id] = earliest;
 
-    var bound = below;
-    if (bound == null) {
-      final inWindow = window.where((c) => c.value != null);
-      final newestValued = inWindow.isNotEmpty
-          ? inWindow.last
-          : await _firstValued(watchId, newest: true);
-      bound = newestValued?.value;
+    // Round 2: the bound needs the window; the lower check and the newest
+    // check of all then run together.
+    final inWindow = window.where((c) => c.value != null);
+    final second = await Future.wait([
+      Future<double?>(() async {
+        if (below != null) return below;
+        if (inWindow.isNotEmpty) return inWindow.last.value;
+        return (await _firstValued(watchId, newest: true))?.value;
+      }).then(
+        (bound) async => bound == null
+            ? const <Check>[]
+            : _checks(
+                watchId,
+                await _col(watchId)
+                    // Whole cents: lower means fewer cents once rounded.
+                    .where(
+                      'value',
+                      isLessThan: ((bound * 100).round() - 0.5) / 100,
+                    )
+                    .where(
+                      'checkedAt',
+                      isLessThan: Timestamp.fromDate(windowStart),
+                    )
+                    .orderBy('checkedAt', descending: true)
+                    .limit(1)
+                    .get(),
+              ),
+      ),
+      // The newest check of all is the window's last, unless it is empty.
+      window.isNotEmpty
+          ? Future<Check?>.value(window.last)
+          : _firstNewest(watchId),
+    ]);
+    for (final c in second[0]! as List<Check>) {
+      keep[c.id] = c;
     }
-    if (bound != null) {
-      // Whole cents: a value is lower when it rounds to fewer cents.
-      final cents = (bound * 100).round();
-      final lower = _checks(
-        watchId,
-        await _col(watchId)
-            .where('value', isLessThan: (cents - 0.5) / 100)
-            .where('checkedAt', isLessThan: Timestamp.fromDate(windowStart))
-            .orderBy('checkedAt', descending: true)
-            .limit(1)
-            .get(),
-      );
-      for (final c in lower) {
-        keep[c.id] = c;
-      }
-    }
-    // The newest check of all is the window's last, unless the window is empty.
-    final newest = window.isNotEmpty
-        ? window.last
-        : (await _firstNewest(watchId));
+    final newest = second[1] as Check?;
     if (newest != null) keep[newest.id] = newest;
     return keep.values.toList()
       ..sort((a, b) => a.checkedAt.compareTo(b.checkedAt));
@@ -136,6 +153,15 @@ class FirestoreCheckRepository implements CheckRepository {
     );
     return one.isEmpty ? null : one.first;
   }
+
+  @override
+  Future<List<Check>> dealScoreInputs(
+    String watchId, {
+    required DateTime now,
+  }) => scoreHistory(
+    watchId,
+    windowStart: now.subtract(const Duration(days: 60)),
+  );
 
   @override
   Future<int> count(String watchId, {required DateTime since}) async {

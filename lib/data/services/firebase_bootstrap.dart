@@ -26,11 +26,11 @@ const emulatorFirebaseOptions = FirebaseOptions(
   projectId: 'demo-lookout',
 );
 
-/// Offline cache: persistence on, bounded to 100 MB (the default is also
-/// 100 MB but is set explicitly so it cannot change under us).
+/// Offline cache: persistence on, bounded to 40 MB (watch metadata and
+/// numeric checks are small; the default would be 100 MB).
 const firestoreSettings = Settings(
   persistenceEnabled: true,
-  cacheSizeBytes: 100 * 1024 * 1024,
+  cacheSizeBytes: 40 * 1024 * 1024,
 );
 
 /// Why Firebase could not start. [message] is plain text for the start-up

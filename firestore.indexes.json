@@ -5,7 +5,7 @@
       "queryScope": "COLLECTION",
       "fields": [
         { "fieldPath": "checkedAt", "order": "DESCENDING" },
-        { "fieldPath": "value", "order": "ASCENDING" }
+        { "fieldPath": "value", "order": "DESCENDING" }
       ]
     }
   ],

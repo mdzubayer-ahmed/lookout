@@ -59,4 +59,42 @@ void main() {
       expect(a.belowMedianPct, b.belowMedianPct);
     },
   );
+
+  test(
+    'a list of 5 watches with 400 checks each reads a bounded set',
+    () async {
+      final now = DateTime.utc(2026, 11, 29, 12);
+      final firestore = FakeFirebaseFirestore();
+      for (var w = 0; w < 5; w++) {
+        for (var i = 0; i < 400; i++) {
+          await firestore
+              .collection('users/u/watches/w$w/checks')
+              .doc('c$i')
+              .set({
+                'checkedAt': Timestamp.fromDate(
+                  now.subtract(Duration(days: 399 - i)),
+                ),
+                'value': 100 + (i * 7 % 23).toDouble(),
+                'inStock': true,
+              });
+        }
+      }
+      final reads = <int>[];
+      final repo = FirestoreCheckRepository(
+        firestore: firestore,
+        uid: 'u',
+        onRead: reads.add,
+      );
+      for (var w = 0; w < 5; w++) {
+        final inputs = await repo.dealScoreInputs('w$w', now: now);
+        expect(inputs.length, lessThan(70));
+      }
+      // 61 checks per 60-day window (edge included) + 2 per watch: never the
+      // 2000 documents of the whole history.
+      expect(
+        reads.fold<int>(0, (a, b) => a + b),
+        lessThanOrEqualTo(5 * (61 + 2)),
+      );
+    },
+  );
 }

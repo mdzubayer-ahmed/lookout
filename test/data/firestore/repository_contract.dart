@@ -261,6 +261,38 @@ void watchAndCheckContract(
         },
       );
 
+      test(
+        'dealScoreInputs is the 60-day window without a new reading',
+        () async {
+          final id = await seeded([
+            c('d100', 100, 10.00),
+            c('d65', 65, 9.99),
+            c('d30', 30, 15),
+            c('d1', 1, 14),
+          ]);
+          final got = await h.checks.dealScoreInputs(id, now: base);
+          expect(got.map((x) => x.id), ['d100', 'd65', 'd30', 'd1']);
+        },
+      );
+
+      test('a mixed stock and price history finds the valued ends', () async {
+        // Three leading and trailing checks without a value (stock flips), all
+        // inside the probe of 8.
+        final id = await seeded([
+          c('s1', 120, null),
+          c('s2', 119, null),
+          c('s3', 118, null),
+          c('p1', 100, 20),
+          c('p2', 70, 12),
+          c('p3', 30, 15),
+          c('p4', 3, 14),
+          c('s4', 2, null),
+          c('s5', 1, null),
+        ]);
+        // Earliest valued p1; newest valued p4 (14): lower and older: p2 (12).
+        expect(await ids(id), ['p1', 'p2', 'p3', 'p4', 's4', 's5']);
+      });
+
       test('an empty history is an empty list', () async {
         final id = await seeded(const []);
         expect(await ids(id, below: 5), isEmpty);

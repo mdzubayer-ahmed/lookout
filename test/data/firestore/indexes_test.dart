@@ -12,8 +12,9 @@ const queries = <String, String?>{
   'checks: checkedAt >= since, order checkedAt': null,
   'checks: order checkedAt desc limit 1 or 8': null,
   'checks: order checkedAt asc limit 1 or 8': null,
+  // The implicit order on `value` follows the last orderBy direction (desc).
   'checks: value < x and checkedAt < t, order checkedAt desc limit 1':
-      'checks:checkedAt DESCENDING,value ASCENDING',
+      'checks:checkedAt DESCENDING,value DESCENDING',
   // boards
   'members collection group: uid ==':
       'fieldOverride:members.uid COLLECTION_GROUP',
@@ -65,6 +66,6 @@ void main() {
       {'members'},
     );
     // Two range filters on different fields need the composite index.
-    expect(src, contains("where('value', isLessThan"));
+    expect(src, matches(RegExp(r"where\(\s*'value',\s*isLessThan")));
   });
 }
