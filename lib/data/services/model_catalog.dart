@@ -70,16 +70,18 @@ class ModelCatalog {
 
   /// FunctionGemma 270M int8, ekv1024, MediaPipe `.task`. URL from the
   /// flutter_edge_ai 2.8.0 example catalog (`needsAuth: false`).
-  /// NOT PINNED: huggingface.co was unreachable when this was written; the
-  /// owner pins it with `curl -L <url> | sha256sum` (ADR-0008).
+  /// Pinned 2026-12-01 from the owner's `curl -sI` on the resolve URL:
+  /// X-Repo-Commit (revision), X-Linked-Size and X-Linked-ETag (the LFS/Xet
+  /// SHA-256 of the file). The eval harness's PIN line confirms it on device
+  /// (ADR-0008); a wrong pin fails closed with `checksum`.
   static const functionGemma = ModelFile(
     name: 'FunctionGemma 270M',
     tier: ModelTier.tier1,
     format: ModelFormat.task,
-    url: 'https://huggingface.co/sasha-denisov/function-gemma-270M-it/resolve/main/functiongemma-270M-it.task',
+    url: 'https://huggingface.co/sasha-denisov/function-gemma-270M-it/resolve/5576af584d75618cdf0cd07b5e79c6fd9ac0ace5/functiongemma-270M-it.task',
     fileName: 'functiongemma-270M-it.task',
-    sizeBytes: 284000000,
-    sha256: null,
+    sizeBytes: 284368375,
+    sha256: '1312345025986225edf8a9d3dfc49a2d7dc41dcf6a4420da5f348eff9d0f185a',
   );
 
   /// Qwen3 0.6B, int4 weights block 32, fp32 activations. Revision, size
