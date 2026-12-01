@@ -1,16 +1,92 @@
 # Demo steps
 
-Device: Pixel 9a emulator `emulator-5554`. Other items: see `docs/demo/T09-emulator-steps.md`.
+Device: Pixel 9a emulator `emulator-5554`. Steps only. Main runs on in-memory sample data (no Firebase yet),
+so the data is the same on every start. Items marked **[owner setup]** need something only the owner can do.
 
-## T08 On-device model
-1. `flutter run -d emulator-5554`, sign in.
-2. Settings tab: the Model row reads "FunctionGemma 270M, Download (<size>)". "Download on Wi-Fi only" is on.
-3. Turn Wi-Fi off (mobile data stays on), leave "Download on Wi-Fi only" on, tap Download. Expected line: "Connect to Wi-Fi to download, or turn off Wi-Fi only."
-4. Turn Wi-Fi on, tap Download. Expected: "Downloading N%" grows. (Resume check, optional: turn Wi-Fi off partway, turn it back on, tap Retry; the percent restarts near where it stopped.)
-5. Wait for "FunctionGemma 270M, ready".
-6. Watches tab, New watch: type `let me know if those Sony headphones get cheap` and a link; tap "Create watch with on-device AI".
-   Expected: a watch card with type, title, alert and target filled; no "quick rules only" line.
-7. Airplane mode on, New watch with another request. Expected: a card still fills.
-8. Airplane mode off. Watches tab, filter "Needs attention", open a watch, tap "Confirm value" in the banner. Expected: the model highlights the candidate it judges to be the same value as before; with no answer the top candidate is highlighted.
-9. Eval (optional): `flutter test integration_test/llm_eval_test.dart -d emulator-5554`. Expected: an
-   `EVAL SUMMARY` line.
+## 0. Start
+1. `flutter pub get`, then `flutter run -d emulator-5554`. Expected: the Sign in screen.
+
+## 1. Sign in (T03)
+1. Tap "Sign in" with both fields empty. Expected: "Enter your email" and "Password must be at least 6 characters".
+2. Type `ana@example.com` and `secret1`, tap "Sign in". Expected: "Wrong email or password." (no account yet).
+3. Tap "Create an account". Expected: the Watches tab opens. This first account owns the sample board "Concerts in St. John's".
+4. Settings tab, tap "Sign out". Expected: Sign in.
+5. Type `ana@example.com`, tap "Forgot password?". Expected: "If an account exists for that email, a reset link is on its way."
+6. Sign in again with `ana@example.com` and `secret1`. Expected: Watches.
+
+## 2. Watches list (T04)
+1. Watches tab. Expected: four sample cards: Sony WH-1000XM5 (Good deal), Jazz night tickets, MUN exam schedule page, Winter tires 205/55R16 ("! Needs attention").
+2. Tap the "Deals" chip. Expected: only watches that are a good deal or at target.
+3. Tap "Needs attention". Expected: Winter tires only.
+4. Tap "All".
+5. Pull a notification banner check: if "Notifications are off, so Lookout cannot alert you." shows, tap "Turn on" and allow.
+
+## 3. Watch details and deal score (T05)
+1. Tap Sony WH-1000XM5. Expected: big value, status chip, 60-day chart with a dashed "median" line and a dotted "target $150" line, a "Why:" line (percent below the median), "Last check", "Source ... checks".
+2. Tap Jazz night tickets. Expected: value "From $79" and a chart.
+3. Tap MUN exam schedule page. Expected: no chart, "Last change: <date>".
+4. On Sony, tap "Pause". Expected: chip "Paused", button now "Resume". Tap "Resume".
+5. Tap "Edit". Change the target value, tap "Save". Expected: the target line moves.
+6. Tap "Edit", then "Delete watch", then confirm. Expected: back on Watches without that card.
+
+## 4. New watch with on-device AI (T07, T08)
+1. Watches tab, tap "+ Ask". Expected: "New watch", card hidden.
+2. Type `Tell me when these headphones drop under $150 or are a real deal` and the link `https://www.bestbuy.ca/en-ca/product/sony-wh1000xm5`.
+3. Tap "Create watch with on-device AI". Expected: "Reading your request on this phone..." then the card: Type Price, Source bestbuy.ca product page, Alert at most $150 or good deal, Checks about once a day.
+4. Without the model downloaded, expected: "Using quick rules only. Download the model in Settings for better results." (the card still fills).
+5. Tap "Edit", change the target, tap "Done". Tap "Next".
+
+## 5. Confirm value and the watch engine (T06)
+1. After "Next". Expected: "Opening the page...", then "Is this the price you mean?" with $129.99 highlighted, "Was $179.99", "In stock · Ships to NL", "Found in: product data (JSON-LD)", "The number appears in the page."
+2. Tap "Pick another value". Expected: a sheet of numbered values. Choose one. Expected: the highlight moves.
+3. Tap "Yes, save watch". Expected: Watches with "Watch saved" and the new card at the top; the Android notification permission dialog on first save (tap Allow).
+4. Open the Winter tires watch (Needs attention). Expected: banner "Lookout could not find the value on the page. Confirm it again." Tap "Confirm value", then "Yes, use this value". Expected: back on the watch, status active.
+
+## 6. On-device model download (T08) **[owner setup: model download needs network and about 284 MB to 629 MB; H15]**
+1. Settings tab. Expected: Model row "<model>, Download (<size>)"; "Download on Wi-Fi only" is on.
+2. Turn Wi-Fi off (mobile data stays on), tap Download. Expected: "Connect to Wi-Fi to download, or turn off Wi-Fi only."
+3. Turn Wi-Fi on, tap Download. Expected: "Downloading N%" grows.
+4. Optional resume check: turn Wi-Fi off partway, back on, tap Retry. Expected: the percent restarts near where it stopped.
+5. Wait for "<model>, ready".
+6. Watches, "+ Ask": type `let me know if those Sony headphones get cheap` and a link, tap "Create watch with on-device AI". Expected: a card with type, title, alert and target filled; no "quick rules only" line.
+7. Airplane mode on, create another request. Expected: a card still fills.
+8. Airplane mode off. Open a Needs attention watch, tap "Confirm value". Expected: the model's pick is highlighted (else the top candidate).
+9. Optional eval: `flutter test integration_test/llm_eval_test.dart -d emulator-5554`. Expected: an `EVAL SUMMARY` line.
+
+## 7. Daily checks and notifications (T09)
+The full procedure, with adb commands for the background run, is in [T09-emulator-steps.md](T09-emulator-steps.md). Short form:
+1. Open Sony WH-1000XM5, tap "Check now". Expected: spinner, then "Last check" is now.
+2. Pull down the shade. Expected: channel "Lookout alerts", title `Sony WH-1000XM5: $<value>`, a reason body, only if the condition is met or it is a real deal.
+3. Tap the notification with the app in the background. Expected: Lookout opens on that watch.
+4. Force-run the daily job (T09-emulator-steps.md section 3). Expected: success in `adb logcat`, no duplicate check within 20 h.
+
+## 8. Boards (T10)
+1. Boards tab. Expected: "Concerts in St. John's", and two other boards with counts such as "8 members · 3 targets".
+2. Tap "+ Create board", enter a board name and your name, tap "Create". Expected: Board details with a new code "Join code: XXX-XXX".
+3. Tap "Share". Expected: "Join text copied. Paste it into a message." (the code goes to the clipboard).
+4. Back to Boards. Tap "Join with code", enter `K7P-29Q`. Expected: "You are already on this board." and the board opens. Enter `ZZZ-ZZZ`. Expected: "That code does not match a board."
+5. Open "Concerts in St. John's". Expected: targets (Jazz night, Comedy, Hockey) with "seen by N", "Members (8)".
+6. Tap "Members (8)". Expected: names with an "Owner" tag and "Remove" per member.
+7. Sign out, create a second account (`sam@example.com`, `secret2`). Boards is empty. Tap "Join with code", enter `K7P-29Q` and a name. Expected: the board opens as a member (no "+ Add target", "Leave board" in Members).
+
+## 9. Board targets (T10b)
+1. As the first account, open "Concerts in St. John's", tap "+ Add target". Expected: "New target"; types limited to price, tickets, stock.
+2. Type a request and link, tap "Create watch with on-device AI", then "Next". Expected: Confirm value with the button "Yes, add target".
+3. Tap "Yes, add target". Expected: back on the board with the new target listed.
+4. Tap the Jazz night target. Expected: "Shared history" sheet with a chart and checks.
+5. Tap "Add my check". Expected: a new check from you; the button reads "Checked today".
+6. As owner, delete a check (confirm "Delete this check?") and tap "Remove target" (confirm). Expected: it disappears.
+7. Alert: a board alert needs two different members to see the same condition today (sample data shows it in the Jazz night notice).
+
+## 10. Settings (T11)
+1. Settings tab. Expected: Alerts (Quiet hours "10 p.m. to 8 a.m.", Repeat alert after "3 days"), On-device AI, Sources (Ticketmaster key "Not set"), Account (your email, "Sign out").
+2. Tap Quiet hours, pick start and end times. Expected: the row shows the new range.
+3. Tap "Repeat alert after", choose 5 days. Expected: "5 days".
+4. Tap "Ticketmaster key", type any test string (not a real key), tap "Save". Expected: "Saved securely". Tap again, "Remove key". Expected: "Not set". The key is never shown again.
+5. Toggle "Download on Wi-Fi only".
+6. Tap "Sign out". Expected: Sign in.
+
+## 11. Rules and tests (for the video requirements)
+1. `flutter test`. Expected: "All tests passed!".
+2. `firebase emulators:exec --only firestore --project demo-lookout "npm --prefix test/rules test"` (run `npm --prefix test/rules ci` once first). Expected: all rules tests passing, including denied requests.
+3. Firebase console data changing while the app runs: **pending** (needs the live Firebase backend, T12b; not on main).
