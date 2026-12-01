@@ -24,6 +24,20 @@ class DisplayName {
     unicode: true,
   );
 
+  /// Default_Ignorable_Code_Point members that are not in a category above
+  /// (Mongolian free variation selectors, Khmer inherent vowels, the
+  /// reserved blocks around U+2065 and U+FFF0, Unicode tags, variation
+  /// selectors supplement, Bamum-style shorthand format controls).
+  static final _ignorable = RegExp(
+    r'[\u17B4\u17B5\u180B-\u180F\u2065\uFFF0-\uFFF8'
+    r'\u{1BCA0}-\u{1BCA3}\u{1D173}-\u{1D17A}\u{E0000}-\u{E0FFF}]',
+    unicode: true,
+  );
+
+  /// Longest input [key] looks at (code units); real names are at most
+  /// `boardMaxLength * 4`.
+  static const keyInputMax = 1024;
+
   static final _breaks = RegExp(r'[\t\n\r\f\v]');
   static final _space = RegExp(r'\s+');
   static final _marks = RegExp(r'\p{M}', unicode: true);
@@ -38,11 +52,15 @@ class DisplayName {
     final cleaned = raw
         .replaceAll(_breaks, ' ')
         .replaceAll(_forbidden, '')
+        .replaceAll(_ignorable, '')
         .replaceAll(_space, ' ')
         .trim();
     if (cleaned.isEmpty || cleaned.length > maxLength * 4) return null;
     if (_markRun.hasMatch(cleaned)) return null;
     if (cleaned.characters.length > maxLength) return null;
+    // A name that compares as nothing (only combining marks) cannot be told
+    // apart from another such name.
+    if (key(cleaned).isEmpty) return null;
     return cleaned;
   }
 
@@ -56,9 +74,13 @@ class DisplayName {
   /// does "Ana" with a hidden mark), forbidden
   /// characters dropped, lower-cased.
   static String key(String name) {
+    final input = name.length > keyInputMax
+        ? name.substring(0, keyInputMax)
+        : name;
     final clean = unorm
-        .nfkd(name.replaceAll(_breaks, ' '))
+        .nfkd(input.replaceAll(_breaks, ' '))
         .replaceAll(_forbidden, '')
+        .replaceAll(_ignorable, '')
         .replaceAll(_marks, '')
         .replaceAll(_space, ' ')
         .trim();

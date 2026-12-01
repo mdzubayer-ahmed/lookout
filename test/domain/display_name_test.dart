@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lookout/domain/display_name.dart';
 
 void main() {
+  _hardeningTests();
   String? member(String s) => DisplayName.member(s);
 
   test('trims and collapses whitespace, tabs and line breaks', () {
@@ -132,6 +133,42 @@ void main() {
 
     test('different names do not collide', () {
       expect(DisplayName.isTaken('Ana', ['Anna', 'Ava']), isFalse);
+    });
+  });
+}
+
+void _hardeningTests() {
+  group('hardening', () {
+    test('a name whose key is empty is refused', () {
+      // A lone combining mark survives cleaning but its key is empty.
+      expect(DisplayName.board('́'), isNull);
+      expect(DisplayName.member('́̂'), isNull);
+      expect(DisplayName.key('́'), isEmpty);
+      expect(DisplayName.member('Á'), isNotNull);
+    });
+
+    test('Default_Ignorable_Code_Point characters are stripped', () {
+      final ignorable = <int>[
+        0x00AD, 0x034F, 0x061C, 0x115F, 0x1160, 0x17B4, 0x17B5, //
+        0x180B, 0x180C, 0x180D, 0x180E, 0x180F, 0x200B, 0x200F, 0x202A,
+        0x202E, 0x2060, 0x2064, 0x2065, 0x206F, 0x3164, 0xFE00, 0xFE0F,
+        0xFEFF, 0xFFA0, 0xFFF0, 0xFFF8, 0x1BCA0, 0x1BCA3, 0xE0001, 0xE0020,
+        0xE007F, 0xE0100, 0xE01EF,
+      ];
+      for (final cp in ignorable) {
+        final c = String.fromCharCode(cp);
+        expect(DisplayName.board('A${c}B'), 'AB', reason: cp.toRadixString(16));
+        expect(DisplayName.key('A${c}B'), 'ab', reason: cp.toRadixString(16));
+        expect(DisplayName.board(c), isNull, reason: cp.toRadixString(16));
+      }
+    });
+
+    test('key() caps its input so a huge name stays cheap', () {
+      final huge = 'a' * 1000000;
+      expect(DisplayName.key(huge).length, lessThanOrEqualTo(1024));
+      // Two huge names differing only past the cap are the same key, which
+      // is safe: a real name is at most 240 code units.
+      expect(DisplayName.key('${'a' * 5000}x'), DisplayName.key('a' * 5000));
     });
   });
 }
