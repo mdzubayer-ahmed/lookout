@@ -81,11 +81,12 @@ Future<ProviderContainer> buildBackgroundContainer({
       startBackgroundSession,
   Future<NotificationRepository> Function(SettingsRepository settings)?
   makeNotifications,
+  SettingsRepository Function()? makeSettings,
 }) async {
   final cfg = config ?? AppConfig.fromEnvironment();
   final started = await session(cfg);
   if (started.auth.currentUser == null) throw const BackgroundSignedOut();
-  final settings = PrefsSettingsRepository();
+  final settings = makeSettings?.call() ?? PrefsSettingsRepository();
   final NotificationRepository notifications;
   if (makeNotifications != null) {
     notifications = await makeNotifications(settings);

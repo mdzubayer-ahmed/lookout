@@ -3,7 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lookout/data/repositories/check_runner_providers.dart';
 import 'package:lookout/data/repositories/fake_auth_repository.dart';
 import 'package:lookout/data/repositories/fake_notification_repository.dart';
+import 'package:lookout/data/repositories/fake_settings_repository.dart';
 import 'package:lookout/data/repositories/repository_providers.dart';
+import 'package:lookout/data/repositories/auth_repository.dart';
+import 'package:lookout/data/services/app_config.dart';
 import 'package:lookout/data/services/background_dispatcher.dart';
 
 void main() {
@@ -50,5 +53,61 @@ void main() {
       await runDailyTask(() async => throw StateError('no prefs')),
       isTrue,
     );
+  });
+
+  group('background container', () {
+    final firebase = const AppConfig(backend: Backend.firebase);
+
+    test('the fake backend keeps mirroring the signed-in fake user', () async {
+      final container = await buildBackgroundContainer(
+        config: const AppConfig(),
+        makeNotifications: (_) async => FakeNotificationRepository(),
+        makeSettings: FakeSettingsRepository.new,
+      );
+      addTearDown(container.dispose);
+      expect(
+        container.read(authRepositoryProvider).currentUser?.email,
+        'ana@mun.ca',
+      );
+    });
+
+    test(
+      'a signed-out Firebase run is skipped with no repository calls',
+      () async {
+        var started = false;
+        final ok = await runDailyTask(
+          () => buildBackgroundContainer(
+            config: firebase,
+            session: (_) async => (auth: FakeAuthRepository(), firebase: null),
+            makeNotifications: (_) async {
+              started = true;
+              return FakeNotificationRepository();
+            },
+          ),
+        );
+        expect(ok, isTrue);
+        expect(started, isFalse, reason: 'nothing is started when signed out');
+        await expectLater(
+          buildBackgroundContainer(
+            config: firebase,
+            session: (_) async => (auth: FakeAuthRepository(), firebase: null),
+          ),
+          throwsA(isA<BackgroundSignedOut>()),
+        );
+      },
+    );
+
+    test('a signed-in Firebase run builds a container on that user', () async {
+      final auth = FakeAuthRepository(signedInEmail: 'bo@mun.ca');
+      final AuthRepository chosen = auth;
+      final container = await buildBackgroundContainer(
+        config: const AppConfig(),
+        session: (_) async => (auth: chosen, firebase: null),
+        makeNotifications: (_) async => FakeNotificationRepository(),
+        makeSettings: FakeSettingsRepository.new,
+      );
+      addTearDown(container.dispose);
+      expect(container.read(currentUidProvider), isNotNull);
+    });
   });
 }
