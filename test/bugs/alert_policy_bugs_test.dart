@@ -56,10 +56,10 @@ void main() {
   // BUG: B49. AlertPolicy.suppressed (alert_policy.dart:107-108) compares a
   // full R x 24 h, but the daily run starts "about every 24 h" and checks a
   // watch once it is 20 h old (watch_check_runner.dart:81). With Repeat alert
-  // after = 1 day, an alert at 9:00:10 a.m. (12:30:10 UTC) suppresses the next day's alert when
-  // the run comes ten seconds earlier, so a watch that meets its
-  // condition every day alerts only every other day. Expected: the next
-  // daily run after R days alerts again.
+  // after = 1 day, an alert at 9:00:10 a.m. in St. John's (12:30:10 UTC)
+  // suppresses the next day's alert when that run starts ten seconds
+  // earlier, so a watch that meets its condition every day alerts only every
+  // other day. Expected: the next daily run after R days alerts again.
   test('B49 Repeat alert after 1 day lets the next daily run alert', () {
     final last = DateTime.utc(2026, 11, 28, 12, 30, 10);
     final next = DateTime.utc(2026, 11, 29, 12, 30); // next daily run

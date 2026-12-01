@@ -8,8 +8,9 @@ import 'package:lookout/ui/core/watch_presentation.dart';
 void main() {
   // BUG: B50. WatchPresentation.isDeal (watch_presentation.dart:139) is
   // `_active && (isGoodDeal || watch.targetMet)` and never looks at
-  // lastInStock. FakeWatchRepository.recordCheck (fake_watch_repository.dart:186) keeps the old lastValue when
-  // a check has no value (`check.value ?? watch.lastValue`), so a tickets
+  // lastInStock. FakeWatchRepository.recordCheck
+  // (fake_watch_repository.dart:186) keeps the old lastValue when a check
+  // has no value (`check.value ?? watch.lastValue`), so a tickets
   // watch that went off sale keeps lastValue 79 <= target 100: it is listed
   // under the Deals filter while its own card says "Not on sale".
   // Expected: a tickets watch that is not on sale is not a deal.
