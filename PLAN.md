@@ -70,7 +70,9 @@ slice 11. Tick a slice only when its done-check passes and `bash ops/scripts/gat
 - Done: emulator: + Ask -> wireframe request -> card as wireframe 3 -> Next -> Confirm -> Yes, save watch
   -> new card on Watches.
 
-**[ ] Slice 6 · T08 `feature/on-device-llm`**
+**[x] Slice 6 · T08 `feature/on-device-llm`** (CI criteria 1-9 done with a fake engine; `fillMissing`
+  is `draftWatch` (Tier 0, then only the blank fields). Criteria 10-12 are owner emulator steps, H15:
+  on-device eval, FunctionGemma pin, perf numbers; Tier 2 is unverified on hardware, ADR-0008)
 - `LlmService` (`flutter_edge_ai`): ABI-aware model, Wi-Fi-only resumable download with progress, load,
   `fill_watch_card` tool call, 60 s idle close. Model status shown on the Settings placeholder.
 - Repository: `AiRepository` adds `fillMissing(draft)`, `refind(candidates, oldTitle, oldValue)` -> index

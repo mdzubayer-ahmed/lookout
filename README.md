@@ -9,6 +9,9 @@ condition is met or the price is a real deal, with the reason. COMP 4768 (Fall 2
 - Roadmap: [docs/ROADMAP.md](docs/ROADMAP.md) · board: [ops/BACKLOG.md](ops/BACKLOG.md)
 - Rules for coding agents: [AGENTS.md](AGENTS.md)
 
+## Features
+- On-device model: download it in Settings; it fills the watch card and re-finds a lost value, all on the phone ([docs/features/T08.md](docs/features/T08.md)).
+
 ## Run
 ```
 flutter pub get
@@ -19,4 +22,5 @@ flutter run -d emulator-5554
 ```
 bash ops/scripts/gate.sh     # analyze + tests + architecture guard + secret scan (same as CI)
 flutter test
+flutter test integration_test/llm_eval_test.dart -d emulator-5554   # on-device model eval (emulator)
 ```

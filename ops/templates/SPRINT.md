@@ -1,6 +1,7 @@
 # Sprint S<NN>: <sprint goal in one line>
 
 - Started: <UTC> · Run: <run id> · Usage decision at start: <FULL_SPRINT | MINI_SPRINT> (<reason>)
+- Next step if handed off: <label, track> (filled at every wrap-up)
 - Capacity: <1-3 items; independent items run in parallel worktrees>
 
 ## 1. Planning
@@ -18,8 +19,10 @@
 4. Reviews: code-reviewer APPROVE; security-specialist APPROVE (every sprint, whole sprint diff);
    ui-ux-specialist APPROVE (UI items); performance-engineer APPROVE (model, parsing, background, lists).
 5. bug-hunter pass: no open critical/high bugs in the sprint's code.
-6. Bookkeeping: BACKLOG status `done`, PLAN slice ticked, REQUIREMENTS items ticked, docs updated.
-7. PR opened with emulator steps, CI green, merged with a merge commit, branch kept.
+6. Documentation by docs-writer after the reviews: docs/features/<item>.md, ARCHITECTURE, README,
+   DEMO_STEPS and a CHANGELOG line, checked for accuracy by code-reviewer.
+7. Bookkeeping: BACKLOG status `done`, PLAN slice ticked, REQUIREMENTS items ticked.
+8. PR opened with emulator steps, CI green, merged with a merge commit, branch kept.
 
 ## 2. Stand-up log
 | UTC | Agent | Done | Next | Blocked |

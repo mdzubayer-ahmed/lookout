@@ -17,13 +17,16 @@ lib/
   data/
     repositories/                abstract + fake + firebase/real implementation per repository
       auth_repository.dart, watch_repository.dart, check_repository.dart, board_repository.dart,
-      settings_repository.dart, ai_repository.dart, source_repository.dart
+      settings_repository.dart, ai_repository.dart (CascadeAiRepository), source_repository.dart
     services/                    thin wrappers, the only place with platform imports
       auth_service.dart, firestore_service.dart          (firebase_*)
       page_fetch_service.dart                            (http + SSRF guard + size/time caps)
       extraction_service.dart                            (JSON-LD / microdata / meta / text candidates)
       ticketmaster_service.dart                          (Discovery API, key from secure storage)
-      llm_service.dart                                   (flutter_edge_ai: install, load, tool call, close)
+      llm_service.dart                                   (LlmService interface; UnavailableLlmService)
+      edge_llm_service.dart, edge_engine.dart            (flutter_edge_ai: load one model, tool call, idle close)
+      model_catalog.dart, model_downloader.dart          (per-ABI model files, pins; Wi-Fi, resumable, SHA-256)
+      llm_prompts.dart, tool_call_parser.dart            (prompts; screened parsing of model replies)
       background_service.dart                            (workmanager registration + dispatcher)
       notification_service.dart                          (flutter_local_notifications)
       secure_store_service.dart                          (flutter_secure_storage)
@@ -64,6 +67,12 @@ median"). Scores are computed, never stored.
 **5. Shared boards (core 5).** Owner creates a board and a join code doc (`joinCodes/{code}` -> boardId).
 Members join with the code, add their own daily check (`checks/{uid}_{yyyy-MM-dd}`), and a board alert
 fires only when checks from at least two different members on the same day meet the condition.
+
+**6. On-device model (T08).** `llmServiceProvider` builds `EdgeLlmService` on Android x86_64/arm64 and
+`UnavailableLlmService` elsewhere. Settings -> `AiRepository.downloadModel` -> `ModelDownloader` (Wi-Fi
+check, resumable, SHA-256 pin) -> files in the app support folder. `CascadeAiRepository` uses the model for
+`draftWatch` (Tier 1, retry on Tier 2 on arm64) and `refind` (Confirm value again). Release builds refuse
+unpinned model files. Details: `docs/features/T08.md`, `docs/adr/0008-model-lifecycle-and-pins.md`.
 
 ## State and navigation
 - One view model per screen (Notifier/AsyncNotifier). Views never touch repositories.

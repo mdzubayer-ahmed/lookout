@@ -160,4 +160,109 @@ void main() {
     expect(llm.calls.first.request.length, 300);
     expect(llm.calls.first.request, isNot(contains('\u202E')));
   });
+
+  group('tiers (criterion 5)', () {
+    test('arm64: Tier 1 fails validation, Tier 2 is asked once', () async {
+      final llm = FakeLlmService(
+        tiers: {ModelTier.tier1, ModelTier.tier2},
+        answers: [
+          {'type': 'furniture'},
+          {'type': 'stock', 'condition_kind': 'backInStock'},
+        ],
+      );
+      final result = await CascadeAiRepository(
+        llm,
+      ).draftWatch(_vague, link: _link) as DraftFilled;
+      expect(llm.calls.map((c) => c.tier), [ModelTier.tier1, ModelTier.tier2]);
+      expect(result.card.type, WatchType.stock);
+    });
+
+    test('x86_64: Tier 2 is never asked, the retry is Tier 1', () async {
+      final llm = FakeLlmService(
+        answers: [
+          {'type': 'furniture'},
+          {'type': 'furniture'},
+        ],
+      );
+      await CascadeAiRepository(llm).draftWatch(_vague, link: _link);
+      expect(llm.calls.map((c) => c.tier), [ModelTier.tier1, ModelTier.tier1]);
+    });
+
+    test('a valid Tier 1 answer never reaches Tier 2', () async {
+      final llm = FakeLlmService(
+        tiers: {ModelTier.tier1, ModelTier.tier2},
+        answers: [
+          {'type': 'price', 'condition_kind': 'goodDeal'},
+        ],
+      );
+      await CascadeAiRepository(llm).draftWatch(_vague, link: _link);
+      expect(llm.calls.map((c) => c.tier), [ModelTier.tier1]);
+    });
+
+    test('Tier 2 never overwrites Tier 0 fields', () async {
+      final llm = FakeLlmService(
+        tiers: {ModelTier.tier1, ModelTier.tier2},
+        answers: [
+          null,
+          {'type': 'page', 'condition_kind': 'pageChange', 'title': 'Lamp'},
+        ],
+      );
+      // Tier 0 knows type and kind (back in stock) but not the item name.
+      final result = await CascadeAiRepository(
+        llm,
+      ).draftWatch('back in stock', link: 'https://') as DraftFilled;
+      expect(llm.calls.last.tier, ModelTier.tier2);
+      expect(result.card.type, WatchType.stock);
+      expect(result.card.conditionKind, ConditionKind.backInStock);
+    });
+  });
+
+  test(
+    'a model slower than the budget: Tier 0 card, failed when untyped',
+    () async {
+      final repo = CascadeAiRepository(
+        _SlowLlm(),
+        fillBudget: const Duration(milliseconds: 20),
+      );
+      // Tier 0 cannot type this request: the error text, link kept.
+      final untyped = await repo.draftWatch(_vague, link: _link);
+      expect(untyped, isA<DraftFailed>());
+      expect(untyped.card.type, isNull);
+      expect(untyped.card.link, _link);
+      // Tier 0 typed it (stock) but left the title: the Tier 0 card.
+      final typed = await repo.draftWatch('back in stock', link: 'https://');
+      expect(typed, isA<DraftFilled>());
+      expect((typed as DraftFilled).usedModel, isFalse);
+      expect(typed.card.type, WatchType.stock);
+    },
+  );
+
+  group('refind', () {
+    test('no model: null without asking', () async {
+      final llm = FakeLlmService(
+        modelStatus: const ModelStatus(ModelState.notInstalled),
+        picks: [1],
+      );
+      expect(
+        await CascadeAiRepository(llm).refind(const [], oldTitle: 't'),
+        isNull,
+      );
+      expect(llm.pickCalls, isEmpty);
+    });
+  });
+}
+
+class _SlowLlm extends FakeLlmService {
+  @override
+  Future<Map<String, Object?>?> fillWatchCard({
+    required String request,
+    String? link,
+    required Set<CardField> ask,
+    String? previousError,
+    WatchCard? known,
+    ModelTier tier = ModelTier.tier1,
+  }) async {
+    await Future<void>.delayed(const Duration(seconds: 5));
+    return {'type': 'price'};
+  }
 }
