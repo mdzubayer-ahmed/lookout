@@ -74,13 +74,18 @@ class SettingsViewModel extends Notifier<SettingsState> {
     AlertSettings? alerts;
     bool? wifi;
     bool? key;
-    try {
-      alerts = await repo.alertSettings();
-      wifi = await repo.modelWifiOnly();
-      key = await repo.hasTicketmasterKey();
-    } on Object {
-      // Keep the defaults for what could not be read; the screen still opens.
+    // Each read on its own: a failing one keeps its default only.
+    Future<T?> read<T>(Future<T> Function() f) async {
+      try {
+        return await f();
+      } on Object {
+        return null;
+      }
     }
+
+    alerts = await read(repo.alertSettings);
+    wifi = await read(repo.modelWifiOnly);
+    key = await read(repo.hasTicketmasterKey);
     state = state.copyWith(
       alerts: alerts,
       wifiOnly: wifi,
