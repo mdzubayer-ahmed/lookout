@@ -42,4 +42,26 @@ void main() {
     );
     expect(WatchDraftValidator.errorsOf(card), isEmpty);
   });
+
+  // Review H1/H2: the stored title is limited to 80 characters AND 320
+  // UTF-16 units (firestore.rules cleanText(title, 320)).
+  test('B52 80 characters of 6 code units are over the 320-unit limit', () {
+    final title = '\u{20000}\u{1D167}\u{1D167}' * 80; // 80 graphemes, 480 units
+    final card = WatchCard(
+      type: WatchType.tickets,
+      title: title,
+      link: 'https://shop.example/jazz',
+      conditionKind: ConditionKind.onSale,
+    );
+    expect(
+      WatchDraftValidator.errorsOf(card)[CardField.title],
+      CardError.titleLength,
+    );
+    expect(WatchEditRules.validTitle(title), isFalse);
+  });
+
+  test('Edit sheet title with U+FE0F and bidi marks is valid once stored', () {
+    expect(WatchEditRules.validTitle('Sony\u202E head\uFE0Fphones'), isTrue);
+    expect(WatchEditRules.validTitle('\uFE0F'), isFalse);
+  });
 }

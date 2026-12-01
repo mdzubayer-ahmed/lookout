@@ -1,8 +1,6 @@
-import 'package:characters/characters.dart';
-
 import 'intent_parser.dart';
-import 'rule_text.dart';
 import 'link_rules.dart';
+import 'title_rules.dart';
 import 'models/enums.dart';
 import 'models/watch_card.dart';
 import 'models/watch_draft.dart';
@@ -87,15 +85,14 @@ abstract final class WatchDraftValidator {
     final title = card.title?.trim() ?? '';
     if (title.isEmpty) {
       errors[CardField.title] = CardError.missing;
-    } else if (title.characters.length > maxTitle) {
+    } else if (TitleRules.problem(title) == TitleProblem.tooLong) {
       errors[CardField.title] = CardError.titleLength;
     } else if (title.runes.any(IntentParser.strippedRune)) {
       errors[CardField.title] = CardError.titleInvalid;
     } else {
       // What is stored must not be empty or only combining marks (the rule
       // `^\p{M}+$`).
-      final stored = IntentParser.normalize(title);
-      if (stored.isEmpty || stored.runes.every(RuleText.isMark)) {
+      if (TitleRules.problem(title) == TitleProblem.empty) {
         errors[CardField.title] = CardError.titleInvalid;
       }
     }
@@ -167,7 +164,7 @@ abstract final class WatchDraftValidator {
       final t = rawTitle is String ? IntentParser.normalize(rawTitle) : '';
       if (t.isEmpty) {
         errors[CardField.title] = CardError.missing;
-      } else if (t.length > maxTitle) {
+      } else if (TitleRules.problem(t) == TitleProblem.tooLong) {
         errors[CardField.title] = CardError.titleLength;
       } else {
         title = t;

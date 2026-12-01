@@ -222,6 +222,26 @@ void main() {
     expect(state.status?.text, WatchCopy.paused);
   });
 
+  test('edit stores the normalized title (no U+FE0F or bidi marks)', () async {
+    await load(SampleData.sonyId);
+    final vm = container.read(
+      watchDetailsViewModelProvider(SampleData.sonyId).notifier,
+    );
+    expect(
+      await vm.edit(
+        title: 'Sony\u202E head\uFE0Fphones',
+        kind: ConditionKind.belowTarget,
+        threshold: 120,
+      ),
+      isNull,
+    );
+    await Future<void>.delayed(Duration.zero);
+    final state = container.read(
+      watchDetailsViewModelProvider(SampleData.sonyId),
+    );
+    expect(state.title, 'Sony headphones');
+  });
+
   test('a failing repository is the error state', () async {
     fakes.watches.failing = true;
     container.listen(

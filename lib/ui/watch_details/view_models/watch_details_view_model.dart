@@ -1,4 +1,3 @@
-import 'package:characters/characters.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/repositories/watch_check_runner.dart';
@@ -12,6 +11,7 @@ import '../../../domain/models/enums.dart';
 import '../../../domain/models/watch.dart';
 import '../../../domain/price_stats.dart';
 import '../../../domain/price_text.dart';
+import '../../../domain/title_rules.dart';
 import '../../core/check_providers.dart';
 import '../../core/watch_presentation.dart';
 import '../../core/common_copy.dart';
@@ -286,7 +286,11 @@ class WatchDetailsViewModel extends Notifier<WatchDetailsState> {
       currency: current?.condition.currency ?? 'CAD',
     );
     return _run(
-      () => _watches.update(watchId, title: title.trim(), condition: condition),
+      () => _watches.update(
+        watchId,
+        title: TitleRules.normalize(title),
+        condition: condition,
+      ),
     );
   }
 
@@ -369,8 +373,7 @@ final watchDetailsViewModelProvider = NotifierProvider.autoDispose
 abstract final class WatchEditRules {
   /// Counts user-perceived characters, as the field's maxLength does.
   static bool validTitle(String title) {
-    final length = title.trim().characters.length;
-    return length >= 1 && length <= maxTitleLength;
+    return TitleRules.problem(title) == null;
   }
 
   static const maxTitleLength = 80;
