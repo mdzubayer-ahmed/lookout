@@ -3,10 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../domain/models/board_check.dart';
 import '../../domain/models/board_target.dart';
 import '../../domain/models/source_read.dart';
+import '../services/firebase_bootstrap.dart';
 import '../services/share_service.dart';
 import 'board_repository.dart';
 import 'check_runner_providers.dart';
 import 'fake_board_repository.dart';
+import 'firestore_board_repository.dart';
 import 'repository_providers.dart';
 import 'sample_boards.dart';
 
@@ -14,7 +16,7 @@ import 'sample_boards.dart';
 /// with SPEC section 6: the demo account ([SampleBoards.demoUid]) owns
 /// Concerts and is a member of the other two. A second account sees nothing
 /// until it joins with a code (K7P-29Q), and is then a plain member. The
-/// Firestore store (T12) replaces it.
+/// Firestore backend does not use it.
 final fakeBoardDataProvider = Provider<FakeBoardData>((ref) {
   final data = FakeBoardData.seeded(
     SampleBoards.demoUid,
@@ -28,6 +30,13 @@ final fakeBoardDataProvider = Provider<FakeBoardData>((ref) {
 final boardRepositoryProvider = Provider<BoardRepository>((ref) {
   final uid = ref.watch(currentUidProvider);
   final clock = ref.read(clockProvider);
+  if (ref.watch(appConfigProvider).usesFirebase) {
+    return FirestoreBoardRepository(
+      firestore: ref.watch(firebaseHandlesProvider).firestore,
+      uid: uid ?? '',
+      clock: clock,
+    );
+  }
   if (uid == null) return FakeBoardRepository(uid: '', clock: clock);
   return FakeBoardRepository(
     uid: uid,
