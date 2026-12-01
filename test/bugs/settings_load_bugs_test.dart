@@ -25,30 +25,26 @@ class _AlertsUnreadable extends FakeSettingsRepository {
 // for what could not be read". Settings then shows "Not set" for a saved
 // Ticketmaster key (Remove key disabled) and Wi-Fi only On when it is Off.
 void main() {
-  test(
-    'one unreadable setting does not hide the others',
-    () async {
-      final repo = _AlertsUnreadable();
-      await repo.setTicketmasterKey('ab12' * 3);
-      final container = ProviderContainer(
-        overrides: [
-          settingsRepositoryProvider.overrideWithValue(repo),
-          aiRepositoryProvider.overrideWithValue(FakeAiRepository()),
-          authRepositoryProvider.overrideWithValue(
-            FakeAuthRepository(signedInEmail: 'ana@mun.ca'),
-          ),
-        ],
-      );
-      addTearDown(container.dispose);
-      container.listen(settingsViewModelProvider, (_, _) {});
-      for (var i = 0; i < 5; i++) {
-        await Future<void>.delayed(Duration.zero);
-      }
-      final s = container.read(settingsViewModelProvider);
-      expect(s.loaded, isTrue);
-      expect(s.hasKey, isTrue);
-      expect(s.wifiOnly, isFalse);
-    },
-    skip: 'B47: _load stops at the first failing read, key and Wi-Fi not shown',
-  );
+  test('one unreadable setting does not hide the others', () async {
+    final repo = _AlertsUnreadable();
+    await repo.setTicketmasterKey('ab12' * 3);
+    final container = ProviderContainer(
+      overrides: [
+        settingsRepositoryProvider.overrideWithValue(repo),
+        aiRepositoryProvider.overrideWithValue(FakeAiRepository()),
+        authRepositoryProvider.overrideWithValue(
+          FakeAuthRepository(signedInEmail: 'ana@mun.ca'),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.listen(settingsViewModelProvider, (_, _) {});
+    for (var i = 0; i < 5; i++) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    final s = container.read(settingsViewModelProvider);
+    expect(s.loaded, isTrue);
+    expect(s.hasKey, isTrue);
+    expect(s.wifiOnly, isFalse);
+  });
 }
