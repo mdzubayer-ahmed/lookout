@@ -52,6 +52,10 @@ describe('user data: watches and checks', () => {
     it('watches create: client lastCheckedAt denied', () =>
       assertFails(setDoc(ref(alice()), watch({ lastCheckedAt: Timestamp.now() }))));
     it('watches create: title empty denied', () => assertFails(setDoc(ref(alice()), watch({ title: '' }))));
+    it('watches create: title of 160 astral characters (320 UTF-16 units) allowed', () =>
+      assertSucceeds(setDoc(ref(alice()), watch({ title: '\u{20000}'.repeat(160) }))));
+    it('watches create: title of 161 astral characters (322 UTF-16 units) denied', () =>
+      assertFails(setDoc(ref(alice()), watch({ title: '\u{20000}'.repeat(161) }))));
     it('watches create: title over 320 denied', () => assertFails(setDoc(ref(alice()), watch({ title: 'x'.repeat(321) }))));
     it('watches create: locator path over 300 denied', () =>
       assertFails(setDoc(ref(alice()), watch({ locator: { path: 'p'.repeat(301), index: 0 } }))));
