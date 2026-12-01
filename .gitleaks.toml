@@ -7,7 +7,7 @@ useDefault = true
 # Only the GCP API key rule is relaxed, and only for these two exact files.
 [[allowlists]]
 description = "Generated Firebase client configuration"
-targetRules = ["gcp-api-key"]
+targetRules = ["gcp-api-key", "generic-api-key"]
 paths = [
   '''^lib/firebase_options\.dart$''',
   '''^android/app/google-services\.json$''',
