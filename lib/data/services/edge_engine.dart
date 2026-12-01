@@ -1,3 +1,4 @@
+import 'dart:async' show TimeoutException;
 import 'dart:ffi' show Abi;
 
 // The only file under lib/ that imports flutter_edge_ai (ADR-0008); the
@@ -65,19 +66,28 @@ class FlutterEdgeEngine implements LlmEngine {
   Future<void> load(ModelFile file, String path) {
     final previous = _loading ?? Future<void>.value();
     final run = settle(previous).then((_) => _load(file, path));
-    _loading = run;
+    // Only a load that really started replaces the one to wait for: after a
+    // timeout the old native load is still in flight and stays the one every
+    // later load waits for.
+    _loading = run.then<void>(
+      (_) {},
+      onError: (Object e) {
+        if (e is TimeoutException) return previous;
+      },
+    );
     return run;
   }
 
-  /// Waits for an earlier load at most [cap], ignoring its error, so a hung
-  /// native load cannot block every later load.
+  /// Waits for an earlier load at most [cap]. An earlier load that failed
+  /// lets the next one run. One that has not finished by then throws a
+  /// [TimeoutException]: starting [_load] next to it could leave this load
+  /// with a model the old one closes (the plugin cache may hand both the
+  /// same instance).
   @visibleForTesting
   static Future<void> settle(
     Future<void> previous, {
     Duration cap = const Duration(seconds: 5),
-  }) => previous
-      .then<void>((_) {}, onError: (Object _) {})
-      .timeout(cap, onTimeout: () {});
+  }) => previous.then<void>((_) {}, onError: (Object _) {}).timeout(cap);
 
   Future<void> _load(ModelFile file, String path) async {
     await close();
