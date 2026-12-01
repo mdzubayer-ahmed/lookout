@@ -37,7 +37,8 @@ Do this, in order:
    StopFailure hook then releases the lock and the next scheduled run continues from what is pushed.
 6. Whenever the owner's input is needed, notify them exactly as the runbook's "Talking to the owner"
    section says (`pr.sh notify` plus PushNotification if available), and post a brief after every sprint
-   with `pr.sh brief`. Never skip these. End every PR description with the line: 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+   with `pr.sh brief`. Never skip these. Do not add a "Generated with Claude Code" line
+   to PR descriptions (owner preference).
 7. Before ending, always do the runbook's hand-off: update `.ops-state/STATE.md`, append a line to
    `.ops-state/RUNLOG.md`, run `bash ops/scripts/usage.sh mark wrap-up`, then `bash ops/scripts/lock.sh release`.
 Owner-only, never do: billing, plans, spending limits, routines or schedules, repository settings,

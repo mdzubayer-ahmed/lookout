@@ -125,7 +125,8 @@ commits; push after each commit.
    branch), gate again.
 2. From the project root (never `cd` into a worktree for pr.sh):
    `bash ops/scripts/pr.sh open "<title>" <body-file> feature/<name>`: what it does, how it was tested,
-   emulator steps, reviewer verdicts (one line each).
+   emulator steps, reviewer verdicts (one line each). No "Generated with Claude Code" line (owner
+   preference); the Co-Authored-By trailer on commits stays.
 3. `bash ops/scripts/pr.sh wait <n>` (repeat if it times out), then `bash ops/scripts/pr.sh merge <n>`.
    The script refuses when `ops/POLICY` is not `auto`, CI is not green, or the PR touches protected
    paths (`.github/`, `.claude/`, `ops/scripts/`, `ops/hooks/`, `ops/POLICY`, `.gitleaks.toml`,
