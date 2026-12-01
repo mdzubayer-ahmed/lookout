@@ -90,3 +90,14 @@ unpinned model files. Details: `docs/features/T08.md`, `docs/adr/0008-model-life
 - AI cascade: a fixture set of 50+ requests with expected cards (`test/ai/fixtures.json`); Tier 0 runs in
   CI; the on-device tiers run in an on-device eval on the emulator/phone.
 - Rules: `@firebase/rules-unit-testing` in `test/rules/`, one allowed and one denied test per access cell.
+
+## Known limits
+- **Locator shifts when a same-tag sibling is inserted before the watched element (B18 remainder, T06).**
+  Scenario: the locator stores a structural path plus a 0-based `index` among the elements that match it.
+  If the shop later inserts another element with the same tag before the watched one (a new "Sale" price
+  line, a promo row, a second price block), the same path and index now point at that sibling. Effect: the
+  daily check may read the wrong sibling's number and record or alert on it. The watch becomes
+  "Needs attention" only if the value disappears (no number at the locator); a sibling that still shows a
+  plausible number is not detected. Recovery today: the user opens the watch and uses "Confirm value again".
+  Status: **owner decision, default = accept** (no code change in T14; a fix would need a content
+  fingerprint around the value, which the PLAN keeps out of the locator because it stores structure only).
