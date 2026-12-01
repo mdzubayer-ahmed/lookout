@@ -10,19 +10,20 @@ condition is met or the price is a real deal, with the reason. COMP 4768 (Fall 2
 - Rules for coding agents: [AGENTS.md](AGENTS.md)
 
 ## Features
-Main runs on in-memory sample data (no Firebase yet; the Firebase backend is in review, PR #30). The data
-resets when the app closes.
+Main runs on in-memory sample data (no Firebase yet; the Firebase backend is in review, PR #30). Accounts, watches, checks and boards are
+in-memory sample data and reset when the app closes (watches also reset on sign out). Settings, the
+Ticketmaster key and the downloaded model stay on the phone.
 - Sign in, create an account, reset a password (fake accounts on the phone for now). Create an account with any email and a password of 6+ characters.
 - Watches list with All / Deals / Needs attention filters and a status line per watch.
 - Watch details: value, status, 60-day chart with median and target lines, the "Why" reason, Check now, Edit, Pause or Resume, Delete.
 - Deal score computed from the check history (good deal, percent below the median), never stored.
 - New watch: type what you are waiting for and a link; "Create watch with on-device AI" fills a watch card you can edit.
-- Confirm value: the app opens the page (https only, with address and size limits), highlights the price or status it found, and you confirm it or pick another value. A lost value is re-found the same way (Needs attention, then Confirm value).
+- Confirm value: highlights the price or status it found and you confirm it or pick another value. Main shows sample candidates for any link; the safe page reader (https only, address and size limits) is built and tested, and Check now and the daily run use it only when built with `--dart-define=LOOKOUT_LIVE_SOURCES=true`. A lost value is re-found the same way (Needs attention, then Confirm value).
 - On-device model: download it in Settings; it fills the watch card and re-finds a lost value, all on the phone ([docs/features/T08.md](docs/features/T08.md)).
-- Daily checks in the background (about every 24 h) and Check now, with alerts only for a met condition or a real deal, quiet hours and repeat-after; tapping an alert opens the watch ([docs/demo/T09-emulator-steps.md](docs/demo/T09-emulator-steps.md)).
+- Daily checks in the background (about every 24 h, on sample data by default) and Check now, with alerts only for a met condition or a real deal, quiet hours and repeat-after; tapping an alert opens the watch ([docs/demo/T09-emulator-steps.md](docs/demo/T09-emulator-steps.md)).
 - Boards: create a board or join one with a code, share the code, see targets and members; the owner adds and removes targets and members; members add their own daily check, and a board alert needs two different members.
 - Settings: quiet hours, repeat-alert interval, model download (Wi-Fi only switch), Ticketmaster key (stored securely), account and sign out.
-- Hardening: app data is excluded from backup and cleartext traffic is blocked ([docs/features/T14.md](docs/features/T14.md)).
+- Hardening: app data is excluded from backup and cleartext traffic is blocked (Android config plus https-only checks in the fetch, download and Ticketmaster code; [docs/features/T14.md](docs/features/T14.md)).
 
 Not on main yet: the Firebase backend (Authentication, Firestore). `firestore.rules` and its emulator tests are on main.
 
