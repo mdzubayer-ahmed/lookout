@@ -68,6 +68,5 @@ void main() {
       // Today: network, network (and every later retry the same).
       expect([first.result, second.result], contains(DownloadResult.ready));
     },
-    skip: 'B45: 206 with a wrong Content-Range keeps the .part, every retry fails',
   );
 }

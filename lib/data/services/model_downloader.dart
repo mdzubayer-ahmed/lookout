@@ -270,17 +270,27 @@ class ModelDownloader {
     ModelFile f,
     String path,
     void Function(int) report,
-    _WifiGuard guard,
-  ) async {
+    _WifiGuard guard, {
+    bool restarted = false,
+  }) async {
     if (!f.isPinned && !allowUnpinned) return DownloadResult.checksum;
     final part = File('$path.part');
+    final pin = File('$path.part.pin');
+    final pinText = '${f.sha256} ${f.sizeBytes}';
     // A hostile or wrong host must not fill the disk.
     final cap = f.isPinned
         ? f.sizeBytes
         : (f.sizeBytes * 1.1).round() + 1000000;
     var have = 0;
     try {
-      if (await part.exists()) have = await part.length();
+      if (await part.exists()) {
+        // Bytes left by an older catalog pin must not be resumed.
+        if (await pin.exists() && await pin.readAsString() != pinText) {
+          await part.delete();
+        } else {
+          have = await part.length();
+        }
+      }
       if (have > cap) {
         await part.delete();
         have = 0;
@@ -331,10 +341,18 @@ class ModelDownloader {
         case 200:
           // The server ignored Range: start again.
           have = 0;
+        case 206 when !restarted:
+          // The server cannot resume at our offset: drop the part file and
+          // start again from byte 0.
+          r.cancel();
+          await _delete(part);
+          await _delete(pin);
+          return await _downloadOne(f, path, report, guard, restarted: true);
         default:
           r.cancel();
           return DownloadResult.network;
       }
+      await pin.writeAsString(pinText, flush: true);
       final sink = part.openWrite(
         mode: have == 0 ? FileMode.writeOnly : FileMode.writeOnlyAppend,
       );
@@ -393,6 +411,7 @@ class ModelDownloader {
     try {
       await File('$path.sha256').writeAsString('$hash $length', flush: true);
       await part.rename(path);
+      await _delete(File('$path.part.pin'));
       return DownloadResult.ready;
     } on Object {
       return DownloadResult.storage;

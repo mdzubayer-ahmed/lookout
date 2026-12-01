@@ -332,4 +332,16 @@ void main() {
       expect(r.result, DownloadResult.ready);
     },
   );
+
+  test('a .part written under an older catalog pin is not resumed', () async {
+    Directory('${tmp.path}/models').createSync();
+    onDisk('m.task.part').writeAsBytesSync(List<int>.filled(400, 7));
+    onDisk('m.task.part.pin').writeAsStringSync('oldsha 999');
+    final r = await make().download([
+      _file(sha: sha256Hex(_bytes)),
+    ], wifiOnly: false);
+    expect(r.result, DownloadResult.ready);
+    expect(onDisk('m.task').readAsBytesSync(), _bytes);
+    expect(onDisk('m.task.part.pin').existsSync(), isFalse);
+  });
 }
