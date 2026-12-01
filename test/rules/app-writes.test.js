@@ -5,7 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const { assertSucceeds, assertFails } = require('@firebase/rules-unit-testing');
-const { doc, writeBatch, serverTimestamp } = require('firebase/firestore');
+const { doc, writeBatch, serverTimestamp, setDoc, Timestamp } = require('firebase/firestore');
 const { newEnv, utcDay, dayOffset } = require('./helpers');
 
 const fixture = JSON.parse(
@@ -104,5 +104,28 @@ describe('app writes (replayed from the Dart repositories)', () => {
         mutate: (ws) => ws.map((w) => (w.data && w.data.createdAt ? { ...w, data: { ...w.data, createdAt: new Date(0) } } : w)),
       }).commit());
     });
+  });
+
+  // Security finding 2: rules cap document accesses per batch, so a batch of
+  // many owner deletes (each calls isOwner) must still be accepted.
+  describe('large owner delete batches', () => {
+    for (const n of [25, 100, 500]) {
+      it(`one batch deleting ${n - 1} board checks plus the target is allowed (${n} writes)`, async () => {
+        await env.withSecurityRulesDisabled(async (ctx) => {
+          const db = ctx.firestore();
+          await setDoc(doc(db, 'boards/bx'), { name: 'B', ownerId: 'ana', joinCode: 'K7P-29Q', createdAt: Timestamp.now() });
+          await setDoc(doc(db, 'boards/bx/members/ana'), { uid: 'ana', name: 'Ana', nameKey: 'ana', role: 'owner', code: 'K7P-29Q', joinedAt: Timestamp.now() });
+          await setDoc(doc(db, 'boards/bx/targets/tx'), { title: 't' });
+          for (let i = 0; i < n - 1; i += 1) {
+            await setDoc(doc(db, `boards/bx/targets/tx/checks/u${i}_2026-01-01`), { value: 5, inStock: true, checkedAt: Timestamp.now() });
+          }
+        });
+        const db = env.authenticatedContext('ana').firestore();
+        const batch = writeBatch(db);
+        for (let i = 0; i < n - 1; i += 1) batch.delete(doc(db, `boards/bx/targets/tx/checks/u${i}_2026-01-01`));
+        batch.delete(doc(db, 'boards/bx/targets/tx'));
+        await assertSucceeds(batch.commit());
+      });
+    }
   });
 });

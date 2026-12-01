@@ -119,7 +119,17 @@ slice 11. Tick a slice only when its done-check passes and `bash ops/scripts/gat
   state), `ticketmaster_service_test` (fixture JSON -> "From" price + on sale; key absent from errors).
 - Done: Settings matches wireframe 9; saving a key shows "Saved securely".
 
-**[ ] Slice 10 · T12 `feature/firebase`** (needs H3, H6)
+**[x] Slice 10a · T12a `feature/firebase`** (no owner dependency; fakes stay the default backend)
+- Firebase repositories, `AuthService`, `AppConfig` (`LOOKOUT_BACKEND`), bounded check reads, offline
+  writes, background dispatcher on the signed-in user, `firestore.indexes.json`, rules write-replay test.
+  Contract suite runs the fakes and the Firestore repositories (fake_cloud_firestore).
+
+**[ ] Slice 10b · T12b `feature/firebase-live`** (needs H3, H6; H7 rules and indexes deployed; H8 try-it)
+- Flip the default backend to `firebase` and run on the owner's project (the seam is
+  `liveFirebaseOptions()` and `AppConfig`). Done: the app runs on the owner's project; Firestore console
+  shows a new watch and its check.
+
+Original Slice 10 text (kept for the checklists):
 - `AuthService`, `FirestoreService`; Firebase `AuthRepository`, `WatchRepository`, `CheckRepository`,
   `BoardRepository`; providers swapped; offline persistence; `firestore.indexes.json` with a
   collection-group field override on `members.uid`; counts via `count()` queries; board creation as one
