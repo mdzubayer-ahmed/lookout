@@ -335,24 +335,21 @@ void main() {
       },
     );
 
-    test(
-      'a late load does not close the model of a newer run (T14)',
-      () async {
-        install([_t1]);
-        engine.loadDelay = const Duration(milliseconds: 80);
-        final llm = make(_x86, loadTimeout: const Duration(milliseconds: 10));
-        await llm.fillWatchCard(request: _request, ask: {CardField.type});
-        engine.loadDelay = null;
-        engine.replies.add(_fill({'type': 'price'}));
-        expect(
-          await llm.fillWatchCard(request: _request, ask: {CardField.type}),
-          {'type': 'price'},
-        );
-        await Future<void>.delayed(const Duration(milliseconds: 150));
-        await pumpEventQueue();
-        expect(engine.loaded, _t1, reason: 'late close hit the newer model');
-      },
-    );
+    test('a late load does not close the model of a newer run (T14)', () async {
+      install([_t1]);
+      engine.loadDelay = const Duration(milliseconds: 80);
+      final llm = make(_x86, loadTimeout: const Duration(milliseconds: 10));
+      await llm.fillWatchCard(request: _request, ask: {CardField.type});
+      engine.loadDelay = null;
+      engine.replies.add(_fill({'type': 'price'}));
+      expect(
+        await llm.fillWatchCard(request: _request, ask: {CardField.type}),
+        {'type': 'price'},
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      await pumpEventQueue();
+      expect(engine.loaded, _t1, reason: 'late close hit the newer model');
+    });
 
     test('one model resident: Tier 2 load closes Tier 1 first', () async {
       install([_t1, _t2]);
