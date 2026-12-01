@@ -332,6 +332,15 @@ void boardContract(
       return board.id;
     }
 
+    test('a member name with a slash is refused the same way', () async {
+      await expectLater(ana.createBoard('Board', 'a/b'), throwsArgumentError);
+      final board = await ana.createBoard('Board', 'Ana');
+      expect(
+        () => ben.joinWithCode(board.joinCode, 'x/y'),
+        throwsArgumentError,
+      );
+    });
+
     test('createBoard makes the creator the owner and only member', () async {
       final board = await ana.createBoard('Textbooks', 'Ana');
       expect(board.ownerId, 'ana');

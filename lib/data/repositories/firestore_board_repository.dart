@@ -31,7 +31,9 @@ class FirestoreBoardRepository implements BoardRepository {
     DateTime Function()? clock,
     FirestoreWriter? writer,
     Random? random,
-  }) : _clock = clock ?? DateTime.now,
+    Future<int> Function(Query<Map<String, dynamic>> query)? countOf,
+  }) : _countOf = countOf ?? _serverCount,
+       _clock = clock ?? DateTime.now,
        _writer = writer ?? FirestoreWriter(),
        _random = random ?? Random.secure();
 
@@ -40,6 +42,10 @@ class FirestoreBoardRepository implements BoardRepository {
   final DateTime Function() _clock;
   final FirestoreWriter _writer;
   final Random _random;
+  final Future<int> Function(Query<Map<String, dynamic>> query) _countOf;
+
+  static Future<int> _serverCount(Query<Map<String, dynamic>> query) async =>
+      (await query.count().get()).count ?? 0;
 
   bool get _signedOut => uid.isEmpty;
 
@@ -233,6 +239,17 @@ class FirestoreBoardRepository implements BoardRepository {
     return out.stream;
   }
 
+  /// Whether [ref] exists on the server (false when it cannot be read).
+  Future<bool> _serverExists(
+    DocumentReference<Map<String, dynamic>> ref,
+  ) async {
+    try {
+      return (await ref.get(const GetOptions(source: Source.server))).exists;
+    } on FirebaseException {
+      return false;
+    }
+  }
+
   Future<bool> _codeTaken(String code) async {
     try {
       return (await _joinCode(code).get()).exists;
@@ -249,16 +266,11 @@ class FirestoreBoardRepository implements BoardRepository {
       DisplayName.member(myName) ??
       (throw ArgumentError.value(myName, 'myName', 'names are 1-30 chars'));
 
-  /// The `names/{key}` document id for [name]. A key with a slash, or one
-  /// that Firestore reserves as an id, cannot be a document id (and the rules
-  /// refuse a slash in `nameKey`), so such names are refused up front.
+  /// The `names/{key}` document id for [name] ([DisplayName.member] already
+  /// refuses names whose key cannot be one).
   static String _nameKey(String name) {
     final key = DisplayName.key(name);
-    if (key.isEmpty ||
-        key.contains('/') ||
-        key == '.' ||
-        key == '..' ||
-        RegExp(r'^__.*__$').hasMatch(key)) {
+    if (!DisplayName.isValidKey(key)) {
       throw ArgumentError.value(name, 'myName', 'name cannot be a key');
     }
     return key;
@@ -341,9 +353,19 @@ class FirestoreBoardRepository implements BoardRepository {
         ),
       )
       ..set(_names(boardId).doc(key), {'uid': uid});
-    // The name doc cannot be read (rules), so the only way a valid join is
-    // refused is a name already taken on this board.
-    await _guard(() => _writer.commit(batch), onDenied: BoardError.nameTaken);
+    try {
+      await _writer.commit(batch);
+    } on FirebaseException catch (e) {
+      if (!isPermissionDenied(e)) throw _error(BoardError.network);
+      // The name doc cannot be read (rules). With the code still valid and no
+      // membership yet, the only reason left for a valid join to be refused
+      // is the name being taken; anything else is a generic failure.
+      final stillValid = await _serverExists(_joinCode(normal));
+      final nowMember = await _serverExists(_members(boardId).doc(uid));
+      throw _error(
+        stillValid && !nowMember ? BoardError.nameTaken : BoardError.network,
+      );
+    }
     try {
       return await _asMember(boardId);
     } on BoardRepositoryException {
@@ -513,12 +535,18 @@ class FirestoreBoardRepository implements BoardRepository {
         ref,
         FirestoreMappers.boardCheckCreate(value: value, inStock: inStock),
       );
-    // A refused create over an existing id (or a day that rolled over) is
-    // the "already checked today" case.
-    await _guard(
-      () => _writer.commit(batch),
-      onDenied: BoardError.alreadyCheckedToday,
-    );
+    try {
+      await _writer.commit(batch);
+    } on FirebaseException catch (e) {
+      if (!isPermissionDenied(e)) throw _error(BoardError.network);
+      // Refused: "already checked today" only when that check really exists
+      // on the server (a skewed clock or a lost membership is not).
+      throw _error(
+        await _serverExists(ref)
+            ? BoardError.alreadyCheckedToday
+            : BoardError.network,
+      );
+    }
   });
 
   @override
@@ -536,7 +564,7 @@ class FirestoreBoardRepository implements BoardRepository {
     await _asMember(boardId);
     Future<int> size(CollectionReference<Map<String, dynamic>> col) async {
       try {
-        return (await col.count().get()).count ?? 0;
+        return await _countOf(col);
       } on FirebaseException catch (e) {
         if (!isUnreachable(e)) rethrow;
         // Offline: the cached member and target lists.

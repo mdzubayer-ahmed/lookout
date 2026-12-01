@@ -78,6 +78,9 @@ final boardValueReaderProvider = Provider<BoardValueReader>(
     final read = await ref.read(runnerSourceProvider).read(target.asWatch());
     switch (read) {
       case ValueRead(:final value, :final inStock):
+        // D9: a board check has no value only when it is out of stock, so an
+        // in-stock reading without a price cannot be saved.
+        if (value == null && inStock == true) throw const BoardValueLost();
         return (value: value, inStock: inStock ?? value != null);
       case ValueLost():
         throw const BoardValueLost();

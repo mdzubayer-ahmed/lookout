@@ -19,12 +19,18 @@ class FirestoreCheckRepository implements CheckRepository {
     FirestoreWriter? writer,
     DateTime Function()? clock,
     this.onRead,
-  }) : _writer = writer ?? FirestoreWriter(),
+    Future<int> Function(Query<Map<String, dynamic>> query)? countOf,
+  }) : _countOf = countOf ?? _serverCount,
+       _writer = writer ?? FirestoreWriter(),
        _clock = clock ?? DateTime.now;
 
   final FirebaseFirestore firestore;
   final String uid;
   final void Function(int documents)? onRead;
+  final Future<int> Function(Query<Map<String, dynamic>> query) _countOf;
+
+  static Future<int> _serverCount(Query<Map<String, dynamic>> query) async =>
+      (await query.count().get()).count ?? 0;
   final FirestoreWriter _writer;
   final DateTime Function() _clock;
 
@@ -168,8 +174,7 @@ class FirestoreCheckRepository implements CheckRepository {
     if (uid.isEmpty) return 0;
     final query = _since(watchId, since);
     try {
-      final agg = await query.count().get();
-      return agg.count ?? 0;
+      return await _countOf(query);
     } on Object catch (e) {
       if (!isUnreachable(e)) rethrow;
       // Offline: count what the cache holds.
