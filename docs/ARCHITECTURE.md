@@ -82,7 +82,7 @@ unpinned model files. Details: `docs/features/T08.md`, `docs/adr/0008-model-life
 `fake`) is read in `main`. `bootstrapFirebase` starts nothing for `fake`, the demo project on the Firebase
 emulators for `emulator` (never in release), or the owner's project for `firebase`; on failure the app shows
 a plain error screen. The repository providers pick `Fake*` or `Firestore*` from `AppConfig` only, keyed on
-the uid. Check reads are bounded (60-day window plus two one-document queries). Writes go through
+the uid. Check reads are bounded (60-day window plus two one-document queries; up to 8-check probes when the ends have no value). Writes go through
 `FirestoreWriter` (3 s commit timeout, so offline writes queue). The background dispatcher starts Firebase in
 its own isolate and skips the run when signed out. Details: `docs/features/T12a.md`.
 
