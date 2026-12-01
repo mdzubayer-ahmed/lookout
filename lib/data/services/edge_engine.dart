@@ -2,6 +2,7 @@ import 'dart:ffi' show Abi;
 
 // The only file under lib/ that imports flutter_edge_ai (ADR-0008); the
 // package's own ModelCatalog/ModelFile names clash with ours, hence the prefix.
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_edge_ai/flutter_edge_ai.dart' as edge;
 import 'package:flutter_edge_ai_litertlm/flutter_edge_ai_litertlm.dart'
     show LiteRtLmEngine, LiteRtLmLogLevel;
@@ -63,12 +64,20 @@ class FlutterEdgeEngine implements LlmEngine {
   @override
   Future<void> load(ModelFile file, String path) {
     final previous = _loading ?? Future<void>.value();
-    final run = previous
-        .then<void>((_) {}, onError: (Object _) {})
-        .then((_) => _load(file, path));
+    final run = settle(previous).then((_) => _load(file, path));
     _loading = run;
     return run;
   }
+
+  /// Waits for an earlier load at most [cap], ignoring its error, so a hung
+  /// native load cannot block every later load.
+  @visibleForTesting
+  static Future<void> settle(
+    Future<void> previous, {
+    Duration cap = const Duration(seconds: 5),
+  }) => previous
+      .then<void>((_) {}, onError: (Object _) {})
+      .timeout(cap, onTimeout: () {});
 
   Future<void> _load(ModelFile file, String path) async {
     await close();
