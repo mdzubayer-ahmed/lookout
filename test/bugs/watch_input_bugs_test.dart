@@ -21,7 +21,7 @@ void main() {
         reason: text,
       );
     }
-  }, skip: 'B51: Edit sheet target refuses "1,299" and "129,99"');
+  });
 
   // BUG: B52. WatchDraftValidator.errorsOf (watch_draft_validator.dart:88)
   // checks `title.length > maxTitle`, which counts UTF-16 code units, not

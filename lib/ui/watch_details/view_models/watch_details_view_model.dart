@@ -11,6 +11,7 @@ import '../../../domain/models/condition.dart';
 import '../../../domain/models/enums.dart';
 import '../../../domain/models/watch.dart';
 import '../../../domain/price_stats.dart';
+import '../../../domain/price_text.dart';
 import '../../core/check_providers.dart';
 import '../../core/watch_presentation.dart';
 import '../../core/common_copy.dart';
@@ -377,7 +378,14 @@ abstract final class WatchEditRules {
   /// The target rounded to cents, or null unless 0 < cents < 100000 after
   /// rounding (so '0.001' and '99999.999' are rejected).
   static double? parseTarget(String text) {
-    final v = double.tryParse(text.trim().replaceFirst(r'$', ''));
+    final t = text.trim();
+    // Comma or space forms ("1,299", "129,99", "1 299,99") read as in New
+    // watch. A dot-only number keeps the plain decimal reading so that
+    // '12.345' rounds to cents (B3) and is not taken as a thousands dot.
+    final plain = !t.contains(RegExp(r'[,\s]'));
+    final v = plain
+        ? double.tryParse(t.replaceFirst(r'$', ''))
+        : PriceText.parseAmount(t);
     if (v == null || !v.isFinite) return null;
     final cents = (v * 100).round();
     return cents > 0 && cents < 100000 * 100 ? cents / 100 : null;
