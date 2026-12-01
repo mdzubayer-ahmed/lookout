@@ -130,3 +130,4 @@ Note: part 1 (S04 items 1-6 + T08 security lows) done on feature/hardening (PR p
 **T16 release.** README and AGENTS.md "Run and test" current; docs/demo/DEMO_STEPS.md (steps only);
 release APK built by the release workflow with size noted; submission checklist in
 docs/course/REQUIREMENTS.md fully ticked except owner items.
+Note: part 1 (README, AGENTS Run and test, DEMO_STEPS, REQUIREMENTS ticks with evidence, CHANGELOG) done on feature/release in S06; left: release APK by the release workflow with size, R8/minify, final checklist after T12.

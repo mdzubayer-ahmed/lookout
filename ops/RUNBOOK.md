@@ -101,6 +101,8 @@ touch different files or different worktrees.
 - ui-ux-specialist: every item with screens (wireframe fidelity, accessibility, states).
 - performance-engineer: items touching the model, parsing, background work, lists or charts.
 - software-architect: MVVM compliance when new layers or providers appear.
+- A concurrency or timing change suggested by one reviewer goes back to that same reviewer before merge.
+- code-reviewer checks every app-side mirror of `firestore.rules` (a validator that copies a rule) against `firestore.rules` itself.
 **F. Fix** every CHANGES REQUESTED finding (or record why not), re-run the gate, get re-approval.
 
 **G. Documentation** (docs-writer, every sprint, per item; after all reviews approve, before release)
