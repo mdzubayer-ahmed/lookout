@@ -41,23 +41,15 @@ Future<bool> runDailyTask(
   } on Object {
     // Never log: errors could carry page text or addresses.
   } finally {
-    await _release(container);
     container?.dispose();
   }
   return true;
 }
 
-/// Closes Firestore after a Firebase run so the isolate does not keep a
-/// connection and its listeners alive. Never throws.
-Future<void> _release(ProviderContainer? container) async {
-  try {
-    if (container != null && container.read(appConfigProvider).usesFirebase) {
-      await container.read(firebaseHandlesProvider).firestore.terminate();
-    }
-  } on Object {
-    // Nothing to release.
-  }
-}
+// Firestore is deliberately not terminated after a run: on Android FlutterFire
+// shares one Firestore instance per process across engines and WorkManager
+// runs in the app's process, so terminate() would cut the open app's live
+// listeners. `container.dispose()` cancels this run's own listeners.
 
 /// The signed-in user (or none) and the Firebase services the run uses.
 typedef BackgroundSession = ({AuthRepository auth, FirebaseHandles? firebase});

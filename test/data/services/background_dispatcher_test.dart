@@ -1,4 +1,6 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lookout/data/services/firebase_bootstrap.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lookout/data/repositories/check_runner_providers.dart';
 import 'package:lookout/data/repositories/fake_auth_repository.dart';
@@ -110,4 +112,49 @@ void main() {
       expect(container.read(currentUidProvider), isNotNull);
     });
   });
+
+  test('a Firebase run never terminates the shared Firestore', () async {
+    final firestore = _CountingFirestore();
+    final ok = await runDailyTask(
+      () async => ProviderContainer(
+        overrides: [
+          appConfigProvider.overrideWithValue(
+            const AppConfig(backend: Backend.firebase),
+          ),
+          firebaseHandlesProvider.overrideWithValue(_Handles(firestore)),
+          authRepositoryProvider.overrideWithValue(
+            FakeAuthRepository(signedInEmail: 'ana@mun.ca'),
+          ),
+          notificationRepositoryProvider.overrideWithValue(
+            FakeNotificationRepository(),
+          ),
+          boardDailyRunProvider.overrideWithValue((_) async {}),
+        ],
+      ),
+    );
+    expect(ok, isTrue);
+    expect(firestore.terminated, 0);
+  });
+}
+
+class _CountingFirestore implements FirebaseFirestore {
+  int terminated = 0;
+
+  @override
+  Future<void> terminate() async => terminated++;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+class _Handles implements FirebaseHandles {
+  _Handles(this.counting);
+
+  final _CountingFirestore counting;
+
+  @override
+  FirebaseFirestore get firestore => counting;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
 }
