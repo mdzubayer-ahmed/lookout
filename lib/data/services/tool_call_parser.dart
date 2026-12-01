@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../../domain/intent_parser.dart';
 import '../../domain/models/watch_card.dart';
+import '../../domain/price_text.dart';
 import 'llm_engine.dart';
 import 'llm_prompts.dart';
 
@@ -21,6 +22,7 @@ abstract final class ToolCallParser {
     caseSensitive: false,
   );
 
+  static final _fourDigits = RegExp(r'^\d{4}$');
   static final _number = RegExp(r'\d[\d,]*(?:\.\d+)?');
   static final _letter = RegExp(r'[A-Za-z]');
 
@@ -158,7 +160,7 @@ abstract final class ToolCallParser {
   static double? _toNumber(Object raw) {
     if (raw is num) return raw.isFinite ? raw.toDouble() : null;
     if (raw is String) {
-      return double.tryParse(raw.trim().replaceAll(RegExp(r'[$,\s]'), ''));
+      return PriceText.parseAmount(raw);
     }
     return null;
   }
@@ -174,7 +176,7 @@ abstract final class ToolCallParser {
     final marked = <double>[];
     for (final m in _number.allMatches(request)) {
       final raw = m.group(0)!.replaceFirst(RegExp(r',+$'), '');
-      final n = double.tryParse(raw.replaceAll(',', ''));
+      final n = PriceText.parseAmount(raw);
       if (n == null) continue;
       final before = request.substring(0, m.start);
       final after = request.substring(m.start + raw.length);
@@ -183,7 +185,7 @@ abstract final class ToolCallParser {
       final touches =
           (before.isNotEmpty && _letter.hasMatch(before[before.length - 1])) ||
           (after.isNotEmpty && _letter.hasMatch(after[0]));
-      final year = RegExp(r'^\d{4}$').hasMatch(raw) && n >= 1900 && n <= 2100;
+      final year = _fourDigits.hasMatch(raw) && n >= 1900 && n <= 2100;
       final model = _modelAfter.hasMatch(after);
       if (!currency && (touches || year || model)) continue;
       eligible.add(n);

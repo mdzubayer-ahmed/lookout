@@ -142,6 +142,15 @@ void main() {
         return out?['threshold'] as double?;
       }
 
+      test('a decimal comma is a decimal point: "12,50 €" is 12.5', () {
+        expect(threshold('tickets under 12,50 €', 12.5), 12.5);
+        expect(threshold('tickets under 12,50 €', 1250), isNull);
+        expect(threshold('tickets under \$1,5', 1.5), 1.5);
+        expect(threshold('tickets under \$1,299', 1299), 1299);
+        expect(threshold('tickets under \$1,299', 1.299), isNull);
+        expect(threshold('tickets under \$100', '12,50'), isNull);
+      });
+
       test('"iPhone 15 Pro under \$900" gives 900, not 15', () {
         const r = 'iPhone 15 Pro under \$900';
         expect(threshold(r, 900), 900);
