@@ -51,7 +51,7 @@ so the data is the same on every start. For the default Settings values (10.1) a
 6. Watches, "+ Ask": type `let me know if those Sony headphones get cheap` and a link, tap "Create watch with on-device AI". Expected: a card with type, title, alert and target filled; no "quick rules only" line.
 7. Airplane mode on, create another request. Expected: a card still fills.
 8. Airplane mode off. Sign out and sign in again (the sample watches reset). Open a Needs attention watch, tap "Confirm value". Expected: the model's pick is highlighted (else the top candidate).
-9. Optional eval: `flutter test integration_test/llm_eval_test.dart -d emulator-5554`. Expected: an `EVAL SUMMARY` line.
+9. Optional eval: `flutter test integration_test/llm_eval_test.dart -d emulator-5554`. Expected: a line `EVAL SUMMARY ... usedModel=N modelFilled=N`. If `modelFilled` is 0, the `llm raw ...` lines show the model's reply (debug builds only).
 
 ## 7. Daily checks and notifications (T09)
 The full procedure, with adb commands for the background run, is in [T09-emulator-steps.md](T09-emulator-steps.md). Short form:

@@ -22,7 +22,12 @@ import 'model_catalog.dart';
 /// - unset sampling comes from the model file since 2.2.0, so greedy
 ///   values are always passed; `maxTokens` is the whole context;
 /// - FunctionGemma on GPU can answer only `<pad>`: CPU for every model;
-/// - `ToolChoice.required` is ignored (treated as auto) by FunctionGemma.
+/// - `ToolChoice.required` is ignored (treated as auto) by FunctionGemma;
+/// - FunctionGemma tool properties named `type`, `description`,
+///   `properties`, `required` or `nullable` are skipped in the declaration
+///   (the template reserves them), so our tool uses `watch_type`;
+/// - a `.task` session prepends the system instruction to the first user
+///   message, which breaks FunctionGemma's developer turn ([turnFor]).
 /// UI isolate only: the plugin uses platform channels and FFI.
 class FlutterEdgeEngine implements LlmEngine {
   FlutterEdgeEngine({required this.abi});
@@ -120,6 +125,7 @@ class FlutterEdgeEngine implements LlmEngine {
   Future<EngineReply> generate(EngineRequest request) async {
     final model = _model;
     if (model == null) throw StateError('no model loaded');
+    final turn = turnFor(_loaded, request);
     final chat = await model.openChat(
       temperature: EngineRequest.temperature,
       topK: EngineRequest.topK,
@@ -134,13 +140,13 @@ class FlutterEdgeEngine implements LlmEngine {
       supportsFunctionCalls: true,
       toolChoice: edge.ToolChoice.required,
       modelType: _type,
-      systemInstruction: request.system,
+      systemInstruction: turn.system,
       maxOutputTokens: request.maxOutputTokens,
     );
     _chat = chat;
     try {
       await chat.addQueryChunk(
-        edge.Message.text(text: request.user, isUser: true),
+        edge.Message.text(text: turn.user, isUser: true),
       );
       final response = await chat.generateChatResponse();
       return switch (response) {
@@ -160,6 +166,29 @@ class FlutterEdgeEngine implements LlmEngine {
       _chat = null;
       await chat.close();
     }
+  }
+
+  /// Where the system text goes for [file] (B53). flutter_edge_ai_mediapipe
+  /// 1.3.1 prepends `[System: ...]` to the first user message of a `.task`
+  /// session, and with tools that first message is core's FunctionGemma
+  /// developer turn (`<start_of_turn>developer ...declarations`). The prefix
+  /// stops it starting with `<start_of_turn>`, so it was wrapped as a user
+  /// turn with a model turn opened after it, and the real request came as a
+  /// second user turn inside that model turn: a prompt the model was never
+  /// trained on. For a FunctionGemma `.task` the system text is therefore
+  /// put at the top of the user turn and no system instruction is passed.
+  /// LiteRT-LM (`.litertlm`) takes the system instruction natively.
+  @visibleForTesting
+  static ({String? system, String user}) turnFor(
+    ModelFile? file,
+    EngineRequest request,
+  ) {
+    if (file != null &&
+        file.tier == ModelTier.tier1 &&
+        file.format == ModelFormat.task) {
+      return (system: null, user: '${request.system}\n\n${request.user}');
+    }
+    return (system: request.system, user: request.user);
   }
 
   @override

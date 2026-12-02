@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
+
 import '../../domain/models/model_status.dart';
 import '../../domain/models/watch_card.dart';
 import 'llm_engine.dart';
@@ -15,7 +17,8 @@ import 'tool_call_parser.dart';
 typedef AppPauseHook = void Function() Function(void Function() onPaused);
 
 /// One log line: tier, operation, milliseconds and outcome only. Request
-/// text, candidates and model output are never logged (ADR-0003).
+/// text, candidates and model output are never logged (ADR-0003); the one
+/// exception is [EdgeLlmService.debugRawOutput], debug builds only.
 typedef LlmLog = void Function(String line);
 
 /// The real [LlmService] (ADR-0001, ADR-0008): model files from
@@ -329,7 +332,9 @@ class EdgeLlmService implements LlmService {
         }
       }
       try {
-        return await _engine.generate(request).timeout(generateTimeout);
+        final reply = await _engine.generate(request).timeout(generateTimeout);
+        _debugRaw(tier, op, reply);
+        return reply;
       } on TimeoutException {
         outcome = 'timeout';
         try {
@@ -353,6 +358,43 @@ class EdgeLlmService implements LlmService {
       );
       _armIdle();
     }
+  }
+
+  /// Debug builds only: receives `llm raw tier=.. op=.. <first 300 chars>`
+  /// of every engine reply, so the on-device eval shows the model's real
+  /// output format (B53). Only the eval harness sets it; the app never
+  /// does. It is called inside an `assert` behind [kDebugMode], so release
+  /// builds never build or pass the text, and it goes to the device's debug logcat
+  /// and the test console only, never off the device (ADR-0003).
+  static void Function(String line)? debugRawOutput;
+
+  /// The most characters of a reply [debugRawOutput] sees.
+  static const debugRawChars = 300;
+
+  /// [reply] as one line for [debugRawOutput]: `text:` and the generated
+  /// text, or `call:` and the call the plugin already parsed.
+  static String debugPreview(EngineReply reply) {
+    final s = switch (reply) {
+      EngineText(:final text) => 'text:$text',
+      EngineToolCall(:final name, :final args) => 'call:$name$args',
+    };
+    final one = s.replaceAll('\n', r'\n');
+    return one.length <= debugRawChars ? one : one.substring(0, debugRawChars);
+  }
+
+  static void _debugRaw(ModelTier tier, String op, EngineReply reply) {
+    if (!kDebugMode) return;
+    assert(() {
+      final hook = debugRawOutput;
+      if (hook != null) {
+        try {
+          hook('llm raw tier=${tier.name} op=$op ${debugPreview(reply)}');
+        } on Object {
+          // A broken debug hook never changes the answer.
+        }
+      }
+      return true;
+    }());
   }
 
   /// A timed-out native load keeps running and can still set the model
