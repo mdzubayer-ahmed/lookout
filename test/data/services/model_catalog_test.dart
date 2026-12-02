@@ -45,13 +45,13 @@ void main() {
       final pin = f.sha256;
       if (pin != null) expect(pin, matches(RegExp(r'^[0-9a-f]{64}$')));
     }
-    // Recorded in ADR-0008: Qwen3 is pinned, FunctionGemma is not yet.
+    // ADR-0008: both models are pinned to a revision and a SHA-256.
     expect(ModelCatalog.qwen3.isPinned, isTrue);
-    expect(ModelCatalog.functionGemma.isPinned, isFalse);
+    expect(ModelCatalog.functionGemma.isPinned, isTrue);
   });
 
-  test('unpinned catalog files: only the recorded dev-only exception, and '
-      'a release build refuses it before any request', () async {
+  test('every catalog file is pinned to a revision, and a release build '
+      'refuses an unpinned file before any request', () async {
     final all = {
       ...ModelCatalog.forAbi(Abi.androidX64).files,
       ...ModelCatalog.forAbi(Abi.androidArm64).files,
@@ -60,35 +60,42 @@ void main() {
       for (final f in all)
         if (!f.isPinned) f.fileName,
     ];
-    // ADR-0008: FunctionGemma could not be pinned from the agent sandbox
-    // (huggingface.co blocked). Remove it from this list when it is pinned;
-    // any other unpinned file fails here.
-    expect(unpinned, ['functiongemma-270M-it.task']);
+    expect(unpinned, isEmpty);
+    for (final f in all) {
+      expect(f.url, isNot(contains('/resolve/main/')), reason: f.fileName);
+    }
+
+    // An unpinned file (e.g. a future catalog entry) is refused in release.
+    const unpinnedFile = ModelFile(
+      name: 'Unpinned test model',
+      tier: ModelTier.tier1,
+      format: ModelFormat.task,
+      url: 'https://huggingface.co/x/y/resolve/main/unpinned.task',
+      fileName: 'unpinned.task',
+      sizeBytes: 10,
+      sha256: null,
+    );
 
     final tmp = Directory.systemTemp.createTempSync('lookout_pin_');
     addTearDown(() => tmp.deleteSync(recursive: true));
-    final http = FakeModelHttp({
-      ModelCatalog.functionGemma.url: List.filled(10, 1),
-    });
+    final http = FakeModelHttp({unpinnedFile.url: List.filled(10, 1)});
     final release = ModelDownloader(
       http: http,
       directory: () async => tmp,
       isOnWifi: () async => true,
       allowUnpinned: false,
     );
-    final r = await release.download([
-      ModelCatalog.functionGemma,
-    ], wifiOnly: false);
+    final r = await release.download([unpinnedFile], wifiOnly: false);
     expect(r.result, DownloadResult.checksum);
     expect(http.requests, isEmpty);
 
     // A file left by a debug build is never ready in release.
     final dir = Directory('${tmp.path}/models')..createSync();
     final bytes = List.filled(10, 1);
-    File('${dir.path}/functiongemma-270M-it.task').writeAsBytesSync(bytes);
-    File('${dir.path}/functiongemma-270M-it.task.sha256')
+    File('${dir.path}/unpinned.task').writeAsBytesSync(bytes);
+    File('${dir.path}/unpinned.task.sha256')
         .writeAsStringSync('${sha256Hex(bytes)} 10');
-    final local = await release.inspect([ModelCatalog.functionGemma]);
+    final local = await release.inspect([unpinnedFile]);
     expect(local.verified, isEmpty);
   });
 }

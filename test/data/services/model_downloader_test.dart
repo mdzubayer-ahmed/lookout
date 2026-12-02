@@ -215,6 +215,9 @@ void main() {
         'cdn-lfs-us-1.hf.co',
         'cas-bridge.xethub.hf.co',
         'us.gcp.cdn.hf.co',
+        'us.aws.cdn.hf.co',
+        'eu.gcp.cdn.hf.co',
+        'eu.aws.cdn.hf.co',
         'cdn-lfs.hf.co',
         'cdn-lfs-eu-12.hf.co',
       ]) {
@@ -234,7 +237,11 @@ void main() {
         'cdn-lfs-us.hf.co',
         'cdn-lfs-us-1.hf.co.evil.example',
         'x.us.gcp.cdn.hf.co',
-        'eu.gcp.cdn.hf.co',
+        'x.us.aws.cdn.hf.co',
+        'ap.aws.cdn.hf.co',
+        'us.azure.cdn.hf.co',
+        'us.aws.cdn.hf.co.evil.example',
+        'cdn.hf.co',
         'cdn-lfs.hf.co.evil.example',
       ]) {
         expect(ModelDownloader.isModelHost(h), isFalse, reason: h);

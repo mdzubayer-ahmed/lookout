@@ -134,16 +134,22 @@ class ModelDownloader {
   final Stream<bool> Function()? _wifiChanges;
 
   static final _lfsHost = RegExp(r'^cdn-lfs(-[a-z]{2}-\d+)?\.hf\.co$');
-  static const _exactHosts = {'cas-bridge.xethub.hf.co', 'us.gcp.cdn.hf.co'};
+  static const _exactHosts = {'cas-bridge.xethub.hf.co'};
+
+  /// Xet bridge CDN, e.g. `us.aws.cdn.hf.co` (seen 2026-12-01 for the
+  /// FunctionGemma file) and `us.gcp.cdn.hf.co`.
+  static final _xetCdnHost = RegExp(r'^(us|eu)\.(aws|gcp)\.cdn\.hf\.co$');
 
   /// Hosts a model download may touch, on every hop: huggingface.co and
   /// `*.huggingface.co`, the LFS CDN (`cdn-lfs.hf.co`, `cdn-lfs-us-1.hf.co`)
-  /// and two exact Xet/CDN hosts. Anything else ends the download.
+  /// the Xet bridge and its regional CDN (`us|eu`.`aws|gcp`.cdn.hf.co).
+  /// Anything else ends the download.
   static bool isModelHost(String host) {
     final h = host.toLowerCase();
     return h == 'huggingface.co' ||
         h.endsWith('.huggingface.co') ||
         _exactHosts.contains(h) ||
+        _xetCdnHost.hasMatch(h) ||
         _lfsHost.hasMatch(h);
   }
 
