@@ -107,6 +107,10 @@ class WatchCheckRunner {
   /// 8.5 minutes.
   final Duration watchTimeout;
 
+  /// Longest the alert-key prune may take. A timeout counts as a failed prune:
+  /// the checks go on and [RunReport.pruneFailed] is set.
+  static const pruneTimeout = Duration(seconds: 5);
+
   /// Checks every due watch, then stops starting new ones at the cutoff. One
   /// failing watch never stops the others.
   Future<RunReport> runDaily() async {
@@ -130,7 +134,9 @@ class WatchCheckRunner {
       return x.compareTo(y);
     });
     try {
-      await alerts.pruneAlertKeys(started.subtract(const Duration(days: 30)));
+      await alerts
+          .pruneAlertKeys(started.subtract(const Duration(days: 30)))
+          .timeout(pruneTimeout);
     } on Object {
       // Housekeeping only: a failed prune must not skip today's checks.
       pruneFailed = true;
