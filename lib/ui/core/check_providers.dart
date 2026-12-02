@@ -8,7 +8,8 @@ import '../../domain/models/watch.dart';
 
 /// The checks watch details needs: the 60-day window, live, plus the two
 /// older ones the deal score reaches back for (the earliest check and the
-/// newest lower one), read again for each new check. The whole history is never read.
+/// newest lower one), read again for each new check (one dealScoreInputs read, before the
+/// emission). The whole history is never read.
 final watchChecksProvider = StreamProvider.autoDispose
     .family<List<Check>, String>((ref, id) async* {
       final start = ref
@@ -31,21 +32,22 @@ final watchChecksProvider = StreamProvider.autoDispose
 
       var (older, seenId) = await read();
       await for (final window in repository.forWatch(id, since: start)) {
-        yield [...older, ...window];
         // The newest pre-window check below the latest value depends on the
-        // latest value, so read again when a new check arrives: one bounded
-        // read per new check (not only lower ones, because a higher value
-        // can also change which older check is the newest lower one).
+        // latest value, so read again when a new check arrives, before
+        // yielding, so no emission pairs the new check with stale older
+        // ones. That is one dealScoreInputs read (the 60-day window plus a
+        // couple of documents) per new check, not only for lower ones: a
+        // higher value can also change which older check is the newest lower.
         final newestId = window.isEmpty ? null : window.last.id;
         if (newestId != null && newestId != seenId) {
           try {
             (older, seenId) = await read();
-            yield [...older, ...window];
-          } catch (_) {
-            // Keep the last older list and carry on; retry on the next check.
+          } on Exception {
+            // Keep the last older list; the window is still yielded.
             seenId = newestId;
           }
         }
+        yield [...older, ...window];
       }
     });
 
