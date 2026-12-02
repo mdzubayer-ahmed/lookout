@@ -93,6 +93,8 @@ abstract final class IntentParser {
   /// group ends the number: next comes another space group, a decimal part or
   /// other punctuation, a currency symbol or word, "or less", or the end.
   /// So "1 299 $" is 1299 but "$10 500 sheets" is 10 and "$800 256gb" is 800.
+  /// A space-grouped number followed by another number ("1 500 2 tickets")
+  /// is ambiguous and gives no target (B57).
   /// A glued suffix ("2k", "256gb") is part of the match so it is not cut
   /// off; [_toValue] reads k and rejects the rest.
   static const _numEnd =
