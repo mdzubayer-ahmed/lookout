@@ -141,6 +141,7 @@ Performance budgets measured and documented (docs/performance/BUDGETS.md, featur
 Part 5 (B54-B56: "2k" target, space-grouped thousands, Ticketmaster price-range bounds; deep linking off) done on feature/hardening-5. B57 ("tickets under 1 500 2 tickets" gave target 1.0, now no target) fixed on feature/hardening-6.
 
 Part 4 on feature/hardening-4: TitleRules unit cap kept at 320 UTF-16 units (rules size() counts units; jamo runs are also cut by normalize to 300), Edit command validates the title itself, 41-emoji model title test, Firestore cache wiped on sign-out (terminate + clearPersistence in FirebaseAuthService), weak-password maps to the password copy; Ticketmaster non-200 body cap was already in place (maxErrorBytes, tested).
+Part 21 (B74 sign-out errors mapped to AuthFailure, B75 Settings signs out before cancelling held notices, B76 alert settings in one packed key `settings.alerts`, `_cut` 320-unit cap, NewWatch newest link) on feature/hardening-22; open: B77 (a check already delivering can show a notice after sign-out), S22 low (process death between sign-out and cancel).
 **T15 optional.** Ask Lookout (on-device Q&A over the user's own checks via tools like
 `lowest_price(watchId, days)`), then change filter. Only if T00–T14 are done by Sat Dec 5.
 
