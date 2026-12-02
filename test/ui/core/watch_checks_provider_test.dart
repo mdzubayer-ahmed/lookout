@@ -29,7 +29,7 @@ class _CountingRepo extends FakeCheckRepository {
   @override
   Future<List<Check>> dealScoreInputs(String watchId, {required DateTime now}) {
     reads++;
-    if (failReads) throw StateError('firestore unavailable');
+    if (failReads) throw Exception('firestore unavailable');
     if (reads > 1 && slowReads > Duration.zero) {
       return Future<void>.delayed(
         slowReads,
@@ -69,8 +69,8 @@ void main() {
     await pumpEventQueue();
     expect(repo.reads, 2);
 
-    // Re-adding a known check emits nothing new.
-    await repo.add(_check('d', 0, 90));
+    // An older check inside the window re-emits with the same newest id.
+    await repo.add(_check('mid', 10, 110));
     await pumpEventQueue();
     expect(repo.reads, 2);
   });
@@ -89,10 +89,15 @@ void main() {
     expect(state.hasError, isFalse);
     expect(state.value!.map((x) => x.id), containsAll(['a', 'b', 'c', 'd']));
 
+    // After recovery the older list is refreshed: at $85 the newest lower
+    // pre-window check is 'b' ($80) as before, so add a lower one first.
     repo.failReads = false;
+    await repo.add(_check('p', 65, 60));
     await repo.add(_check('e', 0, 85));
     await pumpEventQueue();
-    expect(c.read(watchChecksProvider(_id)).value!.last.id, 'e');
+    final ids = c.read(watchChecksProvider(_id)).value!.map((x) => x.id);
+    expect(ids.last, 'e');
+    expect(ids, contains('p'));
   });
 
   test('B71 no emission shows the stale D while the re-read is in flight', () async {
