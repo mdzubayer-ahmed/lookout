@@ -21,6 +21,7 @@ import 'package:lookout/ui/confirm_value/confirm_copy.dart';
 import 'package:lookout/ui/confirm_value/view_models/confirm_value_view_model.dart';
 import 'package:lookout/ui/core/common_copy.dart';
 import 'package:lookout/ui/core/pending_draft.dart';
+import 'package:lookout/ui/core/watch_presentation.dart';
 
 import '../../helpers/watch_fakes.dart';
 
@@ -497,5 +498,24 @@ void main() {
       expect(ai.refindCalls, isEmpty);
       expect(sub.read().selected, 0);
     });
+  });
+
+  // BUG: B69. Confirm value for a deleted (or unknown) watch id says
+  // "Lookout could not open this page." + "No connection." with a Try again
+  // that can never succeed. SPEC screen 3 names the copy for a deleted id:
+  // "This watch no longer exists." (WatchCopy.notFound).
+  test('B69 Confirm value for a deleted watch shows not found, not No '
+      'connection', () async {
+    const args = (watchId: 'deleted-watch', boardId: null);
+    final sub = container.listen(
+      confirmValueViewModelProvider(args),
+      (_, _) {},
+    );
+    addTearDown(sub.close);
+    await vm(args).load();
+    expect(sub.read().phase, ConfirmPhase.failed);
+    expect(sub.read().errorText, isNot(CommonCopy.noConnection));
+    expect(sub.read().errorText, WatchCopy.notFound);
+    expect(sub.read().canRetry, isFalse);
   });
 }
