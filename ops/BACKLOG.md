@@ -127,6 +127,7 @@ measured and met or documented; bug-hunter pass with all high/critical bugs fixe
 Note: part 1 (S04 items 1-6 + T08 security lows) done on feature/hardening (PR pending); part 2 (model/title/downloader fixes, B45-B47) on feature/hardening-2 (PR pending); left: R8/minify keep rules, myBoards fan-out, T12a security lows after T12a merges.
 Part 3 (S06 bug-hunt B48-B52: off-sale alerts, repeat window, title and target rules) on feature/hardening-3.
 Part 8 (B59 sign-out notice cleanup, B58 DST quiet hours) on feature/hardening-7.
+Part 9 (B60 member plural, B61 re-join by code with a blank name) on feature/hardening-8; B62 (daily-task backoff) not done, by design: runDailyTask always returns true (SPEC 4.4).
 Performance budgets measured and documented (docs/performance/BUDGETS.md, feature/perf-budgets); device numbers owner (H15).
 Part 5 (B54-B56: "2k" target, space-grouped thousands, Ticketmaster price-range bounds; deep linking off) done on feature/hardening-5. B57 ("tickets under 1 500 2 tickets" gave target 1.0, now no target) fixed on feature/hardening-6.
 
