@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T14: Model download follows Hugging Face's regional CDN, and FunctionGemma is pinned to a verified file.
 - T14: Hardening part 3: off-sale tickets and stock watches no longer raise deal alerts or show under Deals, "Repeat alert after R days" matches the daily run, Edit accepts targets like "1,299" or "129,99", and titles are counted in characters with a stored cap.
 - T16: Release docs part 1: README features and run/test steps, one consolidated list of emulator demo steps, and the course checklist ticked where main proves it (no screen changes).
 - T12a: Sign-in, watches, checks and boards can be stored in Firebase (build switch `LOOKOUT_BACKEND`); the default build still uses on-phone sample data, and a signed-in user no longer sees Sign in flash at start.
