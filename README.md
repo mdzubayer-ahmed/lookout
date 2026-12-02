@@ -29,7 +29,7 @@ owner deploys the rules). Settings, the Ticketmaster key and the downloaded mode
 
 The live Firebase backend is off by default until the rules are deployed (T12b). `firestore.rules` and its emulator tests (`test/rules/`) are on main.
 
-Emulator steps for every feature: [docs/demo/DEMO_STEPS.md](docs/demo/DEMO_STEPS.md). Changes: [CHANGELOG.md](CHANGELOG.md).
+Performance budgets and how they were measured: [docs/performance/BUDGETS.md](docs/performance/BUDGETS.md). Emulator steps for every feature: [docs/demo/DEMO_STEPS.md](docs/demo/DEMO_STEPS.md). Changes: [CHANGELOG.md](CHANGELOG.md).
 
 ## Run
 Needs Flutter and an Android emulator or phone (Pixel 9a emulator `emulator-5554` is the reference).
