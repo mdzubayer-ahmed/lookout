@@ -140,6 +140,14 @@ void main() {
     final report = await throwing.runDaily();
     expect(source.readIds, ['due']);
     expect(report.saved, 1);
+    expect(report.pruneFailed, isTrue);
+  });
+
+  test('a normal prune leaves pruneFailed false', () async {
+    final r = build([w('due', last: now.subtract(const Duration(hours: 20)))]);
+    final report = await r.runDaily();
+    expect(report.saved, 1);
+    expect(report.pruneFailed, isFalse);
   });
 
   test('skips paused and recently checked watches', () async {
