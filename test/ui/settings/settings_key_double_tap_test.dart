@@ -94,6 +94,35 @@ void main() {
     expect(find.text('Saved securely'), findsOneWidget);
   });
 
+  // BUG: B67 - Cancel, the barrier or system back during a slow save must not
+  // pop twice (the dialog stays mounted while it animates out).
+  testWidgets('Cancel and back during a save keep Settings open', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tester.tap(find.byKey(SettingsScreen.keyRowKey));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(SettingsScreen.keyFieldKey), 'ab12' * 3);
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pump();
+
+    await tester.tap(
+      find.widgetWithText(TextButton, 'Cancel'),
+      warnIfMissed: false,
+    );
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.byType(AlertDialog), findsOneWidget);
+
+    settings.gate.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(SettingsScreen), findsOneWidget);
+    expect(settings.writes, 1);
+  });
+
   // BUG: B67 - the same double pop on Remove key.
   testWidgets('double tap on Remove key closes only the key dialog', (
     tester,

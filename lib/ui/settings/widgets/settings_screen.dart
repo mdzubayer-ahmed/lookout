@@ -289,36 +289,41 @@ class _KeyDialogState extends State<_KeyDialog> {
       return;
     }
     _controller.clear();
-    Navigator.pop(context);
+    // The dialog stays mounted while it animates out: only pop it while it
+    // is still the top route, never Settings underneath (B67).
+    if (ModalRoute.of(context)?.isCurrent == true) Navigator.pop(context);
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text(SettingsCopy.keyDialogTitle),
-    content: TextField(
-      key: SettingsScreen.keyFieldKey,
-      controller: _controller,
-      obscureText: true,
-      autocorrect: false,
-      enableSuggestions: false,
-      decoration: InputDecoration(
-        labelText: SettingsCopy.keyField,
-        errorText: _error,
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_busy,
+    child: AlertDialog(
+      title: const Text(SettingsCopy.keyDialogTitle),
+      content: TextField(
+        key: SettingsScreen.keyFieldKey,
+        controller: _controller,
+        obscureText: true,
+        autocorrect: false,
+        enableSuggestions: false,
+        decoration: InputDecoration(
+          labelText: SettingsCopy.keyField,
+          errorText: _error,
+        ),
       ),
+      actions: [
+        TextButton(
+          onPressed: widget.hasKey && !_busy ? _remove : null,
+          child: const Text(SettingsCopy.removeKey),
+        ),
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.pop(context),
+          child: const Text(SettingsCopy.cancel),
+        ),
+        FilledButton(
+          onPressed: _busy ? null : _save,
+          child: const Text(SettingsCopy.save),
+        ),
+      ],
     ),
-    actions: [
-      TextButton(
-        onPressed: widget.hasKey && !_busy ? _remove : null,
-        child: const Text(SettingsCopy.removeKey),
-      ),
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text(SettingsCopy.cancel),
-      ),
-      FilledButton(
-        onPressed: _busy ? null : _save,
-        child: const Text(SettingsCopy.save),
-      ),
-    ],
   );
 }
