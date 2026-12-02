@@ -135,6 +135,7 @@ Part 13 (B69 Confirm value shows not-found for a deleted watch, cached missing s
 Part 14 (shared first-value timeout helper: firstValue within 15 s cancels the source, boundFirst pause/resume, used by views and background runners, board checks() read limited to 15 s inside the 60 s target limit) on feature/hardening-13; no user-visible change intended.
 Part 15 (B70 short title keeps a comma between digits, runDaily continues when pruneAlertKeys throws, AlertCenter dedupe comment) on feature/hardening-14; known limits: pruneAlertKeys has no timeout, a failing prune is not reported, spring-forward night quiet hours ending 2:MM deliver at 3:MM (not filed), a cross-isolate duplicate may sound twice.
 Part 16 (runDaily bounds pruneAlertKeys to 5 s, sets RunReport.pruneFailed on a throw or timeout and goes on; the prune re-reads each key before removing it so a refreshed key survives) on feature/hardening-15; known limits: nothing reads pruneFailed yet (background_dispatcher ignores the report), a timed-out prune is not cancelled.
+Part 17 (B71: Watch details re-reads the deal score inputs for each new check, so the open Why text matches a fresh open and the alert) on feature/hardening-16.
 Performance budgets measured and documented (docs/performance/BUDGETS.md, feature/perf-budgets); device numbers owner (H15).
 Part 5 (B54-B56: "2k" target, space-grouped thousands, Ticketmaster price-range bounds; deep linking off) done on feature/hardening-5. B57 ("tickets under 1 500 2 tickets" gave target 1.0, now no target) fixed on feature/hardening-6.
 
@@ -147,4 +148,3 @@ release APK built by the release workflow with size noted; submission checklist 
 docs/course/REQUIREMENTS.md fully ticked except owner items.
 Note: part 1 (README, AGENTS Run and test, DEMO_STEPS, REQUIREMENTS ticks with evidence, CHANGELOG) done on feature/release in S06; left: release APK by the release workflow with size, R8/minify, final checklist after T12.
 Part 2 (docs after T12a, B53 and the T14 part 4 wipe) done on feature/release-docs-2. Left: the release APK built by the release workflow with its size noted; R8/minify (needs an Android build, owner or CI); the final checklist and the live-console demo step after T12b.
-Part 17 (B71, docs on feature/hardening-16): Watch details re-reads the deal score inputs for each new check, so the open Why text matches a fresh open. See docs/features/T14.md Part 17.
