@@ -22,6 +22,15 @@ abstract final class FirestoreMappers {
 
   static DateTime? time(Object? raw) => raw is Timestamp ? raw.toDate() : null;
 
+  /// A key that is present but null is a server timestamp the server has not
+  /// confirmed yet (writers never store explicit nulls): read it as [now]. An
+  /// absent key stays null.
+  static DateTime? _timeOrPending(
+    Map<String, Object?> d,
+    String key,
+    DateTime now,
+  ) => d.containsKey(key) ? (time(d[key]) ?? now) : null;
+
   static double? number(Object? raw) =>
       raw is num && raw.isFinite ? raw.toDouble() : null;
 
@@ -105,10 +114,10 @@ abstract final class FirestoreMappers {
       condition: conditionFromMap(d['condition'], type),
       status: _enum(WatchStatus.values, d['status'], WatchStatus.active),
       createdAt: time(d['createdAt']) ?? now,
-      lastCheckedAt: time(d['lastCheckedAt']),
+      lastCheckedAt: _timeOrPending(d, 'lastCheckedAt', now),
       lastValue: number(d['lastValue']),
       lastInStock: d['lastInStock'] is bool ? d['lastInStock']! as bool : null,
-      lastChangedAt: time(d['lastChangedAt']),
+      lastChangedAt: _timeOrPending(d, 'lastChangedAt', now),
       statusBeforePause: before == null
           ? null
           : _enum(WatchStatus.values, before, WatchStatus.active),

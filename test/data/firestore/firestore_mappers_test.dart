@@ -85,6 +85,27 @@ void main() {
       expect(w.lastChangedAt!.toUtc(), now);
     });
 
+    test(
+      'B66 pending lastCheckedAt/lastChangedAt read as now, absent stay null',
+      () {
+        final pending = FirestoreMappers.watchFromMap('w', {
+          'type': 'page',
+          'title': 't',
+          'createdAt': null,
+          'lastCheckedAt': null,
+          'lastChangedAt': null,
+        }, now);
+        expect(pending.lastCheckedAt, now);
+        expect(pending.lastChangedAt, now);
+        final absent = FirestoreMappers.watchFromMap('w', {
+          'type': 'page',
+          'title': 't',
+        }, now);
+        expect(absent.lastCheckedAt, isNull);
+        expect(absent.lastChangedAt, isNull);
+      },
+    );
+
     test('nulls stay null and a pending createdAt becomes now', () {
       final w = FirestoreMappers.watchFromMap('w', {
         'type': 'stock',
