@@ -15,6 +15,7 @@ import '../../../domain/title_rules.dart';
 import '../../core/check_providers.dart';
 import '../../core/watch_presentation.dart';
 import '../../core/common_copy.dart';
+import '../../new_watch/new_watch_copy.dart';
 import '../check_copy.dart';
 
 /// The chart window (SPEC 4.3): checks with checkedAt >= now - 60 days.
@@ -278,7 +279,9 @@ class WatchDetailsViewModel extends Notifier<WatchDetailsState> {
     required String title,
     required ConditionKind kind,
     double? threshold,
-  }) {
+  }) async {
+    // The view checks too, but the command never trusts it.
+    if (TitleRules.problem(title) != null) return NewWatchCopy.titleLength;
     final current = state.watch;
     final condition = Condition(
       kind: kind,

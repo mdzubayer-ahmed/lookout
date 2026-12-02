@@ -242,6 +242,24 @@ void main() {
     expect(state.title, 'Sony headphones');
   });
 
+  test('edit rejects an invalid title itself and stores nothing', () async {
+    await load(SampleData.sonyId);
+    final vm = container.read(
+      watchDetailsViewModelProvider(SampleData.sonyId).notifier,
+    );
+    for (final bad in ['   ', 'a' * 81, List.filled(81, 'b').join(' ')]) {
+      expect(
+        await vm.edit(title: bad, kind: ConditionKind.goodDeal),
+        isNotNull,
+      );
+    }
+    await Future<void>.delayed(Duration.zero);
+    expect(
+      container.read(watchDetailsViewModelProvider(SampleData.sonyId)).title,
+      isNot(startsWith('aaaa')),
+    );
+  });
+
   test('a failing repository is the error state', () async {
     fakes.watches.failing = true;
     container.listen(

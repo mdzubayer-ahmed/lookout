@@ -8,11 +8,13 @@ enum TitleProblem { empty, tooLong }
 
 /// One title rule for New watch, the model's title and the Edit sheet
 /// (SPEC 4.7). It is checked on the STORED (normalized) title: 1-80
-/// user-perceived characters, and at most [maxUnits] UTF-16 code units to
-/// match firestore.rules cleanText(title, 320).
+/// user-perceived characters, and at most [maxRunes] Unicode code points to
+/// match firestore.rules cleanText(title, 320) (rules `size()` counts code
+/// points). The rune cap matters because a grapheme cluster can hold many
+/// code points (e.g. a run of conjoining Hangul jamo is one grapheme).
 abstract final class TitleRules {
   static const maxChars = 80;
-  static const maxUnits = 320;
+  static const maxRunes = 320;
 
   /// The title as it is stored.
   static String normalize(String text) => IntentParser.normalize(text);
@@ -23,7 +25,7 @@ abstract final class TitleRules {
     if (stored.isEmpty || stored.runes.every(RuleText.isMark)) {
       return TitleProblem.empty;
     }
-    if (stored.characters.length > maxChars || stored.length > maxUnits) {
+    if (stored.characters.length > maxChars || stored.runes.length > maxRunes) {
       return TitleProblem.tooLong;
     }
     return null;
