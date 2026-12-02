@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T14: Performance budgets measured and documented: the intent parser is far under its 5 ms budget; the on-device model is slower than its 1.5 s target on the x86_64 emulator, and phone numbers are left for the owner (no screen changes).
 - T14: A request with an ambiguous space-grouped number, such as "tickets under 1 500 2 tickets", now gives no target instead of 1.0 (B57).
 - T14: Hardening part 5: "under 2k" sets 2000, prices written like "1 500" are read as one number, Ticketmaster price ranges outside 0 to 100000 are ignored, and links from outside the app no longer drive navigation.
 - T16: Release docs part 2: README, architecture map, demo steps and the course checklist now match main after the Firebase repositories (no screen changes).
