@@ -126,7 +126,7 @@ class WatchCheckRunner {
     });
     try {
       await alerts.pruneAlertKeys(started.subtract(const Duration(days: 30)));
-    } catch (_) {
+    } on Object {
       // Housekeeping only: a failed prune must not skip today's checks.
     }
     for (final watch in all) {

@@ -123,7 +123,9 @@ void main() {
   setUp(() => now = DateTime.utc(2026, 11, 29, 17, 0));
 
   test('a failing alert-key prune does not skip the checks', () async {
-    final r = build([w('due', last: now.subtract(const Duration(hours: 20)))]);
+    // build() sets up the shared fakes; the runner under test uses its own
+    // AlertCenter whose settings throw on prune.
+    build([w('due', last: now.subtract(const Duration(hours: 20)))]);
     final throwing = WatchCheckRunner(
       watches: watches,
       checks: checks,
@@ -135,7 +137,6 @@ void main() {
       ),
       clock: () => now,
     );
-    expect(r, isNotNull);
     final report = await throwing.runDaily();
     expect(source.readIds, ['due']);
     expect(report.saved, 1);
