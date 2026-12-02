@@ -13,6 +13,7 @@ import 'package:lookout/domain/short_title.dart';
 final _now = DateTime.utc(2026, 12, 2, 12);
 
 void main() {
+  shortTitleEdgeCases();
   // BUG: B70. shortTitle (lib/domain/short_title.dart:13-14) cuts the title
   // at the first comma, including a thousands separator inside a number.
   // A watch titled "LEGO Titanic 9,090 pieces" (any title the user types on
@@ -102,5 +103,15 @@ void main() {
       alert.reason,
       'LEGO Titanic 9,090 pieces is at or below \$600. Seen by 2 members.',
     );
+  });
+}
+
+void shortTitleEdgeCases() {
+  test('B70 edge cases for commas in short titles', () {
+    expect(shortTitle('Milk 1,5 L'), 'Milk 1,5 L');
+    expect(shortTitle('Item,'), 'Item');
+    expect(shortTitle('Item 9, red'), 'Item 9');
+    expect(shortTitle(',Item'), ',Item');
+    expect(shortTitle('1,000,000 views, today'), '1,000,000 views');
   });
 }
