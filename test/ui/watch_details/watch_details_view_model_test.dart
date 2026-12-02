@@ -4,6 +4,7 @@ import 'package:lookout/data/repositories/sample_data.dart';
 import 'package:lookout/domain/models/enums.dart';
 import 'package:lookout/ui/core/watch_presentation.dart';
 import 'package:lookout/ui/core/check_providers.dart';
+import 'package:lookout/ui/new_watch/new_watch_copy.dart';
 import 'package:lookout/ui/watch_details/view_models/watch_details_view_model.dart';
 
 import '../../helpers/watch_fakes.dart';
@@ -261,6 +262,102 @@ void main() {
       container.read(watchDetailsViewModelProvider(SampleData.sonyId)).title,
       before,
     );
+  });
+
+  // BUG: B68 - edit() checks the title itself but stores any threshold:
+  // NaN, 0, negative, huge, or none for belowTarget (SPEC 4.7). A NaN target
+  // then throws in formatShortPrice when the chart label is built.
+  test('edit rejects an invalid target itself and stores nothing', () async {
+    await load(SampleData.sonyId);
+    final vm = container.read(
+      watchDetailsViewModelProvider(SampleData.sonyId).notifier,
+    );
+    final before = container
+        .read(watchDetailsViewModelProvider(SampleData.sonyId))
+        .watch!
+        .condition;
+    for (final bad in <double?>[
+      null,
+      double.nan,
+      double.infinity,
+      0,
+      0.004,
+      -5,
+      100000,
+      1e12,
+      1e307,
+    ]) {
+      expect(
+        await vm.edit(
+          title: 'Sony headphones',
+          kind: ConditionKind.belowTarget,
+          threshold: bad,
+        ),
+        NewWatchCopy.targetRange,
+        reason: '$bad',
+      );
+    }
+    await Future<void>.delayed(Duration.zero);
+    expect(
+      container
+          .read(watchDetailsViewModelProvider(SampleData.sonyId))
+          .watch!
+          .condition,
+      before,
+    );
+  });
+
+  test('edit rejects an alert kind the type does not allow', () async {
+    await load(SampleData.sonyId);
+    final vm = container.read(
+      watchDetailsViewModelProvider(SampleData.sonyId).notifier,
+    );
+    final before = container
+        .read(watchDetailsViewModelProvider(SampleData.sonyId))
+        .watch!
+        .condition;
+    expect(
+      await vm.edit(title: 'Sony headphones', kind: ConditionKind.backInStock),
+      WatchCopy.alertNotAllowed,
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(
+      container
+          .read(watchDetailsViewModelProvider(SampleData.sonyId))
+          .watch!
+          .condition,
+      before,
+    );
+  });
+
+  test('edit stores the threshold rounded to cents', () async {
+    await load(SampleData.sonyId);
+    final vm = container.read(
+      watchDetailsViewModelProvider(SampleData.sonyId).notifier,
+    );
+    expect(
+      await vm.edit(
+        title: 'Sony headphones',
+        kind: ConditionKind.belowTarget,
+        threshold: 119.994,
+      ),
+      isNull,
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(
+      container
+          .read(watchDetailsViewModelProvider(SampleData.sonyId))
+          .watch!
+          .condition
+          .threshold,
+      119.99,
+    );
+  });
+
+  test('parseTarget rejects huge values without throwing', () {
+    expect(WatchEditRules.parseTarget('1e307'), isNull);
+    expect(WatchEditRules.parseTarget('100000'), isNull);
+    expect(WatchEditRules.parseTarget('12.345'), 12.35);
   });
 
   test('a failing repository is the error state', () async {

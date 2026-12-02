@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T14: Hardening part 12: a double tap on Save or Remove key in the Ticketmaster key dialog no longer closes Settings, and Edit refuses a target out of range or an alert the watch type does not allow.
 - T14: Hardening part 11: a very long pre-filled link is cut without splitting an emoji or other surrogate pair (B65), and a new page watch no longer briefly shows "never checked" or "No change" while its first check is syncing (B66).
 - T14: Hardening part 10: a very long link with accented characters is now refused up front as too long instead of failing at save, and member-name keys are capped at 120 units like the Firebase rules (B63, B64).
 - T14: Board details now say "seen by 1 member today" (not "1 members"), and a member can open a board they are already on by entering its code with a blank name (B60, B61).

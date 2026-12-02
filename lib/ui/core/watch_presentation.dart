@@ -5,6 +5,7 @@ import '../../domain/models/watch.dart';
 /// User-facing text for screens 2 and 5, word for word from SPEC.md.
 abstract final class WatchCopy {
   static const watchesTitle = 'Watches';
+  static const alertNotAllowed = 'Pick an alert that fits this watch.';
   static const filterAll = 'All';
   static const filterDeals = 'Deals';
   static const filterNeedsAttention = 'Needs attention';

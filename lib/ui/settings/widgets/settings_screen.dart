@@ -266,52 +266,64 @@ class _KeyDialogState extends State<_KeyDialog> {
     super.dispose();
   }
 
-  Future<void> _save() async {
-    final error = await widget.vm.saveKey(_controller.text);
-    if (!mounted) return;
-    if (error != null) {
-      setState(() => _error = error);
-      return;
-    }
-    _controller.clear();
-    Navigator.pop(context);
-  }
+  /// True while a save or remove runs: a second tap would run it again and
+  /// pop twice, closing Settings too (B67).
+  bool _busy = false;
 
-  Future<void> _remove() async {
-    final error = await widget.vm.removeKey();
+  Future<void> _save() => _once(() => widget.vm.saveKey(_controller.text));
+
+  Future<void> _remove() => _once(widget.vm.removeKey);
+
+  Future<void> _once(Future<String?> Function() action) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final String? error;
+    try {
+      error = await action();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
     if (!mounted) return;
     if (error != null) {
       setState(() => _error = error);
       return;
     }
     _controller.clear();
-    Navigator.pop(context);
+    // The dialog stays mounted while it animates out: only pop it while it
+    // is still the top route, never Settings underneath (B67).
+    if (ModalRoute.of(context)?.isCurrent == true) Navigator.pop(context);
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text(SettingsCopy.keyDialogTitle),
-    content: TextField(
-      key: SettingsScreen.keyFieldKey,
-      controller: _controller,
-      obscureText: true,
-      autocorrect: false,
-      enableSuggestions: false,
-      decoration: InputDecoration(
-        labelText: SettingsCopy.keyField,
-        errorText: _error,
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_busy,
+    child: AlertDialog(
+      title: const Text(SettingsCopy.keyDialogTitle),
+      content: TextField(
+        key: SettingsScreen.keyFieldKey,
+        controller: _controller,
+        obscureText: true,
+        autocorrect: false,
+        enableSuggestions: false,
+        decoration: InputDecoration(
+          labelText: SettingsCopy.keyField,
+          errorText: _error,
+        ),
       ),
+      actions: [
+        TextButton(
+          onPressed: widget.hasKey && !_busy ? _remove : null,
+          child: const Text(SettingsCopy.removeKey),
+        ),
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.pop(context),
+          child: const Text(SettingsCopy.cancel),
+        ),
+        FilledButton(
+          onPressed: _busy ? null : _save,
+          child: const Text(SettingsCopy.save),
+        ),
+      ],
     ),
-    actions: [
-      TextButton(
-        onPressed: widget.hasKey ? _remove : null,
-        child: const Text(SettingsCopy.removeKey),
-      ),
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text(SettingsCopy.cancel),
-      ),
-      FilledButton(onPressed: _save, child: const Text(SettingsCopy.save)),
-    ],
   );
 }
