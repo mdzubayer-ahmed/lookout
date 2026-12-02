@@ -4,9 +4,14 @@ import 'package:workmanager/workmanager.dart';
 import '../repositories/auth_repository.dart';
 import '../repositories/check_runner_providers.dart';
 import '../repositories/fake_auth_repository.dart';
+import '../repositories/firebase_auth_repository.dart';
 import '../repositories/notification_repository.dart';
 import '../repositories/prefs_settings_repository.dart';
 import '../repositories/repository_providers.dart';
+import '../repositories/settings_repository.dart';
+import 'app_config.dart';
+import 'auth_service.dart';
+import 'firebase_bootstrap.dart';
 import 'notification_service.dart';
 
 /// Runs in a fresh isolate when WorkManager fires. It must not import
@@ -41,21 +46,69 @@ Future<bool> runDailyTask(
   return true;
 }
 
-/// A fresh container with the real phone-local services. Watches and checks
-/// are still the in-memory fakes until the Firebase slice (T12), so the
-/// signed-in fake user is mirrored here to give the run something to check.
-Future<ProviderContainer> buildBackgroundContainer() async {
-  final settings = PrefsSettingsRepository();
-  final notifications = LocalNotificationRepository(
-    service: LocalNotificationService(),
-    settings: settings,
-  );
-  await notifications.init();
-  // Fake until the Firebase slice (BACKLOG T12) gives the background isolate the real signed-in user.
-  final AuthRepository auth = FakeAuthRepository(signedInEmail: 'ana@mun.ca');
+// Firestore is deliberately not terminated after a run: on Android FlutterFire
+// shares one Firestore instance per process across engines and WorkManager
+// runs in the app's process, so terminate() would cut the open app's live
+// listeners. `container.dispose()` cancels this run's own listeners.
+
+/// The signed-in user (or none) and the Firebase services the run uses.
+typedef BackgroundSession = ({AuthRepository auth, FirebaseHandles? firebase});
+
+/// A signed-out phone: the run is skipped (no repository is ever read).
+class BackgroundSignedOut implements Exception {
+  const BackgroundSignedOut();
+
+  @override
+  String toString() => 'BackgroundSignedOut';
+}
+
+/// The fake backend mirrors the signed-in fake user; the Firebase backends
+/// start Firebase in this isolate and wait for the saved user to be restored.
+Future<BackgroundSession> startBackgroundSession(AppConfig config) async {
+  if (!config.usesFirebase) {
+    return (
+      auth: FakeAuthRepository(signedInEmail: 'ana@mun.ca'),
+      firebase: null,
+    );
+  }
+  final handles = await bootstrapFirebase(config);
+  final auth = FirebaseAuthRepository(FirebaseAuthService(handles!.auth));
+  await auth.authStateChanges().first.timeout(const Duration(seconds: 10));
+  return (auth: auth, firebase: handles);
+}
+
+/// A fresh container with the real phone-local services. Throws
+/// [BackgroundSignedOut] (before anything else is started) when nobody is
+/// signed in, so a signed-out run does nothing.
+Future<ProviderContainer> buildBackgroundContainer({
+  AppConfig? config,
+  Future<BackgroundSession> Function(AppConfig config) session =
+      startBackgroundSession,
+  Future<NotificationRepository> Function(SettingsRepository settings)?
+  makeNotifications,
+  SettingsRepository Function()? makeSettings,
+}) async {
+  final cfg = config ?? AppConfig.fromEnvironment();
+  final started = await session(cfg);
+  if (started.auth.currentUser == null) throw const BackgroundSignedOut();
+  final settings = makeSettings?.call() ?? PrefsSettingsRepository();
+  final NotificationRepository notifications;
+  if (makeNotifications != null) {
+    notifications = await makeNotifications(settings);
+  } else {
+    final local = LocalNotificationRepository(
+      service: LocalNotificationService(),
+      settings: settings,
+    );
+    await local.init();
+    notifications = local;
+  }
   return ProviderContainer(
     overrides: [
-      authRepositoryProvider.overrideWithValue(auth),
+      appConfigProvider.overrideWithValue(cfg),
+      if (started.firebase != null)
+        firebaseHandlesProvider.overrideWithValue(started.firebase!),
+      authRepositoryProvider.overrideWithValue(started.auth),
       settingsRepositoryProvider.overrideWithValue(settings),
       notificationRepositoryProvider.overrideWithValue(notifications),
     ],

@@ -24,8 +24,9 @@ Ticketmaster key and the downloaded model stay on the phone.
 - Boards: create a board or join one with a code, share the code, see targets and members; the owner adds and removes targets and members; members add their own daily check, and a board alert needs two different members.
 - Settings: quiet hours, repeat-alert interval, model download (Wi-Fi only switch), Ticketmaster key (stored securely), account and sign out.
 - Hardening: app data is excluded from backup and cleartext traffic is blocked (Android config plus https-only checks in the fetch, download and Ticketmaster code; [docs/features/T14.md](docs/features/T14.md)).
+- Firebase repositories (Auth, Firestore) behind a build switch; the default stays on-phone sample data ([docs/features/T12a.md](docs/features/T12a.md)).
 
-Not on main yet: the Firebase backend (Authentication, Firestore). `firestore.rules` and its emulator tests are on main.
+The live Firebase backend is off by default until the rules are deployed (T12b). `firestore.rules` and its emulator tests are on main.
 
 Emulator steps for every feature: [docs/demo/DEMO_STEPS.md](docs/demo/DEMO_STEPS.md). Changes: [CHANGELOG.md](CHANGELOG.md).
 
@@ -35,6 +36,15 @@ Needs Flutter and an Android emulator or phone (Pixel 9a emulator `emulator-5554
 flutter pub get
 flutter run -d emulator-5554     # see `flutter devices` for your device id
 ```
+Backends, chosen with `--dart-define=LOOKOUT_BACKEND=<value>`:
+- `fake` (default): in-memory sample data, no network.
+- `emulator`: the local Firebase emulators. Start them first with
+  `firebase emulators:start --only firestore,auth --project demo-lookout`, then
+  `flutter run -d emulator-5554 --dart-define=LOOKOUT_BACKEND=emulator` (debug builds only; host
+  `--dart-define=LOOKOUT_EMULATOR_HOST=...`, default `10.0.2.2`).
+- `firebase`: the real project (not enabled by default; see the T12a feature doc).
+
+`--dart-define=LOOKOUT_LIVE_SOURCES=true` lets the daily check read real pages.
 
 ## Test
 ```

@@ -132,6 +132,8 @@ class BoardCheckRunner {
       case ValueLost(:final reason):
         return reason.isTransient ? _Result.failed : _Result.lost;
       case ValueRead(:final value, :final inStock):
+        // D9: no value is only allowed when out of stock.
+        if (value == null && inStock == true) return _Result.lost;
         try {
           await boards.addMyCheck(
             boardId,

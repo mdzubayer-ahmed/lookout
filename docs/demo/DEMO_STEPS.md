@@ -90,3 +90,15 @@ The full procedure, with adb commands for the background run, is in [T09-emulato
 1. `flutter test`. Expected: "All tests passed!".
 2. `firebase emulators:exec --only firestore --project demo-lookout "npm --prefix test/rules test"` (run `npm --prefix test/rules ci` once first). Expected: all rules tests passing, including denied requests.
 3. Firebase console data changing while the app runs: **pending** (needs the live Firebase backend, T12b; not on main).
+
+## 12. Firebase repositories (T12a)
+Default (fake backend):
+1. `flutter run -d emulator-5554`. Expected: the app starts as before; sign in shows the sample watches and boards.
+
+Emulator backend (needs Node, Java and the Firebase CLI):
+1. In a terminal: `firebase emulators:start --only firestore,auth --project demo-lookout`. Wait for "All emulators ready".
+2. In another terminal: `flutter run -d emulator-5554 --dart-define=LOOKOUT_BACKEND=emulator` (debug build).
+3. Sign in screen: create an account with any email and a password of 6+ characters. Expected: the Watches tab opens empty.
+4. New watch: create a watch. Expected: it appears in Watches. Stop the app and run it again with the same command. Expected: no Sign in flash, the watch is still there.
+5. Settings: sign out, create a second account. Expected: Watches and Boards are empty.
+6. Wrong password on sign in. Expected: "Wrong email or password.", no Firebase text.

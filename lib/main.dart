@@ -7,12 +7,23 @@ import 'app.dart';
 import 'data/repositories/check_runner_providers.dart';
 import 'data/repositories/notification_repository.dart';
 import 'data/repositories/prefs_settings_repository.dart';
+import 'data/repositories/repository_providers.dart';
+import 'data/services/app_config.dart';
 import 'data/services/background_dispatcher.dart';
 import 'data/services/background_service.dart';
+import 'data/services/firebase_bootstrap.dart';
 import 'data/services/notification_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final config = AppConfig.fromEnvironment();
+  final FirebaseHandles? firebase;
+  try {
+    firebase = await bootstrapFirebase(config);
+  } on BootstrapException catch (e) {
+    runApp(StartupErrorApp(message: e.message));
+    return;
+  }
   final settings = PrefsSettingsRepository();
   final notifications = LocalNotificationRepository(
     service: LocalNotificationService(),
@@ -21,6 +32,9 @@ Future<void> main() async {
   runApp(
     ProviderScope(
       overrides: [
+        appConfigProvider.overrideWithValue(config),
+        if (firebase != null)
+          firebaseHandlesProvider.overrideWithValue(firebase),
         settingsRepositoryProvider.overrideWithValue(settings),
         notificationRepositoryProvider.overrideWithValue(notifications),
       ],
