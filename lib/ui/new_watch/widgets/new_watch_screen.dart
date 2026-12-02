@@ -512,7 +512,7 @@ class _EditFields extends StatelessWidget {
         ),
         gap,
         TextFormField(
-          key: ValueKey('link-$rev'),
+          key: ValueKey('link-$rev-${state.linkRevision}'),
           initialValue: card.link ?? '',
           keyboardType: TextInputType.url,
           autocorrect: false,

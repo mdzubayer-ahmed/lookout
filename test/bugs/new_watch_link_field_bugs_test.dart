@@ -68,7 +68,7 @@ void main() {
   });
 
   test(
-    'B73 while editing, a Link field change rebuilds the card fields',
+    'B73 while editing, a Link field change rebuilds only the card link field',
     () async {
       final c = make();
       vm(c)
@@ -77,11 +77,13 @@ void main() {
       await vm(c).create();
       vm(c).edit();
       final before = read(c).revision;
+      final linkBefore = read(c).linkRevision;
       vm(c).setLink(_xm5);
       expect(read(c).card.link, _xm5);
-      // The card's link field is keyed by revision: a new revision shows the
-      // new link instead of the stale initial value.
-      expect(read(c).revision, greaterThan(before));
+      // Only the card's link field is rebuilt (linkRevision); the whole-card
+      // revision stays, so the title, target and type fields keep their text.
+      expect(read(c).linkRevision, greaterThan(linkBefore));
+      expect(read(c).revision, before);
     },
   );
 
