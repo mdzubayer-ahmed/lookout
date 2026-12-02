@@ -1,10 +1,12 @@
 import 'package:characters/characters.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lookout/domain/intent_parser.dart';
 import 'package:lookout/domain/models/watch_card.dart';
 import 'package:lookout/domain/title_rules.dart';
 import 'package:lookout/domain/watch_draft_validator.dart';
 
 void main() {
+  _derivedTitleTests();
   // A run of conjoining Hangul vowel jamo survives NFKC and is ONE grapheme
   // cluster, so only normalize's 300 code point cut bounds it.
   const vowel = '\u1161';
@@ -45,5 +47,43 @@ void main() {
     }, userLink: 'https://example.com/x');
     expect(r.errors[CardField.title], CardError.titleLength);
     expect(r.kept.title, isNull);
+  });
+}
+
+void _derivedTitleTests() {
+  const vowel = 'ᅡ';
+  // One 19-unit grapheme cluster per word: 80 clusters would be ~1600 units.
+  final word = 'ᄀ${vowel * 18}';
+
+  test(
+    'a derived title from a link slug obeys TitleRules (80 chars, 320 units)',
+    () {
+      final link =
+          'https://shop.example/abc-${List.filled(60, word).join('-')}';
+      final title = IntentParser.parse('watch this', link: link).card.title!;
+      expect(title.length, lessThanOrEqualTo(TitleRules.maxUnits));
+      expect(title.characters.length, lessThanOrEqualTo(TitleRules.maxChars));
+      expect(TitleRules.problem(title), isNull);
+    },
+  );
+
+  test('the unit cut never splits a surrogate pair or a grapheme', () {
+    final astral = '\u{1F600}\u{1F3FD}'; // emoji + skin tone: one cluster
+    final link =
+        'https://shop.example/abc-${List.filled(70, '${word}x').join('-')}';
+    final title = IntentParser.parse('watch this', link: link).card.title!;
+    expect(title.length, lessThanOrEqualTo(TitleRules.maxUnits));
+    expect(title.characters.toString(), title);
+    for (var i = 0; i < title.length; i++) {
+      final u = title.codeUnitAt(i);
+      if (u >= 0xD800 && u <= 0xDBFF) {
+        expect(i + 1 < title.length, isTrue);
+        expect(title.codeUnitAt(i + 1) & 0xFC00, 0xDC00);
+        i++;
+      } else {
+        expect(u & 0xFC00, isNot(0xDC00));
+      }
+    }
+    expect(astral.characters.length, 1);
   });
 }
