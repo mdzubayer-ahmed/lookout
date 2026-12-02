@@ -177,7 +177,11 @@ class BoardsViewModel extends Notifier<BoardsState> {
 
   Future<String?> _boardIdIfMember(String normalCode) async {
     try {
-      final mine = await ref.read(boardRepositoryProvider).myBoards().first;
+      final mine = await ref
+          .read(boardRepositoryProvider)
+          .myBoards()
+          .first
+          .timeout(const Duration(seconds: 15));
       for (final b in mine) {
         if (JoinCode.normalize(b.joinCode) == normalCode) return b.id;
       }
