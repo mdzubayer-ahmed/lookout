@@ -69,6 +69,10 @@ void main() {
   test('B57 ambiguous space-grouped digits give no target', () {
     expectNoTarget('tickets under 1 500 2 tickets');
     expectNoTarget('tickets under 1 500 2');
+    // NBSP as the group separator.
+    expectNoTarget('tickets under 1 500 2 tickets');
+    // Currency symbol before the ambiguous group.
+    expectNoTarget('tickets under \$1 500 2 tickets');
     expectTarget('tickets under 1 500 \$', 1500);
     expectTarget('tickets under 15 2 tickets', 15);
   });
