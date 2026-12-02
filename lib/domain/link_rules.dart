@@ -54,6 +54,9 @@ abstract final class LinkRules {
       return 'invalid';
     }
     if (uri.hasPort && (uri.port < 1 || uri.port > 65535)) return 'invalid';
+    // The stored form percent-encodes some characters and must fit the rules'
+    // validUrl limit (size() <= 2048).
+    if (uri.toString().length > maxLength) return 'length';
     return null;
   }
 

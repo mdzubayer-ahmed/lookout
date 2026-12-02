@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T14: Hardening part 10: a very long link with accented characters is now refused up front as too long instead of failing at save, and member-name keys are capped at 120 units like the Firebase rules (B63, B64).
 - T14: Board details now say "seen by 1 member today" (not "1 members"), and a member can open a board they are already on by entering its code with a blank name (B60, B61).
 - T14: Signing out (or losing the session) now cancels held and shown alerts so the next account cannot see them (B59), and quiet hours that end on the daylight-saving fall-back night always end after now (B58).
 - T14: Performance budgets measured and documented: the intent parser is far under its 5 ms budget; the on-device model is slower than its 1.5 s target on the x86_64 emulator, and phone numbers are left for the owner (no screen changes).

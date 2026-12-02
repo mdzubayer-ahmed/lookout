@@ -128,6 +128,7 @@ Note: part 1 (S04 items 1-6 + T08 security lows) done on feature/hardening (PR p
 Part 3 (S06 bug-hunt B48-B52: off-sale alerts, repeat window, title and target rules) on feature/hardening-3.
 Part 8 (B59 sign-out notice cleanup, B58 DST quiet hours) on feature/hardening-7.
 Part 9 (B60 member plural, B61 re-join by code with a blank name) on feature/hardening-8; B62 (daily-task backoff) not done, by design: runDailyTask always returns true (by design, see background_dispatcher.dart).
+Part 10 (B63 stored link length vs rules 2048, B64 member-name key cap 120) on feature/hardening-9; open LOW: _clampLink can split a surrogate pair (harmless).
 Performance budgets measured and documented (docs/performance/BUDGETS.md, feature/perf-budgets); device numbers owner (H15).
 Part 5 (B54-B56: "2k" target, space-grouped thousands, Ticketmaster price-range bounds; deep linking off) done on feature/hardening-5. B57 ("tickets under 1 500 2 tickets" gave target 1.0, now no target) fixed on feature/hardening-6.
 

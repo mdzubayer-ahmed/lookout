@@ -75,11 +75,11 @@ class DisplayName {
   }
 
   /// Whether [key] can be a Firestore document id that the rules accept: not
-  /// empty, at most 120 characters (code points), no slash, not `.` or `..`,
+  /// empty, at most 120 UTF-16 units (the rules' size()), no slash, not `.` or `..`,
   /// not of the reserved form `__x__`.
   static bool isValidKey(String key) =>
       key.isNotEmpty &&
-      key.runes.length <= 120 &&
+      key.length <= 120 &&
       !key.contains('/') &&
       key != '.' &&
       key != '..' &&
