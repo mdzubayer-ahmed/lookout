@@ -33,6 +33,29 @@ class NoticeCleaner {
     }
   }
 
+  /// Call right before signing out: marks the cancel as owed, so if the
+  /// process dies between the sign-out and the cancel, the next start (or the
+  /// background run, which sees no user) still cancels. Returns the undo to
+  /// call when the sign-out fails (the user stays signed in and keeps their
+  /// held alerts); it leaves a mark that was already owed. Never throws.
+  Future<Future<void> Function()> beginSignOut() async {
+    var wasOwed = false;
+    try {
+      wasOwed = await flag.isSet();
+      await flag.set();
+    } on Object {
+      // Best effort; the cancel after sign-out still runs.
+    }
+    return () async {
+      if (wasOwed) return;
+      try {
+        await flag.clear();
+      } on Object {
+        // A stale mark only costs one extra cancel at the next start.
+      }
+    };
+  }
+
   /// At start: finishes an owed cancel. Never throws.
   Future<void> retryPending() async {
     try {
