@@ -183,7 +183,9 @@ class SettingsViewModel extends Notifier<SettingsState> {
     try {
       await ref.read(authRepositoryProvider).signOut();
     } on AuthFailure {
-      await undo();
+      // The native sign-out may have succeeded although signOut() threw; then
+      // the cancel stays owed.
+      if (ref.read(authRepositoryProvider).currentUser != null) await undo();
       return CommonCopy.noConnection;
     }
     await cleaner.cancel();

@@ -39,9 +39,15 @@ class NoticeCleaner {
   /// call when the sign-out fails (the user stays signed in and keeps their
   /// held alerts); it leaves a mark that was already owed. Never throws.
   Future<Future<void> Function()> beginSignOut() async {
-    var wasOwed = false;
+    // If the flag cannot be read, assume it may be owed: the undo must never
+    // clear a mark that might be owed.
+    var wasOwed = true;
     try {
       wasOwed = await flag.isSet();
+    } on Object {
+      // Keep the assumption.
+    }
+    try {
       await flag.set();
     } on Object {
       // Best effort; the cancel after sign-out still runs.

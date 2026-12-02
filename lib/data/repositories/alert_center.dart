@@ -20,8 +20,9 @@ final class Deferred extends AlertDelivery {
   final DateTime atUtc;
 }
 
-/// Not shown: inside the repeat window, already alerted, or notifications
-/// are off.
+/// Not shown: inside the repeat window, already alerted, notifications are
+/// off, or the account that owns this delivery is no longer signed in.
+/// Callers must not read it as "the user saw the notice".
 final class Suppressed extends AlertDelivery {
   const Suppressed();
 }

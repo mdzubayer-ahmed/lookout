@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lookout/data/repositories/ai_providers.dart';
+import 'package:lookout/data/repositories/auth_repository.dart';
 import 'package:lookout/data/repositories/check_runner_providers.dart';
 import 'package:lookout/data/repositories/fake_ai_repository.dart';
 import 'package:lookout/data/repositories/fake_auth_repository.dart';
@@ -66,6 +67,15 @@ class _Flag implements NoticeCancelFlag {
   Future<void> set() async => value = true;
   @override
   Future<void> clear() async => value = false;
+}
+
+class _SignsOutThenThrowsAuth extends FakeAuthRepository {
+  _SignsOutThenThrowsAuth() : super(signedInEmail: 'ana@mun.ca');
+  @override
+  Future<void> signOut() async {
+    await super.signOut();
+    throw const AuthFailure(AuthFailureKind.network);
+  }
 }
 
 class _HangingSignOutAuth extends FakeAuthRepository {
@@ -136,4 +146,56 @@ void sharedFlagTests() {
     await NoticeCleaner(notices, flag: flag).retryPending();
     expect(notices.scheduled, hasLength(1));
   });
+
+  test('a cancel already owed stays owed after a failed sign-out', () async {
+    final notices = FakeNotificationRepository();
+    _held(notices);
+    final flag = _Flag()..value = true;
+    final auth = FakeAuthRepository(signedInEmail: 'ana@mun.ca')
+      ..offline = true;
+    final c = _settingsContainer(notices, auth, flag);
+    c.listen(settingsViewModelProvider, (_, _) {});
+    await pumpEventQueue();
+
+    await c.read(settingsViewModelProvider.notifier).signOut();
+    expect(flag.value, isTrue);
+    await NoticeCleaner(notices, flag: flag).retryPending();
+    expect(notices.scheduled, isEmpty);
+    expect(flag.value, isFalse);
+  });
+
+  test(
+    'a sign-out that threw after succeeding keeps the cancel owed',
+    () async {
+      final notices = FakeNotificationRepository();
+      _held(notices);
+      final flag = _Flag();
+      final c = _settingsContainer(notices, _SignsOutThenThrowsAuth(), flag);
+      c.listen(settingsViewModelProvider, (_, _) {});
+      await pumpEventQueue();
+
+      await c.read(settingsViewModelProvider.notifier).signOut();
+      expect(
+        flag.value,
+        isTrue,
+        reason: 'signed out: the cancel is still owed',
+      );
+      await NoticeCleaner(notices, flag: flag).retryPending();
+      expect(notices.scheduled, isEmpty);
+    },
+  );
+
+  test('an unreadable flag is treated as owed; undo keeps the mark', () async {
+    final flag = _UnreadableFlag();
+    final cleaner = NoticeCleaner(FakeNotificationRepository(), flag: flag);
+    final undo = await cleaner.beginSignOut();
+    expect(flag.value, isTrue);
+    await undo();
+    expect(flag.value, isTrue);
+  });
+}
+
+class _UnreadableFlag extends _Flag {
+  @override
+  Future<bool> isSet() async => throw StateError('prefs down');
 }
