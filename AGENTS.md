@@ -104,6 +104,7 @@ run after the limit resets. Owner-only tasks (Firebase console, emulator demo, v
 - Emulator backend (T12a): `firebase emulators:start --only firestore,auth --project demo-lookout`, then `flutter run -d emulator-5554 --dart-define=LOOKOUT_BACKEND=emulator` (debug only; `LOOKOUT_EMULATOR_HOST` defaults to `10.0.2.2`). Default backend is `fake`.
 - Quality gate (what CI runs): `bash ops/scripts/gate.sh` (add `--rules` to also run the rules tests)
 - Unit and widget tests: `flutter test`
+- Performance budgets: `flutter test test/perf` (prints `PERF` median lines; part of the normal suite)
 - Rules tests: `npm --prefix test/rules ci` once, then
   `firebase emulators:exec --only firestore --project demo-lookout "npm --prefix test/rules test"`
   (cloud sessions without a global CLI: `npx --yes firebase-tools@13.29.1 emulators:exec ...`, see test/rules/README.md)
