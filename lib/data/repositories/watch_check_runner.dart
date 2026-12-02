@@ -66,7 +66,7 @@ class RunReport {
   /// The time budget ran out before every watch was looked at.
   final bool stoppedEarly;
 
-  /// The alert-key housekeeping threw. A flag only: no key names or content.
+  /// The alert-key housekeeping threw or timed out. A flag only: no key names or content.
   final bool pruneFailed;
 }
 
