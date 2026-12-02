@@ -102,6 +102,7 @@ abstract final class IntentParser {
       r'((?:\d{1,3}(?:[.,]\d{3}|[ ]\d{3}(?!\d)'
       '$_numEnd'
       r')+(?:[.,]\d{1,2})?(?!\d)'
+      r'|\d{1,3} \d{3} (?=\d)' // B57: ambiguous group, read as no target
       r'|\d{1,6}(?:[.,]\d{1,2})?(?!\d))'
       r'(?:k\b|(?!(?:dollars|bucks|cad|usd|eur|gbp|euros?)\b)[a-z]+)?)';
   static const _cur = r'(?:(?:ca|us|c|a)?\$|€|£)';
@@ -248,6 +249,7 @@ abstract final class IntentParser {
 
   static double? _toValue(String digits) {
     var d = digits;
+    if (d.endsWith(' ')) return null; // B57: ambiguous trailing group
     var scale = 1;
     if (RegExp(r'[a-z]').hasMatch(d)) {
       // Only a lone "k" is a multiplier; any other letter means no target.
