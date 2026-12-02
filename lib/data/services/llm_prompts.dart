@@ -41,6 +41,13 @@ abstract final class LlmPrompts {
     CardField.link => 'link',
   };
 
+  /// The tool argument name for [f]. The type is `watch_type`: the
+  /// FunctionGemma chat template (and flutter_edge_ai 2.8.0, which mirrors
+  /// it) skips a property named `type`, `description`, `properties`,
+  /// `required` or `nullable`, so a `type` argument was never declared.
+  static String argOf(CardField f) =>
+      f == CardField.type ? 'watch_type' : keyOf(f);
+
   /// [text] as a quoted, one-line data string: NFKC, control and bidi
   /// characters removed, cut to [max], with quotes and angle brackets
   /// replaced so it cannot close the quote or open a tag.
@@ -62,7 +69,7 @@ abstract final class LlmPrompts {
   }) {
     final props = <String, Object?>{};
     if (ask.contains(CardField.type)) {
-      props['type'] = {
+      props[argOf(CardField.type)] = {
         'type': 'string',
         'enum': [for (final t in WatchType.values) t.name],
         'description': 'What to watch: price, tickets, stock or page.',
@@ -114,10 +121,10 @@ abstract final class LlmPrompts {
   }) {
     final fields = [
       for (final f in CardField.values)
-        if (ask.contains(f) && f != CardField.link) keyOf(f),
+        if (ask.contains(f) && f != CardField.link) argOf(f),
     ];
     final facts = <String>[
-      if (known?.type != null) 'type=${known!.type!.name}',
+      if (known?.type != null) 'watch_type=${known!.type!.name}',
       if (known?.conditionKind != null)
         'condition_kind=${known!.conditionKind!.name}',
       if (known?.threshold != null) 'threshold=${known!.threshold}',

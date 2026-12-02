@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T08: the on-device model's replies are now read in FunctionGemma's own format, so the model fills watch cards (B53)
 - T14: Model download follows Hugging Face's regional CDN, and FunctionGemma is pinned to a verified file.
 - T14: Hardening part 3: off-sale tickets and stock watches no longer raise deal alerts or show under Deals, "Repeat alert after R days" matches the daily run, Edit accepts targets like "1,299" or "129,99", and titles are counted in characters with a stored cap.
 - T16: Release docs part 1: README features and run/test steps, one consolidated list of emulator demo steps, and the course checklist ticked where main proves it (no screen changes).

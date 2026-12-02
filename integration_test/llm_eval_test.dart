@@ -10,6 +10,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:lookout/data/repositories/ai_providers.dart';
 import 'package:lookout/data/repositories/ai_repository.dart';
+import 'package:lookout/data/services/edge_llm_service.dart';
+import 'package:lookout/domain/intent_parser.dart';
 import 'package:lookout/domain/models/model_status.dart';
 
 import 'llm_eval_data.dart';
@@ -18,6 +20,11 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('Tier 1/2 eval on eval_requests', (tester) async {
+    // Debug builds only (B53): print the first 300 characters of each raw
+    // model reply so a format mismatch is visible. Debug logcat / test
+    // console only (synthetic eval data); never sent off the device.
+    EdgeLlmService.debugRawOutput = print;
+    addTearDown(() => EdgeLlmService.debugRawOutput = null);
     final c = ProviderContainer();
     addTearDown(c.dispose);
     final ai = c.read(aiRepositoryProvider);
@@ -31,7 +38,7 @@ void main() {
     expect(status.state, ModelState.ready, reason: 'model not ready');
 
     final ms = <int>[];
-    var exact = 0, partial = 0, usedModel = 0;
+    var exact = 0, partial = 0, usedModel = 0, modelFilled = 0;
     for (final (i, e) in llmEvalRequests.indexed) {
       final want = e['expect']! as Map<String, Object?>;
       final sw = Stopwatch()..start();
@@ -50,9 +57,18 @@ void main() {
       if (hits == 2) exact++;
       if (hits == 1) partial++;
       if (r is DraftFilled && r.usedModel) usedModel++;
+      // usedModel means the model was asked; filled means it changed the
+      // Tier 0 card (a field the parser left blank now has a value).
+      final tier0 = IntentParser.parse(
+        e['request']! as String,
+        link: e['link'] as String?,
+      ).card;
+      final filled = tier0 != r.card;
+      if (filled) modelFilled++;
       print(
         'EVAL ${i + 1} $verdict ${sw.elapsedMilliseconds}ms '
-        'type=$type kind=$kind (want ${want['type']}/${want['condition_kind']})',
+        'type=$type kind=$kind (want ${want['type']}/${want['condition_kind']}) '
+        'filled=$filled',
       );
     }
     final sorted = [...ms]..sort();
@@ -61,6 +77,7 @@ void main() {
     print(
       'EVAL SUMMARY n=$n exact=$exact partial=$partial '
       'miss=${n - exact - partial} usedModel=$usedModel '
+      'modelFilled=$modelFilled '
       'p50=${pct(0.5)}ms p95=${pct(0.95)}ms first=${ms.first}ms',
     );
   }, timeout: const Timeout(Duration(minutes: 30)));

@@ -208,7 +208,7 @@ void main() {
         expect(EngineRequest.maxTokens, 1024);
         final r = engine.requests.single;
         final props = (r.tool.parameters['properties'] as Map).keys;
-        expect(props, unorderedEquals(['type', 'condition_kind']));
+        expect(props, unorderedEquals(['watch_type', 'condition_kind']));
         expect(r.tool.parameters['additionalProperties'], false);
         expect(r.user, contains('"$_request"'));
         expect(r.user, contains('tickets.example'));
@@ -225,7 +225,7 @@ void main() {
       );
       final kind = (r.tool.parameters['properties'] as Map)['condition_kind'];
       expect((kind as Map)['enum'], ['backInStock']);
-      expect(r.user, contains('Known: type=stock'));
+      expect(r.user, contains('Known: watch_type=stock'));
     });
 
     test(

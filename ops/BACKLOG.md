@@ -73,6 +73,7 @@ tier stubbed by a fake); New watch screen (wireframe 3) with editable watch card
 with progress, `fill_watch_card` tool, validator + one retry, idle close, re-find-value by candidate
 index; model status exposed for Settings; latency logged; on-device eval steps for the owner;
 performance-engineer and security-specialist APPROVE.
+B53 fixed on feature/model-output-parser: the FunctionGemma reply is now read (`call:name{...}` syntax, `watch_type`, `turnFor`); eval summary has `modelFilled`.
 
 **T06 follow-ups** (from sprint S01 reviews; pick up in the named task): T09 asks for the Android 13+
 notification permission on the first "Yes, save watch" (SPEC 2.4); T09 runs page reads only through
