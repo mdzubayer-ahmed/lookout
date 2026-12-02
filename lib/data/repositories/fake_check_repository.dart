@@ -64,6 +64,15 @@ class FakeCheckRepository implements CheckRepository {
   }
 
   @override
+  Future<List<Check>> dealScoreInputs(
+    String watchId, {
+    required DateTime now,
+  }) => scoreHistory(
+    watchId,
+    windowStart: now.subtract(const Duration(days: 60)),
+  );
+
+  @override
   Future<int> count(String watchId, {required DateTime since}) async =>
       _select(watchId, since).length;
 

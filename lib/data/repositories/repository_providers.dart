@@ -1,17 +1,33 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/models/auth_user.dart';
+import '../services/app_config.dart';
+import '../services/auth_service.dart';
+import '../services/firebase_bootstrap.dart';
 import 'auth_repository.dart';
 import 'check_repository.dart';
 import 'fake_auth_repository.dart';
 import 'fake_check_repository.dart';
 import 'fake_watch_repository.dart';
+import 'firebase_auth_repository.dart';
+import 'firestore_check_repository.dart';
+import 'firestore_watch_repository.dart';
 import 'sample_data.dart';
 import 'watch_repository.dart';
 
-/// The app's [AuthRepository]. The in-memory fake until the Firebase slice
-/// (T12); tests override it with a seeded [FakeAuthRepository].
+/// The build-time switches. Tests override it to pick a backend.
+final appConfigProvider = Provider<AppConfig>(
+  (ref) => AppConfig.fromEnvironment(),
+);
+
+/// The app's [AuthRepository]: the in-memory fake (the default backend) or
+/// Firebase Auth. Tests override it with a seeded [FakeAuthRepository].
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
+  if (ref.watch(appConfigProvider).usesFirebase) {
+    return FirebaseAuthRepository(
+      FirebaseAuthService(ref.watch(firebaseHandlesProvider).auth),
+    );
+  }
   final repository = FakeAuthRepository(
     latency: const Duration(milliseconds: 400),
   );
@@ -38,9 +54,15 @@ final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
 /// The signed-in user's checks. Keyed on the uid: a different account gets a
 /// fresh repository. The fake is seeded with SPEC section 6 for any user;
-/// the Firestore one (T12) will read `users/{uid}/watches/*/checks`.
+/// the Firestore one reads `users/{uid}/watches/*/checks`.
 final checkRepositoryProvider = Provider<CheckRepository>((ref) {
   final uid = ref.watch(currentUidProvider);
+  if (ref.watch(appConfigProvider).usesFirebase) {
+    return FirestoreCheckRepository(
+      firestore: ref.watch(firebaseHandlesProvider).firestore,
+      uid: uid ?? '',
+    );
+  }
   final repository = FakeCheckRepository(
     checks: uid == null
         ? const []
@@ -54,6 +76,13 @@ final checkRepositoryProvider = Provider<CheckRepository>((ref) {
 /// [checkRepositoryProvider]. Signed out, it is empty.
 final watchRepositoryProvider = Provider<WatchRepository>((ref) {
   final uid = ref.watch(currentUidProvider);
+  if (ref.watch(appConfigProvider).usesFirebase) {
+    return FirestoreWatchRepository(
+      firestore: ref.watch(firebaseHandlesProvider).firestore,
+      uid: uid ?? '',
+      checks: ref.watch(checkRepositoryProvider),
+    );
+  }
   final repository = FakeWatchRepository(
     checks: ref.watch(checkRepositoryProvider),
     clock: ref.read(clockProvider),

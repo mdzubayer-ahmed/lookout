@@ -67,8 +67,23 @@ class DisplayName {
 
   static String? board(String raw) => sanitise(raw, maxLength: boardMaxLength);
 
-  static String? member(String raw) =>
-      sanitise(raw, maxLength: memberMaxLength);
+  /// A member name, or null when it is empty, too long, or its [key] cannot
+  /// be a `names/{key}` document id (see [isValidKey]).
+  static String? member(String raw) {
+    final name = sanitise(raw, maxLength: memberMaxLength);
+    return name != null && isValidKey(key(name)) ? name : null;
+  }
+
+  /// Whether [key] can be a Firestore document id that the rules accept: not
+  /// empty, at most 120 characters (code points), no slash, not `.` or `..`,
+  /// not of the reserved form `__x__`.
+  static bool isValidKey(String key) =>
+      key.isNotEmpty &&
+      key.runes.length <= 120 &&
+      !key.contains('/') &&
+      key != '.' &&
+      key != '..' &&
+      !RegExp(r'^__.*__$').hasMatch(key);
 
   /// The comparison key: NFKD-normalised with combining marks dropped (so NFC
   /// and NFD forms of an accented name match, "José" equals "Jose", and so

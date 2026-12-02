@@ -52,3 +52,11 @@ quiet-hours rules, and a Check now button that does the same work for one watch.
   (Android stops showing the dialog after two refusals; then the user must use system settings).
 - A tap while signed out lands on Sign in; the target route is not kept (T12 can add it with the auth gate).
 - Board target checks and `BoardAlertRunner` are built on `AlertCenter` in T10b.
+
+## Firebase backends (T12a notes)
+- Cold Firebase init + auth restore time and RSS in the background isolate, and the APK size delta of
+  firebase_auth/cloud_firestore, are not measured yet; measure on device (H8/H15). No number is quoted until then.
+- The run never calls `firestore.terminate()`: FlutterFire shares one Firestore instance per process across engines
+  and WorkManager runs in the app's process, so it would cut the open app's live listeners.
+- `myBoards` opens 2B+1 listeners (members and targets per board, plus the collection group). Accepted for B <= 5;
+  follow-up in T14 (count aggregates or denormalised counts).
