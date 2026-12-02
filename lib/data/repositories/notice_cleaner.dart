@@ -43,8 +43,11 @@ class NoticeCleaner {
   }
 }
 
+/// Persistent with a Firebase backend; in memory for the fake-data build.
 final noticeCancelFlagProvider = Provider<NoticeCancelFlag>(
-  (ref) => const PrefsNoticeCancelFlag(),
+  (ref) => ref.watch(appConfigProvider).usesFirebase
+      ? const PrefsNoticeCancelFlag()
+      : MemoryNoticeCancelFlag(),
 );
 
 final noticeCleanerProvider = Provider<NoticeCleaner>(

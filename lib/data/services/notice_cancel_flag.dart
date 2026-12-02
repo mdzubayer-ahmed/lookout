@@ -26,3 +26,17 @@ class PrefsNoticeCancelFlag implements NoticeCancelFlag {
   Future<void> clear() async =>
       (await SharedPreferences.getInstance()).remove(key);
 }
+
+/// [NoticeCancelFlag] in memory, for the fake-data build and tests.
+class MemoryNoticeCancelFlag implements NoticeCancelFlag {
+  bool _value = false;
+
+  @override
+  Future<bool> isSet() async => _value;
+
+  @override
+  Future<void> set() async => _value = true;
+
+  @override
+  Future<void> clear() async => _value = false;
+}
