@@ -518,4 +518,35 @@ void main() {
     expect(sub.read().errorText, WatchCopy.notFound);
     expect(sub.read().canRetry, isFalse);
   });
+
+  test(
+    'a watch stream error still shows No connection with Try again',
+    () async {
+      fakes.watches.failing = true;
+      final args = (watchId: SampleData.tiresId, boardId: null);
+      final sub = container.listen(
+        confirmValueViewModelProvider(args),
+        (_, _) {},
+      );
+      addTearDown(sub.close);
+      await vm(args).load();
+      expect(sub.read().phase, ConfirmPhase.failed);
+      expect(sub.read().errorText, CommonCopy.noConnection);
+      expect(sub.read().canRetry, isTrue);
+    },
+  );
+
+  test('save during an outage still shows No connection', () async {
+    final args = (watchId: SampleData.tiresId, boardId: null);
+    final sub = container.listen(
+      confirmValueViewModelProvider(args),
+      (_, _) {},
+    );
+    addTearDown(sub.close);
+    await vm(args).load();
+    fakes.watches.failing = true;
+    await vm(args).save();
+    expect(sub.read().phase, ConfirmPhase.ready);
+    expect(sub.read().errorText, CommonCopy.noConnection);
+  });
 }

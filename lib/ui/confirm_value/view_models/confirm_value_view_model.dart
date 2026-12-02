@@ -17,6 +17,7 @@ import '../../../domain/models/watch.dart';
 import '../../boards/board_copy.dart';
 import '../../core/common_copy.dart';
 import '../../core/pending_draft.dart';
+import '../../core/watch_presentation.dart';
 import '../confirm_copy.dart';
 
 /// What Confirm value shows.
@@ -150,9 +151,11 @@ class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
       final watch = await _watchOnce(args.watchId!);
       if (!ref.mounted || id != _loadId) return;
       if (watch == null) {
+        // The repository says the watch is gone: nothing to retry.
         state = state._with(
           phase: ConfirmPhase.failed,
-          errorText: CommonCopy.noConnection,
+          errorText: WatchCopy.notFound,
+          retry: false,
         );
         return;
       }
@@ -270,7 +273,9 @@ class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
     }
   }
 
-  /// The watch's current value. Listens and cancels without awaiting the
+  /// The watch's current value; null only when the repository says it does
+  /// not exist. A stream error, a closed stream or a timeout throws, so the
+  /// caller shows "No connection" instead of "not found". Listens and cancels without awaiting the
   /// cancel, so it never waits on the repository's stream teardown.
   Future<Watch?> _watchOnce(String id) {
     final done = Completer<Watch?>();
@@ -281,16 +286,25 @@ class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
           (w) {
             if (!done.isCompleted) done.complete(w);
           },
-          onError: (Object _) {
-            if (!done.isCompleted) done.complete(null);
+          onError: (Object e) {
+            if (!done.isCompleted) done.completeError(e);
           },
           onDone: () {
-            if (!done.isCompleted) done.complete(null);
+            if (!done.isCompleted) done.completeError(StateError('closed'));
           },
         );
-    return done.future.whenComplete(() {
+    return done.future.timeout(const Duration(seconds: 15)).whenComplete(() {
       unawaited(sub.cancel());
     });
+  }
+
+  /// True only when the repository confirms watch [id] no longer exists.
+  Future<bool> _watchGone(String id) async {
+    try {
+      return await _watchOnce(id) == null;
+    } on Object {
+      return false;
+    }
   }
 
   /// Moves the highlight to candidate [index] (Pick another value).
@@ -357,7 +371,6 @@ class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
             : CommonCopy.noConnection,
       );
     } on Object {
-      if (!ref.mounted) return;
       state = state.copyWith(
         phase: ConfirmPhase.ready,
         errorText: () => CommonCopy.noConnection,
