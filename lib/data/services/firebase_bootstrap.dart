@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../firebase_options.dart';
 import 'app_config.dart';
+import 'firestore_wipe.dart';
 
 /// The real project's options on Android and web; null on any other
 /// platform. This is the only place the app picks the live project.
@@ -74,6 +75,9 @@ class FirebasePlatform {
       await auth.useAuthEmulator(emulatorHost, 9099);
     }
     firestore.settings = firestoreSettings;
+    // An owed cache wipe (sign-out whose wipe failed) runs before any read,
+    // write or listener. On failure the flag stays for the next start.
+    await FirestoreWiper(firestore).retryPending();
     return FirebaseHandles(auth: auth, firestore: firestore);
   }
 }

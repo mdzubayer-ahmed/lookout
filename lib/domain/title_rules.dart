@@ -10,9 +10,9 @@ enum TitleProblem { empty, tooLong }
 /// (SPEC 4.7). It is checked on the STORED (normalized) title: 1-80
 /// user-perceived characters, and at most [maxUnits] UTF-16 code units to
 /// match firestore.rules cleanText(title, 320) (the rules' size() counts
-/// UTF-16 units, verified in test/rules/user-data.test.js). The unit cap also
-/// stops a run of conjoining Hangul jamo (one grapheme cluster) from
-/// slipping past the 80-character cap.
+/// UTF-16 units, verified in test/rules/user-data.test.js). The unit cap only
+/// mirrors the rules. A run of conjoining Hangul jamo (one grapheme cluster)
+/// is bounded, not rejected, by normalize's cut at 300 code points.
 abstract final class TitleRules {
   static const maxChars = 80;
   static const maxUnits = 320;

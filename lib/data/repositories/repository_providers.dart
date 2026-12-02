@@ -12,6 +12,7 @@ import 'fake_watch_repository.dart';
 import 'firebase_auth_repository.dart';
 import 'firestore_check_repository.dart';
 import 'firestore_watch_repository.dart';
+import '../services/firestore_wipe.dart';
 import 'sample_data.dart';
 import 'watch_repository.dart';
 
@@ -26,7 +27,10 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
   if (ref.watch(appConfigProvider).usesFirebase) {
     final handles = ref.watch(firebaseHandlesProvider);
     return FirebaseAuthRepository(
-      FirebaseAuthService(handles.auth, firestore: handles.firestore),
+      FirebaseAuthService(
+        handles.auth,
+        wiper: FirestoreWiper(handles.firestore),
+      ),
     );
   }
   final repository = FakeAuthRepository(

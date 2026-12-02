@@ -247,6 +247,9 @@ void main() {
     final vm = container.read(
       watchDetailsViewModelProvider(SampleData.sonyId).notifier,
     );
+    final before = container
+        .read(watchDetailsViewModelProvider(SampleData.sonyId))
+        .title;
     for (final bad in ['   ', 'a' * 81, List.filled(81, 'b').join(' ')]) {
       expect(
         await vm.edit(title: bad, kind: ConditionKind.goodDeal),
@@ -256,7 +259,7 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(
       container.read(watchDetailsViewModelProvider(SampleData.sonyId)).title,
-      isNot(startsWith('aaaa')),
+      before,
     );
   });
 

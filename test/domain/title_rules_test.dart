@@ -6,7 +6,7 @@ import 'package:lookout/domain/watch_draft_validator.dart';
 
 void main() {
   // A run of conjoining Hangul vowel jamo survives NFKC and is ONE grapheme
-  // cluster, so only the code point cap can stop it.
+  // cluster, so only normalize's 300 code point cut bounds it.
   const vowel = '\u1161';
 
   test(
