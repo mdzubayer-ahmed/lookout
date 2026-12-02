@@ -24,8 +24,9 @@ final appConfigProvider = Provider<AppConfig>(
 /// Firebase Auth. Tests override it with a seeded [FakeAuthRepository].
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
   if (ref.watch(appConfigProvider).usesFirebase) {
+    final handles = ref.watch(firebaseHandlesProvider);
     return FirebaseAuthRepository(
-      FirebaseAuthService(ref.watch(firebaseHandlesProvider).auth),
+      FirebaseAuthService(handles.auth, firestore: handles.firestore),
     );
   }
   final repository = FakeAuthRepository(

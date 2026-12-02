@@ -1,10 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lookout/data/repositories/auth_repository.dart';
+import 'package:lookout/domain/models/auth_user.dart';
 import 'package:lookout/data/repositories/fake_auth_repository.dart';
 import 'package:lookout/data/repositories/repository_providers.dart';
 import 'package:lookout/ui/sign_in/view_models/sign_in_view_model.dart';
 
 void main() {
+  weakPasswordTest();
   const email = 'ana@mun.ca';
   const pass = 'test-pass-1';
 
@@ -132,5 +135,30 @@ void main() {
   test('state text never contains the password', () {
     fill(email, pass);
     expect(state().toString(), isNot(contains(pass)));
+  });
+}
+
+class _WeakPasswordAuth extends FakeAuthRepository {
+  @override
+  Future<AuthUser> createAccount(String email, String password) =>
+      throw const AuthFailure(AuthFailureKind.weakPassword);
+}
+
+void weakPasswordTest() {
+  test('a weak-password refusal shows the password copy', () async {
+    final container = ProviderContainer(
+      overrides: [authRepositoryProvider.overrideWithValue(_WeakPasswordAuth())],
+    );
+    addTearDown(container.dispose);
+    container.listen(signInViewModelProvider, (_, _) {});
+    final vm = container.read(signInViewModelProvider.notifier)
+      ..setEmail('new@mun.ca')
+      ..setPassword('abcdef');
+
+    expect(await vm.createAccount(), isFalse);
+    expect(
+      container.read(signInViewModelProvider).error,
+      SignInCopy.shortPassword,
+    );
   });
 }

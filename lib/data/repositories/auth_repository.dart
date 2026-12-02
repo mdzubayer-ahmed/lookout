@@ -9,6 +9,9 @@ enum AuthFailureKind {
   /// createAccount with an email that already has an account.
   emailInUse,
 
+  /// createAccount with a password the service refuses as too weak.
+  weakPassword,
+
   /// Offline or the service could not be reached.
   network,
 
