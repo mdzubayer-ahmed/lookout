@@ -4,6 +4,7 @@ import 'package:lookout/data/repositories/sample_data.dart';
 import 'package:lookout/domain/models/enums.dart';
 import 'package:lookout/ui/core/watch_presentation.dart';
 import 'package:lookout/ui/core/check_providers.dart';
+import 'package:lookout/ui/new_watch/new_watch_copy.dart';
 import 'package:lookout/ui/watch_details/view_models/watch_details_view_model.dart';
 
 import '../../helpers/watch_fakes.dart';
@@ -259,6 +260,48 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(
       container.read(watchDetailsViewModelProvider(SampleData.sonyId)).title,
+      before,
+    );
+  });
+
+  // BUG: B68 - edit() checks the title itself but stores any threshold:
+  // NaN, 0, negative, huge, or none for belowTarget (SPEC 4.7). A NaN target
+  // then throws in formatShortPrice when the chart label is built.
+  test('edit rejects an invalid target itself and stores nothing', () async {
+    await load(SampleData.sonyId);
+    final vm = container.read(
+      watchDetailsViewModelProvider(SampleData.sonyId).notifier,
+    );
+    final before = container
+        .read(watchDetailsViewModelProvider(SampleData.sonyId))
+        .watch!
+        .condition;
+    for (final bad in <double?>[
+      null,
+      double.nan,
+      double.infinity,
+      0,
+      0.004,
+      -5,
+      100000,
+      1e12,
+    ]) {
+      expect(
+        await vm.edit(
+          title: 'Sony headphones',
+          kind: ConditionKind.belowTarget,
+          threshold: bad,
+        ),
+        NewWatchCopy.targetRange,
+        reason: '$bad',
+      );
+    }
+    await Future<void>.delayed(Duration.zero);
+    expect(
+      container
+          .read(watchDetailsViewModelProvider(SampleData.sonyId))
+          .watch!
+          .condition,
       before,
     );
   });
