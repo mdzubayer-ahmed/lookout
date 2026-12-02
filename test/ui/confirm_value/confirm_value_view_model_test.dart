@@ -24,6 +24,7 @@ import 'package:lookout/ui/core/common_copy.dart';
 import 'package:lookout/ui/core/pending_draft.dart';
 import 'package:lookout/ui/core/watch_presentation.dart';
 
+import '../../helpers/silent_watch_repository.dart';
 import '../../helpers/watch_fakes.dart';
 
 const _tiresUrl = 'https://www.canadiantire.ca/en/winter-tires-205-55r16';
@@ -70,16 +71,6 @@ class SlowWatchRepository extends FakeWatchRepository {
     if (e != null) throw e;
     return super.create(draft, candidate);
   }
-}
-
-/// watchOne() closes without a value, or never emits when [hang] is set.
-class SilentWatchRepository extends FakeWatchRepository {
-  SilentWatchRepository({required super.checks, this.hang = false});
-  final bool hang;
-
-  @override
-  Stream<Watch?> watchOne(String id) =>
-      hang ? StreamController<Watch?>().stream : const Stream.empty();
 }
 
 void main() {
