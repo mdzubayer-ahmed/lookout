@@ -88,8 +88,13 @@ abstract final class IntentParser {
     }
   }
 
+  /// A number, with `.`/`,` or space/NBSP/narrow NBSP (exactly 3 digits after
+  /// it) as group separators. A glued suffix ("2k", "256gb") is part of the
+  /// match so it is not cut off; [_toValue] reads k and rejects the rest.
   static const _num =
-      r'(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{1,2})?(?!\d)|\d{1,6}(?:[.,]\d{1,2})?(?!\d))';
+      r'((?:\d{1,3}(?:[.,]\d{3}|[ \u00a0\u202f]\d{3}(?!\d))+(?:[.,]\d{1,2})?(?!\d)'
+      r'|\d{1,6}(?:[.,]\d{1,2})?(?!\d))'
+      r'(?:k\b|(?!(?:dollars|bucks|cad|usd|eur|gbp|euros?)\b)[a-z]+)?)';
   static const _cur = r'(?:(?:ca|us|c|a)?\$|€|£)';
   static const _curWord = r'(?: ?(?:dollars|bucks|cad|usd|eur|gbp|euros?))';
 
@@ -233,7 +238,18 @@ abstract final class IntentParser {
   }
 
   static double? _toValue(String digits) {
-    final v = PriceText.parseAmount(digits);
+    var d = digits;
+    var scale = 1;
+    if (RegExp(r'[a-z]').hasMatch(d)) {
+      // Only a lone "k" is a multiplier; any other letter means no target.
+      if (!d.endsWith('k') || RegExp(r'[a-z]').allMatches(d).length != 1) {
+        return null;
+      }
+      d = d.substring(0, d.length - 1);
+      scale = 1000;
+    }
+    final base = PriceText.parseAmount(d);
+    final v = base == null ? null : base * scale;
     return v != null && v > 0 && v < 100000 ? v : null;
   }
 
