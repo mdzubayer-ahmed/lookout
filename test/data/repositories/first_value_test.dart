@@ -122,8 +122,6 @@ void main() {
   });
 
   group('a cancel that throws never becomes an uncaught error', () {
-    make().stream;
-
     StreamController<int> failingCancel() => StreamController<int>(
       onCancel: () => Future<void>.error(StateError('teardown failed')),
     );
