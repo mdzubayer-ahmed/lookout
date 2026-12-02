@@ -34,6 +34,8 @@ class WorkmanagerBackgroundService implements BackgroundService {
       requiresBatteryNotLow: true,
     ),
     existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
+    backoffPolicy: BackoffPolicy.exponential,
+    backoffPolicyDelay: const Duration(minutes: 30),
   );
 
   @override
