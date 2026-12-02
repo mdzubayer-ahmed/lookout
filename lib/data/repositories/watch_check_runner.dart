@@ -55,6 +55,7 @@ class RunReport {
     this.failed = 0,
     this.skipped = 0,
     this.stoppedEarly = false,
+    this.pruneFailed = false,
   });
 
   final int saved;
@@ -64,6 +65,9 @@ class RunReport {
 
   /// The time budget ran out before every watch was looked at.
   final bool stoppedEarly;
+
+  /// The alert-key housekeeping threw or timed out. A flag only: no key names or content.
+  final bool pruneFailed;
 }
 
 /// Checks watches: the daily background run and Check now use the same
@@ -103,12 +107,17 @@ class WatchCheckRunner {
   /// 8.5 minutes.
   final Duration watchTimeout;
 
+  /// Longest the alert-key prune may take. A timeout counts as a failed prune:
+  /// the checks go on and [RunReport.pruneFailed] is set.
+  static const pruneTimeout = Duration(seconds: 5);
+
   /// Checks every due watch, then stops starting new ones at the cutoff. One
   /// failing watch never stops the others.
   Future<RunReport> runDaily() async {
     final started = clock();
     var saved = 0, lost = 0, failed = 0, skipped = 0;
     var stopped = false;
+    var pruneFailed = false;
     final List<Watch> all;
     try {
       all = [...await _first(watches.watchAll())];
@@ -125,9 +134,12 @@ class WatchCheckRunner {
       return x.compareTo(y);
     });
     try {
-      await alerts.pruneAlertKeys(started.subtract(const Duration(days: 30)));
+      await alerts
+          .pruneAlertKeys(started.subtract(const Duration(days: 30)))
+          .timeout(pruneTimeout);
     } on Object {
       // Housekeeping only: a failed prune must not skip today's checks.
+      pruneFailed = true;
     }
     for (final watch in all) {
       if (clock().difference(started) >= startCutoff) {
@@ -152,6 +164,7 @@ class WatchCheckRunner {
       failed: failed,
       skipped: skipped,
       stoppedEarly: stopped,
+      pruneFailed: pruneFailed,
     );
   }
 

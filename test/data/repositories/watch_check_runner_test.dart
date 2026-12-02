@@ -85,6 +85,11 @@ class _HangWatches extends FakeWatchRepository {
   Stream<Watch?> watchOne(String id) => _never();
 }
 
+class _PruneHangsSettings extends FakeSettingsRepository {
+  @override
+  Future<void> pruneAlertKeys(DateTime before) => Completer<void>().future;
+}
+
 class _PruneThrowsSettings extends FakeSettingsRepository {
   @override
   Future<void> pruneAlertKeys(DateTime before) =>
@@ -140,6 +145,38 @@ void main() {
     final report = await throwing.runDaily();
     expect(source.readIds, ['due']);
     expect(report.saved, 1);
+    expect(report.pruneFailed, isTrue);
+  });
+
+  test('a hanging alert-key prune is cut off and the checks still run', () {
+    fakeAsync((async) {
+      build([w('due', last: now.subtract(const Duration(hours: 20)))]);
+      final hanging = WatchCheckRunner(
+        watches: watches,
+        checks: checks,
+        source: source,
+        alerts: AlertCenter(
+          settings: _PruneHangsSettings(),
+          notifications: notes,
+          clock: () => now,
+        ),
+        clock: () => now,
+      );
+      RunReport? report;
+      hanging.runDaily().then((r) => report = r);
+      async.elapse(const Duration(seconds: 30));
+      expect(report, isNotNull);
+      expect(source.readIds, ['due']);
+      expect(report!.saved, 1);
+      expect(report!.pruneFailed, isTrue);
+    });
+  });
+
+  test('a normal prune leaves pruneFailed false', () async {
+    final r = build([w('due', last: now.subtract(const Duration(hours: 20)))]);
+    final report = await r.runDaily();
+    expect(report.saved, 1);
+    expect(report.pruneFailed, isFalse);
   });
 
   test('skips paused and recently checked watches', () async {

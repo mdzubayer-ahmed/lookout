@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T14: Hardening part 16: clearing old alert keys is cut off after 5 s so it cannot stall the daily checks, and it no longer deletes a key that was refreshed while it ran (no visible change).
 - T14: Hardening part 15: a comma inside a number (for example "LEGO Titanic 9,090 pieces") no longer cuts the short title in notifications, and a failed clean-up of old alert keys no longer stops the daily checks.
 - T14: Hardening part 14: reads of the first value from the database now share one 15 s limit that also stops listening when it expires, in Watch details, Confirm value, Boards and the background checks (no visible change).
 - T14: Hardening part 13: Confirm value for a deleted watch now says "This watch no longer exists." instead of "No connection", and Watch details shows an error with Retry instead of spinning forever when offline.
