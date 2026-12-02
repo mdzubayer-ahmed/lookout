@@ -81,16 +81,19 @@ Future<double> _medianMs(
 
 void _report(String name, double median, double limitMs) {
   // ignore: avoid_print
-  print('PERF $name: median ${median.toStringAsFixed(3)} ms (limit $limitMs ms)');
+  print(
+    'PERF $name: median ${median.toStringAsFixed(3)} ms (limit $limitMs ms)',
+  );
   expect(median, lessThan(limitMs), reason: '$name median over its ceiling');
 }
 
 /// The largest HTML fixture plus filler up to about [bytes] bytes, to stand in
 /// for a real product page (every fixture is under 1 KB).
 String _bigPage(int bytes) {
-  final files = Directory(
-    'test/fixtures',
-  ).listSync().whereType<File>().where((f) => f.path.endsWith('.html'));
+  final files = Directory('test/fixtures')
+      .listSync()
+      .whereType<File>()
+      .where((f) => f.path.endsWith('.html'));
   final largest = files.reduce(
     (a, b) => a.lengthSync() >= b.lengthSync() ? a : b,
   );
@@ -105,9 +108,9 @@ String _bigPage(int bytes) {
 
 void main() {
   test('intent parser over the fixture requests', () async {
-    final fixtures =
-        (jsonDecode(File('test/ai/fixtures.json').readAsStringSync()) as List)
-            .cast<Map<String, dynamic>>();
+    final fixtures = (jsonDecode(
+      File('test/ai/fixtures.json').readAsStringSync(),
+    ) as List).cast<Map<String, dynamic>>();
     final ms = await _medianMs(() async {
       for (final f in fixtures) {
         IntentParser.parse(f['request'] as String, link: f['link'] as String?);
@@ -175,48 +178,56 @@ void main() {
       watches: [for (var i = 0; i < 200; i++) _watch(i, last: _now, value: 80)],
       clock: () => _now,
     );
-    final ms = await _medianMs(() async {
-      final c = ProviderContainer(
-        overrides: [
-          watchRepositoryProvider.overrideWithValue(watches),
-          checkRepositoryProvider.overrideWithValue(checks),
-          clockProvider.overrideWithValue(() => _now),
-        ],
-      );
-      final sub = c.listen(watchesViewModelProvider, (_, _) {});
-      await c.read(watchListProvider.future);
-      for (var i = 0; i < 5; i++) {
-        await Future<void>.delayed(Duration.zero);
-      }
-      expect(c.read(watchesViewModelProvider).cards, hasLength(200));
-      sub.close();
-      c.dispose();
-    }, runs: 5, warmup: 1);
+    final ms = await _medianMs(
+      () async {
+        final c = ProviderContainer(
+          overrides: [
+            watchRepositoryProvider.overrideWithValue(watches),
+            checkRepositoryProvider.overrideWithValue(checks),
+            clockProvider.overrideWithValue(() => _now),
+          ],
+        );
+        final sub = c.listen(watchesViewModelProvider, (_, _) {});
+        await c.read(watchListProvider.future);
+        for (var i = 0; i < 5; i++) {
+          await Future<void>.delayed(Duration.zero);
+        }
+        expect(c.read(watchesViewModelProvider).cards, hasLength(200));
+        sub.close();
+        c.dispose();
+      },
+      runs: 5,
+      warmup: 1,
+    );
     _report('watches view model, 200 watches (cold)', ms, 450);
   });
 
   test('background check runner over 50 watches', () async {
     final source = ScriptedSource()..fallback = const ValueRead(value: 90);
-    final ms = await _medianMs(() async {
-      final checks = FakeCheckRepository();
-      final watches = FakeWatchRepository(
-        checks: checks,
-        watches: [for (var i = 0; i < 50; i++) _watch(i)],
-      );
-      final runner = WatchCheckRunner(
-        watches: watches,
-        checks: checks,
-        source: source,
-        alerts: AlertCenter(
-          settings: FakeSettingsRepository(),
-          notifications: FakeNotificationRepository(),
+    final ms = await _medianMs(
+      () async {
+        final checks = FakeCheckRepository();
+        final watches = FakeWatchRepository(
+          checks: checks,
+          watches: [for (var i = 0; i < 50; i++) _watch(i)],
+        );
+        final runner = WatchCheckRunner(
+          watches: watches,
+          checks: checks,
+          source: source,
+          alerts: AlertCenter(
+            settings: FakeSettingsRepository(),
+            notifications: FakeNotificationRepository(),
+            clock: () => _now,
+          ),
           clock: () => _now,
-        ),
-        clock: () => _now,
-      );
-      final report = await runner.runDaily();
-      expect(report.saved, 50);
-    }, runs: 5, warmup: 1);
+        );
+        final report = await runner.runDaily();
+        expect(report.saved, 50);
+      },
+      runs: 5,
+      warmup: 1,
+    );
     _report('check runner, 50 watches', ms, 150);
   });
 }
