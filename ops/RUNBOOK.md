@@ -96,6 +96,8 @@ touch different files or different worktrees.
   and ask for a test per path; security-specialist checks that list in its review.
 - For a config-only fix, ask the agent to show the change has an observable effect (S12: a backoff
   setting that never applied).
+- For a comment-only or docs-only brief, quote the exact code lines the text describes, so the agent
+  writes from the code and not from the brief (S20: a sign-out comment described the wrong mechanism).
 - Stand-up: after each hand-off, scrum-master appends a stand-up line; you heartbeat the lock.
 
 **D. Test** (in parallel per track)
@@ -110,7 +112,8 @@ touch different files or different worktrees.
 - software-architect: MVVM compliance when new layers or providers appear.
 - A concurrency or timing change suggested by one reviewer goes back to that same reviewer before merge.
 - code-reviewer checks every app-side mirror of `firestore.rules` (a validator that copies a rule) against `firestore.rules` itself.
-**F. Fix** every CHANGES REQUESTED finding (or record why not), re-run the gate, get re-approval.
+**F. Fix** every CHANGES REQUESTED finding (or record why not), re-run the gate, get re-approval, and
+record the re-review verdict (reviewer, round, APPROVE or not) in the sprint record for every fix (S20).
 
 **G. Documentation** (docs-writer, every sprint, per item; after all reviews approve, before release)
 - On each item's branch, docs-writer documents what the sprint built, from the approved code only:
