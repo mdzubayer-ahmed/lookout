@@ -5,6 +5,7 @@ import 'models/enums.dart';
 import 'notice_text.dart';
 import 'rule_text.dart';
 import 'price_text.dart';
+import 'title_rules.dart';
 import 'models/watch_card.dart';
 
 /// What Tier 0 understood: [card] plus the fields it could not fill.
@@ -449,9 +450,17 @@ abstract final class IntentParser {
     return _cut(s.first.toUpperCase() + s.skip(1).toString());
   }
 
+  /// At most [_maxTitle] characters and [TitleRules.maxUnits] UTF-16 units,
+  /// cut on whole grapheme clusters so no surrogate pair is split.
   static String _cut(String s) {
-    if (s.characters.length <= _maxTitle) return s;
-    final cut = s.characters.take(_maxTitle).toString();
+    if (s.characters.length <= _maxTitle && s.length <= TitleRules.maxUnits) {
+      return s;
+    }
+    var kept = s.characters.take(_maxTitle);
+    while (kept.length > 1 && kept.string.length > TitleRules.maxUnits) {
+      kept = kept.skipLast(1);
+    }
+    final cut = kept.toString();
     final space = cut.lastIndexOf(' ');
     return (space > 20 ? cut.substring(0, space) : cut).trim();
   }

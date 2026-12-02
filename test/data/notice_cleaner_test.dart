@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lookout/data/repositories/check_runner_providers.dart';
@@ -7,6 +9,7 @@ import 'package:lookout/data/repositories/notice_cleaner.dart';
 import 'package:lookout/data/repositories/repository_providers.dart';
 import 'package:lookout/data/services/notice_cancel_flag.dart';
 import 'package:lookout/domain/models/alert_notice.dart';
+import 'package:lookout/domain/models/auth_user.dart';
 
 class _MemoryFlag implements NoticeCancelFlag {
   bool value = false;
@@ -97,4 +100,28 @@ void main() {
     await pumpEventQueue();
     expect(notifications.scheduled, isEmpty);
   });
+
+  test(
+    'switching accounts (uid A -> uid B) clears the first user\'s notices',
+    () async {
+      final notifications = FakeNotificationRepository();
+      final users = StreamController<AuthUser?>();
+      addTearDown(users.close);
+      final container = ProviderContainer(
+        overrides: [
+          notificationRepositoryProvider.overrideWithValue(notifications),
+          authStateProvider.overrideWith((ref) => users.stream),
+          noticeCancelFlagProvider.overrideWithValue(_MemoryFlag()),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.listen(noticeCleanupProvider, (_, _) {});
+      users.add(const AuthUser(uid: 'a', email: 'a@mun.ca'));
+      await pumpEventQueue();
+      await notifications.scheduleAt(_notice, DateTime.utc(2030));
+      users.add(const AuthUser(uid: 'b', email: 'b@mun.ca'));
+      await pumpEventQueue();
+      expect(notifications.scheduled, isEmpty);
+    },
+  );
 }

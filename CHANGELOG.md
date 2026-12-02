@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T14: Hardening part 21: a failed sign-out now shows the error and keeps held alerts (B74, B75), alert settings save as one value so a failed save cannot mix them (B76), long titles are cut at 320 units without splitting characters, and a link typed while Create runs is kept.
 - T14: With the model off, a new watch title keeps accented and non-Latin letters (for example "Pokémon cards", "École supplies") instead of cutting the word (B72).
 - T14: Changing the Link field after Create now updates the watch card link, so Next saves the link the field shows; only the card link field is rebuilt (B73).
 - T14: Hardening part 19: review follow-ups, a test and code comments only (no visible change).

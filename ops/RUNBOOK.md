@@ -96,6 +96,7 @@ touch different files or different worktrees.
   and ask for a test per path; security-specialist checks that list in its review.
 - For a config-only fix, ask the agent to show the change has an observable effect (S12: a backoff
   setting that never applied).
+- For a UI rebuild fix (a field that rebuilds on change), ask for a test that the other fields keep their typed text (S21).
 - For a comment-only or docs-only brief, quote the exact code lines the text describes, so the agent
   writes from the code and not from the brief (S20: a sign-out comment described the wrong mechanism).
 - Stand-up: after each hand-off, scrum-master appends a stand-up line; you heartbeat the lock.

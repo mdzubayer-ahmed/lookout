@@ -38,7 +38,7 @@ class FirebaseAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<void> signOut() => _service.signOut();
+  Future<void> signOut() => _guard(_service.signOut);
 
   Future<T> _guard<T>(Future<T> Function() call) async {
     try {

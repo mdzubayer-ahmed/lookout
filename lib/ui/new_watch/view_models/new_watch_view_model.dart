@@ -152,6 +152,11 @@ class NewWatchViewModel extends Notifier<NewWatchState> {
     }
     if (!ref.mounted || id != _generation) return;
     var card = result.card;
+    // The user kept typing in the Link field during create(): the newest
+    // typed link wins over the older one the card was drafted from.
+    final typed = state.link;
+    final newerLink = typed.trim() != link;
+    if (newerLink) card = card.copyWith(link: () => typed.trim());
     // A board target is never a page watch (SPEC 3): leave it blank.
     if (state.isBoard && !WatchDraftValidator.boardTypes.contains(card.type)) {
       card = card.copyWith(type: () => null, conditionKind: () => null);
@@ -160,7 +165,7 @@ class NewWatchViewModel extends Notifier<NewWatchState> {
     state = state.copyWith(
       phase: failed ? NewWatchPhase.failed : NewWatchPhase.card,
       card: card,
-      link: card.link ?? state.link,
+      link: newerLink ? typed : (card.link ?? typed),
       editing: failed,
       errors: WatchDraftValidator.errorsOf(card, board: state.isBoard),
       quickRulesOnly: result is DraftFilled && result.quickRulesOnly,

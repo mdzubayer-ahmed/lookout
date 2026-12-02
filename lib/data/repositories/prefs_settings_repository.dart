@@ -23,15 +23,21 @@ class PrefsSettingsRepository implements SettingsRepository {
   static const _quietStart = 'settings.quietStartMinute';
   static const _quietEnd = 'settings.quietEndMinute';
   static const _repeat = 'settings.repeatAfterDays';
+  // One key holds all three values, so a save is all-or-nothing for readers
+  // (the app and the background isolate). The three old keys are still read
+  // when this one is missing or unreadable (values saved by older versions).
+  static const _alerts = 'settings.alerts';
   static const _asked = 'settings.notificationPermissionAsked';
   static const _alertPrefix = 'alert.';
 
   @override
   Future<AlertSettings> alertSettings() async {
+    final packed = _unpack(await _safe(() => _prefs.getString(_alerts)));
+    if (packed != null) return packed;
     const d = AlertSettings();
-    final start = await _prefs.getInt(_quietStart);
-    final end = await _prefs.getInt(_quietEnd);
-    final repeat = await _prefs.getInt(_repeat);
+    final start = await _safe(() => _prefs.getInt(_quietStart));
+    final end = await _safe(() => _prefs.getInt(_quietEnd));
+    final repeat = await _safe(() => _prefs.getInt(_repeat));
     return AlertSettings(
       quietStartMinute: _minute(start) ?? d.quietStartMinute,
       quietEndMinute: _minute(end) ?? d.quietEndMinute,
@@ -42,13 +48,52 @@ class PrefsSettingsRepository implements SettingsRepository {
     );
   }
 
+  /// A value of the wrong type (corrupt prefs) reads as missing.
+  static Future<T?> _safe<T>(Future<T?> Function() read) async {
+    try {
+      return await read();
+    } on Object {
+      return null;
+    }
+  }
+
   static int? _minute(int? m) => m != null && m >= 0 && m < 1440 ? m : null;
+
+  static AlertSettings? _unpack(String? raw) {
+    final parts = raw?.split(',');
+    if (parts == null || parts.length != 3) return null;
+    final start = _minute(int.tryParse(parts[0]));
+    final end = _minute(int.tryParse(parts[1]));
+    final repeat = int.tryParse(parts[2]);
+    if (start == null ||
+        end == null ||
+        repeat == null ||
+        !AlertSettings.repeatChoices.contains(repeat)) {
+      return null;
+    }
+    return AlertSettings(
+      quietStartMinute: start,
+      quietEndMinute: end,
+      repeatAfterDays: repeat,
+    );
+  }
 
   @override
   Future<void> saveAlertSettings(AlertSettings s) async {
-    await _prefs.setInt(_quietStart, s.quietStartMinute);
-    await _prefs.setInt(_quietEnd, s.quietEndMinute);
-    await _prefs.setInt(_repeat, s.repeatAfterDays);
+    await _prefs.setString(
+      _alerts,
+      '${s.quietStartMinute},${s.quietEndMinute},${s.repeatAfterDays}',
+    );
+    // The old keys are stale now; drop them so an unreadable packed value
+    // falls back to defaults, not to pre-upgrade values. Best effort: the
+    // packed key already wins when it is readable.
+    for (final key in [_quietStart, _quietEnd, _repeat]) {
+      try {
+        await _prefs.remove(key);
+      } on Object {
+        // Harmless: the packed key takes precedence.
+      }
+    }
   }
 
   @override
