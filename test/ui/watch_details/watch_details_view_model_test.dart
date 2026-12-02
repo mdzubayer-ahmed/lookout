@@ -285,6 +285,7 @@ void main() {
       -5,
       100000,
       1e12,
+      1e307,
     ]) {
       expect(
         await vm.edit(
@@ -304,6 +305,12 @@ void main() {
           .condition,
       before,
     );
+  });
+
+  test('parseTarget rejects huge values without throwing', () {
+    expect(WatchEditRules.parseTarget('1e307'), isNull);
+    expect(WatchEditRules.parseTarget('100000'), isNull);
+    expect(WatchEditRules.parseTarget('12.345'), 12.35);
   });
 
   test('a failing repository is the error state', () async {

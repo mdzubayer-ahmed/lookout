@@ -396,7 +396,8 @@ abstract final class WatchEditRules {
     final v = plain
         ? double.tryParse(t.replaceFirst(r'$', ''))
         : PriceText.parseAmount(t);
-    if (v == null || !v.isFinite) return null;
+    // Range first: (1e307 * 100).round() would overflow and throw.
+    if (v == null || !v.isFinite || v <= 0 || v >= 100000) return null;
     final cents = (v * 100).round();
     return cents > 0 && cents < 100000 * 100 ? cents / 100 : null;
   }
@@ -405,6 +406,7 @@ abstract final class WatchEditRules {
   /// [parseTarget] accepts (B68: the edit command checks it too).
   static bool validTarget(double? target) {
     if (target == null || !target.isFinite) return false;
+    if (target <= 0 || target >= 100000) return false;
     final cents = (target * 100).round();
     return cents > 0 && cents < 100000 * 100;
   }
