@@ -29,4 +29,20 @@ void main() {
     expectTargetOrAsk(r'laptop under $1.5k', 1500);
     expectTargetOrAsk(r'tell me when the gaming pc is under $1k', 1000);
   }, skip: 'B54 open');
+
+  // BUG: B55. Space-grouped thousands, the usual Canadian French form and
+  // what PriceText already reads on pages (B19: "1 299 $"), are cut at the
+  // first group: "iPad under 1 299 $" gives a $1.00 target, "TV under
+  // 1 000 $" $1.00, "laptop under 2 500 dollars" $2.00 (also with a no-break
+  // or narrow no-break space). Root cause intent_parser.dart:91-92 (the
+  // group separator class is [.,] only) and :192.
+  // Expected: 1299 / 1000 / 2500 / 1049.99, or no target (asked).
+  test('B55 space-grouped thousands are not cut at the first group', () {
+    expectTargetOrAsk(r'iPad under 1 299 $', 1299);
+    expectTargetOrAsk(r'TV under 1 000 $', 1000);
+    expectTargetOrAsk('laptop under 2 500 dollars', 2500);
+    expectTargetOrAsk('laptop under 2 500 \$', 2500);
+    expectTargetOrAsk(r'ps5 below CA$ 1 049,99', 1049.99);
+    expectTargetOrAsk(r'iphone 16 under $1 100', 1100);
+  }, skip: 'B55 open');
 }
