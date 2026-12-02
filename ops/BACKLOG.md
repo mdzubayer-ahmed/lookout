@@ -126,6 +126,7 @@ job from docs/ci/rules-ci-job.md (D24) and approve the deploy (H7). T12 must wri
 measured and met or documented; bug-hunter pass with all high/critical bugs fixed.
 Note: part 1 (S04 items 1-6 + T08 security lows) done on feature/hardening (PR pending); part 2 (model/title/downloader fixes, B45-B47) on feature/hardening-2 (PR pending); left: R8/minify keep rules, myBoards fan-out, T12a security lows after T12a merges.
 Part 3 (S06 bug-hunt B48-B52: off-sale alerts, repeat window, title and target rules) on feature/hardening-3.
+Part 8 (B59 sign-out notice cleanup, B58 DST quiet hours) on feature/hardening-7.
 Performance budgets measured and documented (docs/performance/BUDGETS.md, feature/perf-budgets); device numbers owner (H15).
 Part 5 (B54-B56: "2k" target, space-grouped thousands, Ticketmaster price-range bounds; deep linking off) done on feature/hardening-5. B57 ("tickets under 1 500 2 tickets" gave target 1.0, now no target) fixed on feature/hardening-6.
 
