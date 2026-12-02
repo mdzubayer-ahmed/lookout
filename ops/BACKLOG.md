@@ -126,7 +126,7 @@ measured and met or documented; bug-hunter pass with all high/critical bugs fixe
 Note: part 1 (S04 items 1-6 + T08 security lows) done on feature/hardening (PR pending); part 2 (model/title/downloader fixes, B45-B47) on feature/hardening-2 (PR pending); left: R8/minify keep rules, myBoards fan-out, T12a security lows after T12a merges.
 Part 3 (S06 bug-hunt B48-B52: off-sale alerts, repeat window, title and target rules) on feature/hardening-3.
 
-Part 4 on feature/hardening-4: TitleRules caps by code points (mirrors rules size() 320), Edit command validates the title itself, 41-emoji model title test, Firestore cache wiped on sign-out (terminate + clearPersistence in FirebaseAuthService), weak-password maps to the password copy; Ticketmaster non-200 body cap was already in place (maxErrorBytes, tested).
+Part 4 on feature/hardening-4: TitleRules unit cap kept at 320 UTF-16 units (rules size() counts units; jamo runs are also cut by normalize to 300), Edit command validates the title itself, 41-emoji model title test, Firestore cache wiped on sign-out (terminate + clearPersistence in FirebaseAuthService), weak-password maps to the password copy; Ticketmaster non-200 body cap was already in place (maxErrorBytes, tested).
 **T15 optional.** Ask Lookout (on-device Q&A over the user's own checks via tools like
 `lowest_price(watchId, days)`), then change filter. Only if T00–T14 are done by Sat Dec 5.
 
