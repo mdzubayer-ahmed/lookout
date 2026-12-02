@@ -117,6 +117,8 @@ void main() {
       checks: checks,
       source: source,
       alerts: AlertCenter(
+        ownerUid: 'u1',
+        currentUid: () => 'u1',
         settings: settings,
         notifications: notes,
         clock: () => now,
@@ -136,6 +138,8 @@ void main() {
       checks: checks,
       source: source,
       alerts: AlertCenter(
+        ownerUid: 'u1',
+        currentUid: () => 'u1',
         settings: _PruneThrowsSettings(),
         notifications: notes,
         clock: () => now,
@@ -156,6 +160,8 @@ void main() {
         checks: checks,
         source: source,
         alerts: AlertCenter(
+          ownerUid: 'u1',
+          currentUid: () => 'u1',
           settings: _PruneHangsSettings(),
           notifications: notes,
           clock: () => now,
@@ -300,6 +306,8 @@ void main() {
       checks: checks,
       source: hang,
       alerts: AlertCenter(
+        ownerUid: 'u1',
+        currentUid: () => 'u1',
         settings: FakeSettingsRepository(),
         notifications: FakeNotificationRepository(),
         clock: () => now,
@@ -405,6 +413,8 @@ void main() {
         checks: c,
         source: _Source(),
         alerts: AlertCenter(
+          ownerUid: 'u1',
+          currentUid: () => 'u1',
           settings: FakeSettingsRepository(),
           notifications: FakeNotificationRepository(),
           clock: () => now,

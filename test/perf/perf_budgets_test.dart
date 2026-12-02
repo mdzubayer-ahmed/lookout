@@ -216,6 +216,8 @@ void main() {
           checks: checks,
           source: source,
           alerts: AlertCenter(
+            ownerUid: 'u1',
+            currentUid: () => 'u1',
             settings: FakeSettingsRepository(),
             notifications: FakeNotificationRepository(),
             clock: () => _now,

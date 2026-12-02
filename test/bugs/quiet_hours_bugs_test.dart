@@ -67,6 +67,8 @@ void main() {
 
     final notifications = FakeNotificationRepository();
     final center = AlertCenter(
+      ownerUid: 'u1',
+      currentUid: () => 'u1',
       settings: FakeSettingsRepository(settings: s),
       notifications: notifications,
       clock: () => nowUtc,

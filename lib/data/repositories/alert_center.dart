@@ -33,11 +33,21 @@ class AlertCenter {
     required this.settings,
     required this.notifications,
     required this.clock,
+    required this.ownerUid,
+    required this.currentUid,
   });
 
   final SettingsRepository settings;
   final NotificationRepository notifications;
   final DateTime Function() clock;
+
+  /// The account this center delivers for (the one signed in when it was
+  /// built). Null means nobody: nothing is delivered.
+  final String? ownerUid;
+
+  /// The account signed in right now, read again just before a notice is
+  /// shown or held.
+  final String? Function() currentUid;
 
   /// True when the board target-day [dedupeKey] was alerted already.
   Future<bool> alreadyAlerted(String dedupeKey) async =>

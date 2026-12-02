@@ -134,6 +134,8 @@ void main() {
       final repo = FakeBoardRepository(uid: 'me', data: data, clock: () => now);
       final notifications = FakeNotificationRepository();
       final center = AlertCenter(
+        ownerUid: 'u1',
+        currentUid: () => 'u1',
         settings: FakeSettingsRepository(
           settings: const AlertSettings(quietStartMinute: 0, quietEndMinute: 0),
         ),
@@ -200,6 +202,8 @@ void main() {
           runnerSourceProvider.overrideWithValue(FakeSourceRepository()),
           alertCenterProvider.overrideWithValue(
             AlertCenter(
+              ownerUid: 'u1',
+              currentUid: () => 'u1',
               settings: FakeSettingsRepository(
                 settings: const AlertSettings(
                   quietStartMinute: 0,

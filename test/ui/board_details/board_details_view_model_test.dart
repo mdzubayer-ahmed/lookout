@@ -496,6 +496,8 @@ class _CountingRunner extends BoardAlertRunner {
     : super(
         boards: repo,
         alerts: AlertCenter(
+          ownerUid: 'u1',
+          currentUid: () => 'u1',
           settings: FakeSettingsRepository(),
           notifications: FakeNotificationRepository(),
           clock: DateTime.now,

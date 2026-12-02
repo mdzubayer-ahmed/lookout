@@ -42,13 +42,19 @@ final runnerSourceProvider = Provider<SourceRepository>((ref) {
   );
 });
 
-final alertCenterProvider = Provider<AlertCenter>(
-  (ref) => AlertCenter(
+/// Rebuilt when the signed-in account changes, so a center (and the runners
+/// holding it) stays bound to the account it started for.
+final alertCenterProvider = Provider<AlertCenter>((ref) {
+  final owner = ref.watch(currentUidProvider);
+  final auth = ref.watch(authRepositoryProvider);
+  return AlertCenter(
     settings: ref.watch(settingsRepositoryProvider),
     notifications: ref.watch(notificationRepositoryProvider),
     clock: ref.watch(clockProvider),
-  ),
-);
+    ownerUid: owner,
+    currentUid: () => auth.currentUser?.uid,
+  );
+});
 
 /// The runner behind the daily task and Check now.
 final watchCheckRunnerProvider = Provider<WatchCheckRunner>(

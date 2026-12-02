@@ -66,6 +66,8 @@ void main() {
       checks: checks,
       source: source,
       alerts: AlertCenter(
+        ownerUid: 'u1',
+        currentUid: () => 'u1',
         settings: FakeSettingsRepository(),
         notifications: notes,
         clock: () => now,
@@ -108,6 +110,8 @@ void main() {
       checks: checks,
       source: _LostSource(),
       alerts: AlertCenter(
+        ownerUid: 'u1',
+        currentUid: () => 'u1',
         settings: FakeSettingsRepository(),
         notifications: n,
         clock: () => now,
