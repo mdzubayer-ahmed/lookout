@@ -49,9 +49,11 @@ class AlertCenter {
 
   Future<void> _tail = Future.value();
 
-  /// One notice at a time, so two overlapping runs (Board details opening
-  /// during the daily run) cannot both pass the dedupe check and show the
-  /// same alert twice.
+  /// One notice at a time, so two overlapping runs in this isolate (Board
+  /// details opening during the daily run) cannot both pass the dedupe check
+  /// and show the same alert twice. The queue is per isolate: a background
+  /// isolate has its own. A duplicate across isolates reuses the stable
+  /// notification id, so it replaces the earlier notification.
   Future<AlertDelivery> deliver(AlertNotice notice) {
     final run = _tail.then((_) => _deliver(notice));
     _tail = run.then((_) {}, onError: (Object _) {});
