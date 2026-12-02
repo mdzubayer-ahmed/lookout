@@ -61,8 +61,7 @@ class BoardCheckRunner {
     final pairs = <(String, BoardTarget)>[];
     final List<Board> list;
     try {
-      list = await firstValue(boards.myBoards())
-          .timeout(const Duration(seconds: 15));
+      list = await firstValue(boards.myBoards(), within: firstValueTimeout);
     } on Object {
       return const BoardCheckReport();
     }
@@ -70,8 +69,10 @@ class BoardCheckRunner {
       // One board that cannot be read (left or removed mid-run, a timeout)
       // does not stop the others.
       try {
-        final targets = await firstValue(boards.targets(b.id))
-            .timeout(const Duration(seconds: 15));
+        final targets = await firstValue(
+          boards.targets(b.id),
+          within: firstValueTimeout,
+        );
         for (final t in targets) {
           pairs.add((b.id, t));
         }
@@ -116,6 +117,7 @@ class BoardCheckRunner {
     final today = BoardCheck.dayOf(clock());
     final mine = await firstValue(
       boards.checks(boardId, target.id, since: today),
+      within: firstValueTimeout,
     );
     if (mine.any(
       (c) => c.uid == uid && BoardCheck.dayOf(c.checkedAt) == today,

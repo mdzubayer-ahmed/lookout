@@ -90,7 +90,10 @@ class FirestoreWatchRepository implements WatchRepository {
     );
   }
 
-  /// The stored watch. Throws when it does not exist. Null when the server
+  /// The stored watch. Throws when it does not exist. A missing doc counts as
+  /// "not found" only when it is not from the cache: this checks just
+  /// `isFromCache` (not `hasPendingWrites`, unlike [shouldEmitWatchSnapshot]).
+  /// Null when the server
   /// cannot be reached and the cache has nothing (the write goes ahead
   /// blind and is checked by the server later).
   Future<Watch?> _read(String id) async {

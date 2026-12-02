@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lookout/data/repositories/alert_center.dart';
 import 'package:lookout/data/repositories/board_alert_runner.dart';
@@ -28,6 +31,34 @@ BoardTarget target(String id, {String board = 'b1', String? title}) =>
       condition: const Condition(kind: ConditionKind.onSale),
       createdAt: DateTime.utc(2026, 11, 1),
     );
+
+/// A board repository whose chosen read never emits; [cancelled] counts the
+/// source subscriptions that were cancelled.
+class _HangBoards extends FakeBoardRepository {
+  _HangBoards({required super.uid, super.data, super.clock, this.hang = ''});
+
+  final String hang;
+  int listened = 0;
+  int cancelled = 0;
+
+  Stream<T> _never<T>() {
+    listened++;
+    return StreamController<T>(onCancel: () => cancelled++).stream;
+  }
+
+  @override
+  Stream<List<Board>> myBoards() =>
+      hang == 'myBoards' ? _never() : super.myBoards();
+
+  @override
+  Stream<List<BoardCheck>> checks(
+    String boardId,
+    String targetId, {
+    required DateTime since,
+  }) => hang == 'checks'
+      ? _never()
+      : super.checks(boardId, targetId, since: since);
+}
 
 void main() {
   var now = DateTime.utc(2026, 11, 29, 15);
@@ -232,6 +263,77 @@ void main() {
       twoMembers('t1', DateTime.utc(2026, 11, 29, 9));
       expect(data.checks.where((c) => c.uid == 'me'), isEmpty);
       expect(await alertRunner().runAll(), 1);
+    });
+  });
+
+  group('runner reads give up and cancel the source', () {
+    test('checks() that never emits fails each target after 15 s', () {
+      fakeAsync((async) {
+        final hung = _HangBoards(
+          uid: 'me',
+          data: data,
+          clock: () => now,
+          hang: 'checks',
+        );
+        BoardCheckReport? report;
+        BoardCheckRunner(
+          boards: hung,
+          source: source,
+          uid: 'me',
+          clock: () => now,
+        ).runDaily(now).then((r) => report = r);
+        async.elapse(const Duration(seconds: 14));
+        expect(report, isNull);
+        async.elapse(const Duration(seconds: 60));
+        expect(report?.failed, 3);
+        expect(hung.listened, 3);
+        expect(hung.cancelled, 3);
+        expect(async.pendingTimers, isEmpty);
+      });
+    });
+
+    test('myBoards() that never emits ends the run empty and cancels', () {
+      fakeAsync((async) {
+        final hung = _HangBoards(
+          uid: 'me',
+          data: data,
+          clock: () => now,
+          hang: 'myBoards',
+        );
+        BoardCheckReport? report;
+        BoardCheckRunner(
+          boards: hung,
+          source: source,
+          uid: 'me',
+          clock: () => now,
+        ).runDaily(now).then((r) => report = r);
+        async.elapse(const Duration(seconds: 16));
+        expect(report?.saved, 0);
+        expect(report?.failed, 0);
+        expect(hung.cancelled, 1);
+      });
+    });
+
+    test('the alert runner gives up on a silent myBoards() and cancels', () {
+      fakeAsync((async) {
+        final hung = _HangBoards(
+          uid: 'me',
+          data: data,
+          clock: () => now,
+          hang: 'myBoards',
+        );
+        var done = false;
+        BoardAlertRunner(
+          boards: hung,
+          alerts: center,
+          clock: () => now,
+        ).runAll().then((_) => done = true);
+        async.elapse(const Duration(seconds: 14));
+        expect(done, isFalse);
+        async.elapse(const Duration(seconds: 20));
+        expect(done, isTrue);
+        expect(hung.cancelled, 1);
+      });
     });
   });
 }

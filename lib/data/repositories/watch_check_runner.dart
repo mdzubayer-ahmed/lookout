@@ -164,8 +164,7 @@ class WatchCheckRunner {
   }
 
   /// First value of a repository stream; never waits forever.
-  Future<T> _first<T>(Stream<T> s) =>
-      firstValue(s).timeout(const Duration(seconds: 15));
+  Future<T> _first<T>(Stream<T> s) => firstValue(s, within: firstValueTimeout);
 
   Future<CheckOutcome> _guarded(Watch watch, {required bool daily}) async {
     // `timeout` cannot cancel the work, so the steps that write or notify

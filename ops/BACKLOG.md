@@ -132,6 +132,7 @@ Part 10 (B63 stored link length vs rules 2048, B64 member-name key cap 120) on f
 Part 11 (B65 link clamp keeps surrogate pairs, B66 pending server timestamps read as now) on feature/hardening-10; known edge: an offline write unsynced after 20 h makes the background run skip that watch until it syncs.
 Part 12 (B67 key dialog double tap and Cancel/back during save, B68 edit validates target and allowed alert kind) on feature/hardening-11.
 Part 13 (B69 Confirm value shows not-found for a deleted watch, cached missing snapshots skipped, Watch details first read bounded to 15 s) on feature/hardening-12; known limit: Retry after a timeout shows no spinner for up to 15 s.
+Part 14 (shared first-value timeout helper: firstValue within 15 s cancels the source, boundFirst pause/resume, used by views and background runners, board checks() read limited to 15 s inside the 60 s target limit) on feature/hardening-13; no user-visible change intended.
 Performance budgets measured and documented (docs/performance/BUDGETS.md, feature/perf-budgets); device numbers owner (H15).
 Part 5 (B54-B56: "2k" target, space-grouped thousands, Ticketmaster price-range bounds; deep linking off) done on feature/hardening-5. B57 ("tickets under 1 500 2 tickets" gave target 1.0, now no target) fixed on feature/hardening-6.
 
