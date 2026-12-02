@@ -49,6 +49,11 @@ final authStateProvider = StreamProvider<AuthUser?>(
 /// notifies when the uid itself changes, so user-scoped providers that
 /// watch it are rebuilt (and never leak one user's data to the next) exactly
 /// when the account changes.
+///
+/// Sign-out isolation relies on this: the Firestore repositories and their
+/// snapshot listeners are built from this uid, so when it changes Riverpod
+/// disposes them, which cancels the listeners. Nothing from the previous
+/// account keeps streaming, and the next account gets fresh repositories.
 final currentUidProvider = Provider<String?>((ref) {
   ref.watch(authStateProvider);
   return ref.watch(authRepositoryProvider).currentUser?.uid;
