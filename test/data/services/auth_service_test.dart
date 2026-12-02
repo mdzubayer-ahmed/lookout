@@ -25,7 +25,10 @@ class _Firestore extends Fake implements FirebaseFirestore {
 void main() {
   test('signing out terminates then clears the Firestore cache', () async {
     final auth = _Auth();
-    final service = FirebaseAuthService(auth, firestore: _Firestore(auth.calls));
+    final service = FirebaseAuthService(
+      auth,
+      firestore: _Firestore(auth.calls),
+    );
 
     await service.signOut();
 

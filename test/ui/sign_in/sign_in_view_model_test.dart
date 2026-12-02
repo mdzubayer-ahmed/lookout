@@ -147,7 +147,9 @@ class _WeakPasswordAuth extends FakeAuthRepository {
 void weakPasswordTest() {
   test('a weak-password refusal shows the password copy', () async {
     final container = ProviderContainer(
-      overrides: [authRepositoryProvider.overrideWithValue(_WeakPasswordAuth())],
+      overrides: [
+        authRepositoryProvider.overrideWithValue(_WeakPasswordAuth()),
+      ],
     );
     addTearDown(container.dispose);
     container.listen(signInViewModelProvider, (_, _) {});
