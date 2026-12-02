@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
 import 'data/repositories/check_runner_providers.dart';
+import 'data/repositories/notice_cleaner.dart';
 import 'data/repositories/notification_repository.dart';
 import 'data/repositories/prefs_settings_repository.dart';
 import 'data/repositories/repository_providers.dart';
@@ -29,6 +30,8 @@ Future<void> main() async {
     service: LocalNotificationService(),
     settings: settings,
   );
+  // Finish a cancel that failed last time, before the router is built.
+  await NoticeCleaner(notifications).retryPending();
   runApp(
     ProviderScope(
       overrides: [

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'data/repositories/notice_cleaner.dart';
 import 'data/repositories/repository_providers.dart';
 import 'routing/router.dart';
 import 'ui/core/theme/app_theme.dart';
@@ -15,6 +16,7 @@ class LookoutApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(noticeCleanupProvider);
     final auth = ref.watch(authStateProvider);
     if (auth.isLoading && !auth.hasValue) {
       return MaterialApp(
