@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lookout/data/repositories/ai_providers.dart';
@@ -69,6 +70,16 @@ class SlowWatchRepository extends FakeWatchRepository {
     if (e != null) throw e;
     return super.create(draft, candidate);
   }
+}
+
+/// watchOne() closes without a value, or never emits when [hang] is set.
+class SilentWatchRepository extends FakeWatchRepository {
+  SilentWatchRepository({required super.checks, this.hang = false});
+  final bool hang;
+
+  @override
+  Stream<Watch?> watchOne(String id) =>
+      hang ? StreamController<Watch?>().stream : const Stream.empty();
 }
 
 void main() {
@@ -565,5 +576,48 @@ void main() {
     await vm(args).save();
     expect(sub.read().phase, ConfirmPhase.ready);
     expect(sub.read().errorText, CommonCopy.noConnection);
+  });
+
+  group('load with a silent watch stream', () {
+    ProviderContainer silent({required bool hang}) {
+      final c = ProviderContainer(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(fakes.auth),
+          clockProvider.overrideWithValue(() => fakes.now),
+          checkRepositoryProvider.overrideWithValue(fakes.checks),
+          sourceRepositoryProvider.overrideWithValue(source),
+          watchRepositoryProvider.overrideWithValue(
+            SilentWatchRepository(checks: fakes.checks, hang: hang),
+          ),
+        ],
+      );
+      addTearDown(c.dispose);
+      return c;
+    }
+
+    const args = (watchId: 'w1', boardId: null);
+
+    test('a stream that closes without a value shows No connection', () async {
+      final c = silent(hang: false);
+      final sub = c.listen(confirmValueViewModelProvider(args), (_, _) {});
+      addTearDown(sub.close);
+      await c.read(confirmValueViewModelProvider(args).notifier).load();
+      expect(sub.read().phase, ConfirmPhase.failed);
+      expect(sub.read().errorText, CommonCopy.noConnection);
+      expect(sub.read().canRetry, isTrue);
+    });
+
+    test('a stream that never emits times out to No connection', () {
+      fakeAsync((async) {
+        final c = silent(hang: true);
+        final sub = c.listen(confirmValueViewModelProvider(args), (_, _) {});
+        c.read(confirmValueViewModelProvider(args).notifier).load();
+        async.elapse(const Duration(seconds: 16));
+        expect(sub.read().phase, ConfirmPhase.failed);
+        expect(sub.read().errorText, CommonCopy.noConnection);
+        expect(sub.read().canRetry, isTrue);
+        sub.close();
+      });
+    });
   });
 }
