@@ -92,7 +92,8 @@ touch different files or different worktrees.
 - Push only after `gate.sh` passed on that exact commit, as a separate command; never chain a push
   after a command that can fail (S11: a red commit reached the branch that way).
 - For a fix touching sign-out, privacy or caches, list every exit path in the brief first (Settings
-  sign-out, revoked or expired token, account switch, background isolate) and ask for a test per path.
+  sign-out, revoked or expired token, account switch, background isolate, a failed cancel or wipe)
+  and ask for a test per path; security-specialist checks that list in its review.
 - For a config-only fix, ask the agent to show the change has an observable effect (S12: a backoff
   setting that never applied).
 - Stand-up: after each hand-off, scrum-master appends a stand-up line; you heartbeat the lock.
