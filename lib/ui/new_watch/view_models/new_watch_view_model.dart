@@ -26,6 +26,7 @@ class NewWatchState {
     this.errors = const {},
     this.quickRulesOnly = false,
     this.revision = 0,
+    this.linkRevision = 0,
     this.boardId,
   });
 
@@ -44,6 +45,11 @@ class NewWatchState {
   /// Bumped when the card is replaced as a whole (Create, Edit), so the
   /// screen can rebuild its text fields from the new card.
   final int revision;
+
+  /// Bumped when the top Link field changes the shown card's link (B73), so
+  /// only the card's own link field is rebuilt; the other card fields keep
+  /// what the user is typing.
+  final int linkRevision;
   final String? boardId;
 
   bool get isBoard => boardId != null;
@@ -72,6 +78,7 @@ class NewWatchState {
     Map<CardField, CardError>? errors,
     bool? quickRulesOnly,
     int? revision,
+    int? linkRevision,
   }) => NewWatchState(
     request: request ?? this.request,
     link: link ?? this.link,
@@ -81,6 +88,7 @@ class NewWatchState {
     errors: errors ?? this.errors,
     quickRulesOnly: quickRulesOnly ?? this.quickRulesOnly,
     revision: revision ?? this.revision,
+    linkRevision: linkRevision ?? this.linkRevision,
     boardId: boardId,
   );
 }
@@ -115,7 +123,18 @@ class NewWatchViewModel extends Notifier<NewWatchState> {
     state = state.copyWith(request: clamped);
   }
 
-  void setLink(String text) => state = state.copyWith(link: _clampLink(text));
+  /// The Link field. Once the card is shown, the field and the card's link
+  /// are one value, so what Next saves is what the field shows (B73).
+  void setLink(String text) {
+    final link = _clampLink(text);
+    if (!state.cardVisible) {
+      state = state.copyWith(link: link);
+      return;
+    }
+    // Rebuild only the card's own link field, not the other card fields.
+    state = state.copyWith(link: link, linkRevision: state.linkRevision + 1);
+    _update(state.card.copyWith(link: () => link));
+  }
 
   /// Create watch with on-device AI: runs the cascade and fills the card.
   Future<void> create() async {
