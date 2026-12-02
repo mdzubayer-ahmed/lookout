@@ -85,6 +85,12 @@ class _HangWatches extends FakeWatchRepository {
   Stream<Watch?> watchOne(String id) => _never();
 }
 
+class _PruneThrowsSettings extends FakeSettingsRepository {
+  @override
+  Future<void> pruneAlertKeys(DateTime before) =>
+      throw StateError('prefs unavailable');
+}
+
 void main() {
   // 15:00 UTC = 11:30 in St. John's; make the clock local-agnostic by using
   // a noon UTC time and default quiet hours only in the dedicated test.
@@ -115,6 +121,25 @@ void main() {
   }
 
   setUp(() => now = DateTime.utc(2026, 11, 29, 17, 0));
+
+  test('a failing alert-key prune does not skip the checks', () async {
+    final r = build([w('due', last: now.subtract(const Duration(hours: 20)))]);
+    final throwing = WatchCheckRunner(
+      watches: watches,
+      checks: checks,
+      source: source,
+      alerts: AlertCenter(
+        settings: _PruneThrowsSettings(),
+        notifications: notes,
+        clock: () => now,
+      ),
+      clock: () => now,
+    );
+    expect(r, isNotNull);
+    final report = await throwing.runDaily();
+    expect(source.readIds, ['due']);
+    expect(report.saved, 1);
+  });
 
   test('skips paused and recently checked watches', () async {
     final r = build([

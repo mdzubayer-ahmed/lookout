@@ -124,7 +124,11 @@ class WatchCheckRunner {
       if (y == null) return 1;
       return x.compareTo(y);
     });
-    await alerts.pruneAlertKeys(started.subtract(const Duration(days: 30)));
+    try {
+      await alerts.pruneAlertKeys(started.subtract(const Duration(days: 30)));
+    } catch (_) {
+      // Housekeeping only: a failed prune must not skip today's checks.
+    }
     for (final watch in all) {
       if (clock().difference(started) >= startCutoff) {
         stopped = true;
