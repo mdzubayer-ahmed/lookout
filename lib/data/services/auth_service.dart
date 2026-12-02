@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../domain/models/auth_user.dart';
+import 'firestore_wipe.dart';
 
 /// Thin wrapper over the Firebase Auth SDK: no mapping, no policy. It exists
 /// so [FirebaseAuthRepository] can be tested without the SDK.
@@ -15,9 +16,11 @@ abstract class AuthService {
 
 /// [AuthService] on [FirebaseAuth]. Errors are [FirebaseAuthException]s.
 class FirebaseAuthService implements AuthService {
-  FirebaseAuthService(this._auth);
+  /// [wiper] deletes the Firestore cache around sign-out (null: no wipe).
+  FirebaseAuthService(this._auth, {this.wiper});
 
   final FirebaseAuth _auth;
+  final FirestoreWiper? wiper;
 
   static AuthUser? _user(User? user) =>
       user == null ? null : AuthUser(uid: user.uid, email: user.email ?? '');
@@ -51,5 +54,18 @@ class FirebaseAuthService implements AuthService {
       _auth.sendPasswordResetEmail(email: email);
 
   @override
-  Future<void> signOut() => _auth.signOut();
+  Future<void> signOut() async {
+    final wiper = this.wiper;
+    // The flag is written first, so a crash or failed wipe is retried at the
+    // next start. A failure to even record it must not block sign-out.
+    try {
+      await wiper?.prepare();
+    } on Object {
+      // Sign out anyway.
+    }
+    await _auth.signOut();
+    // finish() never throws; if the wipe fails the pending flag stays set and
+    // the next start clears the cache before any Firestore use.
+    await wiper?.finish();
+  }
 }

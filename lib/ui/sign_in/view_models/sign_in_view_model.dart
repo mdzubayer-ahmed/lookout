@@ -165,6 +165,7 @@ class SignInViewModel extends Notifier<SignInState> {
   static String _message(AuthFailureKind kind) => switch (kind) {
     AuthFailureKind.wrongCredentials => SignInCopy.wrongCredentials,
     AuthFailureKind.emailInUse => SignInCopy.emailInUse,
+    AuthFailureKind.weakPassword => SignInCopy.shortPassword,
     AuthFailureKind.network ||
     AuthFailureKind.unknown => SignInCopy.noConnection,
   };

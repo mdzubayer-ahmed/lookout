@@ -101,4 +101,5 @@ Emulator backend (needs Node, Java and the Firebase CLI):
 3. Sign in screen: create an account with any email and a password of 6+ characters. Expected: the Watches tab opens empty.
 4. New watch: create a watch. Expected: it appears in Watches. Stop the app and run it again with the same command. Expected: no Sign in flash, the watch is still there.
 5. Settings: sign out, create a second account. Expected: Watches and Boards are empty.
+   Expected also: the first account's watch is not shown (the cache is wiped at sign-out).
 6. Wrong password on sign in. Expected: "Wrong email or password.", no Firebase text.

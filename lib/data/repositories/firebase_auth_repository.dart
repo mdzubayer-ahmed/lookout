@@ -56,6 +56,7 @@ class FirebaseAuthRepository implements AuthRepository {
     'invalid-credential' ||
     'invalid-email' => const AuthFailure(AuthFailureKind.wrongCredentials),
     'email-already-in-use' => const AuthFailure(AuthFailureKind.emailInUse),
+    'weak-password' => const AuthFailure(AuthFailureKind.weakPassword),
     'network-request-failed' => const AuthFailure(AuthFailureKind.network),
     _ => const AuthFailure(AuthFailureKind.unknown),
   };
