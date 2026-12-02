@@ -1,4 +1,6 @@
 import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:lookout/data/repositories/alert_center.dart';
+import 'package:lookout/data/repositories/check_runner_providers.dart';
 import 'package:lookout/data/repositories/board_providers.dart';
 import 'package:lookout/data/repositories/board_repository.dart';
 import 'package:lookout/domain/models/board.dart';
@@ -28,6 +30,17 @@ class BoardFakes {
     authRepositoryProvider.overrideWithValue(auth),
     clockProvider.overrideWithValue(() => now),
     currentUidProvider.overrideWithValue((as ?? repo).uid),
+    // The fake auth user has its own uid; the alert center must agree with
+    // the acting board user.
+    alertCenterProvider.overrideWith(
+      (ref) => AlertCenter(
+        settings: ref.watch(settingsRepositoryProvider),
+        notifications: ref.watch(notificationRepositoryProvider),
+        clock: ref.watch(clockProvider),
+        ownerUid: (as ?? repo).uid,
+        currentUid: () => (as ?? repo).uid,
+      ),
+    ),
     boardRepositoryProvider.overrideWithValue(as ?? repo),
     shareServiceProvider.overrideWithValue(share),
   ];
