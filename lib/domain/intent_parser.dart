@@ -423,12 +423,16 @@ abstract final class IntentParser {
     'be',
   };
 
+  /// Anything but a letter, digit, mark or apostrophe ends a title word, so
+  /// "Pokémon" and non-Latin scripts stay whole (B72).
+  static final _titleBreak = RegExp(r"[^\p{L}\p{M}\p{N}']+", unicode: true);
+
   /// A short noun phrase from the request, never from a page (D15).
   static String? _requestTitle(String text) {
     final words = text
         .toLowerCase()
         .replaceAll(_url, ' ')
-        .split(RegExp(r'[^a-z0-9\x27]+'))
+        .split(_titleBreak)
         .where((w) => w.isNotEmpty)
         .toList();
     var i = 0;
@@ -441,8 +445,8 @@ abstract final class IntentParser {
       out.add(words[i]);
     }
     if (out.isEmpty) return null;
-    final s = out.join(' ');
-    return _cut(s[0].toUpperCase() + s.substring(1));
+    final s = out.join(' ').characters;
+    return _cut(s.first.toUpperCase() + s.skip(1).toString());
   }
 
   static String _cut(String s) {
