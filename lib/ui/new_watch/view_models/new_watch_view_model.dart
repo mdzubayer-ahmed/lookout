@@ -115,7 +115,18 @@ class NewWatchViewModel extends Notifier<NewWatchState> {
     state = state.copyWith(request: clamped);
   }
 
-  void setLink(String text) => state = state.copyWith(link: _clampLink(text));
+  /// The Link field. Once the card is shown, the field and the card's link
+  /// are one value, so what Next saves is what the field shows (B73).
+  void setLink(String text) {
+    final link = _clampLink(text);
+    if (!state.cardVisible) {
+      state = state.copyWith(link: link);
+      return;
+    }
+    // A new revision rebuilds the card's own link field from the card.
+    state = state.copyWith(link: link, revision: state.revision + 1);
+    _update(state.card.copyWith(link: () => link));
+  }
 
   /// Create watch with on-device AI: runs the cascade and fills the card.
   Future<void> create() async {
