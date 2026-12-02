@@ -10,6 +10,7 @@ import '../../../data/repositories/first_value.dart';
 import '../../../data/repositories/repository_providers.dart';
 import '../../../data/repositories/source_providers.dart';
 import '../../../data/repositories/source_repository.dart';
+import '../../../data/repositories/watch_repository.dart';
 import '../../../domain/models/candidate.dart';
 import '../../../domain/models/enums.dart';
 import '../../../domain/models/source_read.dart';
@@ -275,8 +276,9 @@ class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
 
   /// The watch's current value; null only when the repository says it does
   /// not exist. A stream error, a closed stream or a timeout throws, so the
-  /// caller shows "No connection" instead of "not found". Listens and cancels without awaiting the
-  /// cancel, so it never waits on the repository's stream teardown.
+  /// caller shows "No connection" instead of "not found". Listens and
+  /// cancels without awaiting the cancel, so it never waits on the
+  /// repository's stream teardown.
   Future<Watch?> _watchOnce(String id) {
     final done = Completer<Watch?>();
     final sub = ref
@@ -296,15 +298,6 @@ class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
     return done.future.timeout(const Duration(seconds: 15)).whenComplete(() {
       unawaited(sub.cancel());
     });
-  }
-
-  /// True only when the repository confirms watch [id] no longer exists.
-  Future<bool> _watchGone(String id) async {
-    try {
-      return await _watchOnce(id) == null;
-    } on Object {
-      return false;
-    }
   }
 
   /// Moves the highlight to candidate [index] (Pick another value).
@@ -370,20 +363,16 @@ class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
             ? BoardCopy.notAllowed
             : CommonCopy.noConnection,
       );
-    } on Object {
-      // Again mode: the watch may have been deleted while the screen was
-      // open. The repositories throw the same error for that and for an
-      // outage, so ask the stream which one it was.
-      final gone = args.watchId != null && await _watchGone(args.watchId!);
+    } on WatchNotFoundException {
+      // Again mode: the watch was deleted while the screen was open.
       if (!ref.mounted) return;
-      if (gone) {
-        state = state._with(
-          phase: ConfirmPhase.failed,
-          errorText: WatchCopy.notFound,
-          retry: false,
-        );
-        return;
-      }
+      state = state._with(
+        phase: ConfirmPhase.failed,
+        errorText: WatchCopy.notFound,
+        retry: false,
+      );
+    } on Object {
+      if (!ref.mounted) return;
       state = state.copyWith(
         phase: ConfirmPhase.ready,
         errorText: () => CommonCopy.noConnection,

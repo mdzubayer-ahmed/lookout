@@ -67,7 +67,7 @@ class FakeWatchRepository implements WatchRepository {
   Watch _require(String id) {
     if (failing) throw const WatchRepositoryException();
     final watch = _watches[id];
-    if (watch == null) throw const WatchRepositoryException();
+    if (watch == null) throw const WatchNotFoundException();
     return watch;
   }
 

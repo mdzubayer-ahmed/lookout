@@ -63,8 +63,19 @@ class FirestoreWatchRepository implements WatchRepository {
   @override
   Stream<Watch?> watchOne(String id) {
     if (uid.isEmpty) return Stream.value(null);
+    // A missing doc in the cache may still exist on the server (deleted or
+    // created on another device is not known yet): wait for the server
+    // snapshot instead of saying null. A local pending delete is real.
     return _stream(
-      _col.doc(id).snapshots(),
+      _col
+          .doc(id)
+          .snapshots()
+          .where(
+            (doc) =>
+                doc.exists ||
+                !doc.metadata.isFromCache ||
+                doc.metadata.hasPendingWrites,
+          ),
       (doc) => doc.exists ? _watch(doc) : null,
     );
   }
@@ -76,7 +87,7 @@ class FirestoreWatchRepository implements WatchRepository {
     if (uid.isEmpty) throw const WatchRepositoryException();
     try {
       final doc = await _col.doc(id).get();
-      if (!doc.exists) throw const WatchRepositoryException();
+      if (!doc.exists) throw const WatchNotFoundException();
       return _watch(doc);
     } on WatchRepositoryException {
       rethrow;
