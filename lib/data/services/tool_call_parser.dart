@@ -154,12 +154,10 @@ abstract final class ToolCallParser {
   /// Longest reply text that is read at all (the engine caps output tokens).
   static const _maxText = 4000;
 
-  static const _escape = '<escape>';
-
   /// `call:NAME{`, the head of a FunctionGemma call. The special tokens
   /// around it (`<start_function_call>`, `<end_function_call>`,
   /// `<start_function_response>`) may or may not survive detokenization.
-  static final _anyCall = RegExp(r'call:\s*([A-Za-z0-9_-]+)\s*\{');
+  static final _anyCall = RegExp(r'\bcall:\s*([A-Za-z0-9_-]+)\s*\{');
 
   /// The arguments of the first FunctionGemma call to [tool] in [text]:
   /// `call:NAME{key:<escape>text<escape>,n:12}`. Strings may also arrive as
@@ -179,30 +177,8 @@ abstract final class ToolCallParser {
   /// The text between the `{` at [open] and its matching `}`, with escape
   /// and quoted spans opaque; null when it never closes (cut off).
   static String? _balancedBody(String text, int open) {
-    var depth = 0;
-    var i = open;
-    while (i < text.length) {
-      if (text.startsWith(_escape, i)) {
-        final close = text.indexOf(_escape, i + _escape.length);
-        if (close < 0) return null;
-        i = close + _escape.length;
-        continue;
-      }
-      final c = text[i];
-      if (c == '"') {
-        final close = text.indexOf('"', i + 1);
-        if (close < 0) return null;
-        i = close + 1;
-        continue;
-      }
-      if (c == '{') depth++;
-      if (c == '}') {
-        depth--;
-        if (depth == 0) return text.substring(open + 1, i);
-      }
-      i++;
-    }
-    return null;
+    final close = _matchingBrace(text, open);
+    return close == null ? null : text.substring(open + 1, close);
   }
 
   /// A JSON object reply: bare arguments, or `{"name":..,"arguments":..}`.
@@ -295,15 +271,24 @@ abstract final class ToolCallParser {
 /// `[...]`, `{...}`, or a bare token (kept as a string). Any syntax error
 /// makes the whole body null.
 class _Cursor {
-  _Cursor(this.src);
+  _Cursor(this.src, {this.depth = 0});
 
   final String src;
+
+  /// Nesting level of this body: 0 for the call itself.
+  final int depth;
   int i = 0;
+
+  /// Deepest nesting read; anything deeper fails the whole call.
+  static const maxDepth = 4;
 
   static const _escape = '<escape>';
   static final _number = RegExp(r'^-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?$');
+  static final _name = RegExp(r'^[A-Za-z0-9_-]+$');
+  static final _nameChar = RegExp(r'[A-Za-z0-9_-]');
 
   Map<String, Object?>? readPairs() {
+    if (depth > maxDepth) return null;
     final out = <String, Object?>{};
     while (true) {
       _skip();
@@ -313,7 +298,7 @@ class _Cursor {
       _skip();
       if (i >= src.length || src[i] != ':') return null;
       i++;
-      final v = _value(0);
+      final v = _value(depth);
       if (v == null) return null;
       out[key] = v.$1;
       _skip();
@@ -333,11 +318,11 @@ class _Cursor {
   String? _key() {
     if (src.startsWith(_escape, i) || (i < src.length && src[i] == '"')) {
       final s = _quoted();
-      if (s == null || !RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(s)) return null;
+      if (s == null || !_name.hasMatch(s)) return null;
       return s;
     }
     final start = i;
-    while (i < src.length && RegExp(r'[A-Za-z0-9_-]').hasMatch(src[i])) {
+    while (i < src.length && _nameChar.hasMatch(src[i])) {
       i++;
     }
     return i == start ? null : src.substring(start, i);
@@ -360,7 +345,7 @@ class _Cursor {
 
   /// The value at the cursor, boxed so a JSON null is not a failure.
   (Object?,)? _value(int depth) {
-    if (depth > 4) return null;
+    if (depth > maxDepth) return null;
     _skip();
     if (i >= src.length) return null;
     if (src.startsWith(_escape, i) || src[i] == '"') {
@@ -390,9 +375,12 @@ class _Cursor {
       }
     }
     if (src[i] == '{') {
-      final close = _close(i);
+      final close = _matchingBrace(src, i);
       if (close == null) return null;
-      final inner = _Cursor(src.substring(i + 1, close)).readPairs();
+      final inner = _Cursor(
+        src.substring(i + 1, close),
+        depth: depth + 1,
+      ).readPairs();
       i = close + 1;
       return inner == null ? null : (inner,);
     }
@@ -411,25 +399,36 @@ class _Cursor {
     }
     return (token,);
   }
+}
 
-  /// The index of the `}` matching the `{` at [open], or null.
-  int? _close(int open) {
-    var depth = 0;
-    var j = open;
-    while (j < src.length) {
-      if (src.startsWith(_escape, j)) {
-        final c = src.indexOf(_escape, j + _escape.length);
-        if (c < 0) return null;
-        j = c + _escape.length;
-        continue;
-      }
-      if (src[j] == '{') depth++;
-      if (src[j] == '}') {
-        depth--;
-        if (depth == 0) return j;
-      }
-      j++;
+/// The index of the `}` matching the `{` at [open] in [s], or null when it
+/// never closes. `<escape>...<escape>` and `"..."` spans are opaque, so a
+/// brace inside a string does not count. Shared by the call finder and the
+/// body reader so both agree on where an object ends.
+int? _matchingBrace(String s, int open) {
+  const escape = '<escape>';
+  var depth = 0;
+  var i = open;
+  while (i < s.length) {
+    if (s.startsWith(escape, i)) {
+      final close = s.indexOf(escape, i + escape.length);
+      if (close < 0) return null;
+      i = close + escape.length;
+      continue;
     }
-    return null;
+    final c = s[i];
+    if (c == '"') {
+      final close = s.indexOf('"', i + 1);
+      if (close < 0) return null;
+      i = close + 1;
+      continue;
+    }
+    if (c == '{') depth++;
+    if (c == '}') {
+      depth--;
+      if (depth == 0) return i;
+    }
+    i++;
   }
+  return null;
 }

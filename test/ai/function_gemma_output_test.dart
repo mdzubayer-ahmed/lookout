@@ -238,6 +238,53 @@ void main() {
       expect(_fill('call:fill_watch_card{threshold:[1,2'), isNull);
     });
 
+    test('nesting deeper than 4 levels fails closed, quickly', () {
+      // Review low 1: a nested object used to restart the depth count.
+      String nest(int n) => n == 0 ? '1' : '{a:${nest(n - 1)}}';
+      expect(
+        _fill(
+          'call:fill_watch_card{watch_type:<escape>page<escape>,x:${nest(4)}}',
+        ),
+        {'type': 'page'},
+      );
+      expect(
+        _fill(
+          'call:fill_watch_card{watch_type:<escape>page<escape>,x:${nest(5)}}',
+        ),
+        isNull,
+      );
+      final sw = Stopwatch()..start();
+      final deep = 'call:fill_watch_card{x:${nest(1300)}}';
+      expect(deep.length, lessThan(4000 + 3000));
+      expect(ToolCallParser.gemmaCall(deep, 'fill_watch_card'), isNull);
+      expect(sw.elapsedMilliseconds, lessThan(500));
+    });
+
+    test('a quoted "}" inside a nested object does not end it', () {
+      // Review low 2: the body reader and the call finder share one scanner.
+      expect(
+        ToolCallParser.gemmaCall(
+          'call:fill_watch_card{x:{t:"}"},watch_type:<escape>page<escape>}',
+          'fill_watch_card',
+        ),
+        {
+          'x': {'t': '}'},
+          'watch_type': 'page',
+        },
+      );
+    });
+
+    test('"call:" inside a word is not a call', () {
+      // Review low 3: "recall: Lamp {" was read as a call to tool "Lamp".
+      expect(
+        _fill(
+          'recall: Lamp {x} '
+          'call:fill_watch_card{watch_type:<escape>price<escape>}',
+        ),
+        {'type': 'price'},
+      );
+    });
+
     test('a very long reply is not read', () {
       final long =
           'call:fill_watch_card{watch_type:<escape>price<escape>}'
