@@ -88,8 +88,22 @@ abstract final class IntentParser {
     }
   }
 
+  /// A number, with `.`/`,` group separators, or a space (normalize() already
+  /// turns NBSP and narrow NBSP into one) before exactly 3 digits when that
+  /// group ends the number: next comes another space group, a decimal part or
+  /// other punctuation, a currency symbol or word, "or less", or the end.
+  /// So "1 299 $" is 1299 but "$10 500 sheets" is 10 and "$800 256gb" is 800.
+  /// A glued suffix ("2k", "256gb") is part of the match so it is not cut
+  /// off; [_toValue] reads k and rejects the rest.
+  static const _numEnd =
+      r'(?= \d{3}(?!\d)|[^\w ]|$| ?(?:[$€£]|(?:dollars|bucks|cad|usd|eur|gbp|euros?)\b|'
+      r'(?:or|and) (?:less|under|below|lower|cheaper|fewer)))';
   static const _num =
-      r'(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{1,2})?(?!\d)|\d{1,6}(?:[.,]\d{1,2})?(?!\d))';
+      r'((?:\d{1,3}(?:[.,]\d{3}|[ ]\d{3}(?!\d)'
+      '$_numEnd'
+      r')+(?:[.,]\d{1,2})?(?!\d)'
+      r'|\d{1,6}(?:[.,]\d{1,2})?(?!\d))'
+      r'(?:k\b|(?!(?:dollars|bucks|cad|usd|eur|gbp|euros?)\b)[a-z]+)?)';
   static const _cur = r'(?:(?:ca|us|c|a)?\$|€|£)';
   static const _curWord = r'(?: ?(?:dollars|bucks|cad|usd|eur|gbp|euros?))';
 
@@ -233,7 +247,18 @@ abstract final class IntentParser {
   }
 
   static double? _toValue(String digits) {
-    final v = PriceText.parseAmount(digits);
+    var d = digits;
+    var scale = 1;
+    if (RegExp(r'[a-z]').hasMatch(d)) {
+      // Only a lone "k" is a multiplier; any other letter means no target.
+      if (!d.endsWith('k') || RegExp(r'[a-z]').allMatches(d).length != 1) {
+        return null;
+      }
+      d = d.substring(0, d.length - 1);
+      scale = 1000;
+    }
+    final base = PriceText.parseAmount(d);
+    final v = base == null ? null : base * scale;
     return v != null && v > 0 && v < 100000 ? v : null;
   }
 

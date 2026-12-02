@@ -35,6 +35,8 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Outside VIEW intents must not drive go_router; notification taps use their own payload. -->
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
         </activity>
         <!-- Held alerts (quiet hours) are shown by these receivers. -->
         <receiver

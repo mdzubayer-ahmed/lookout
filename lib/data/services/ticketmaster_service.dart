@@ -99,7 +99,10 @@ class TicketmasterService {
       if (ranges is List) {
         for (final r in ranges) {
           final min = r is Map ? r['min'] : null;
-          if (min is num && min >= 0 && (lowest == null || min < lowest)) {
+          if (min is num &&
+              min > 0 &&
+              min < 100000 &&
+              (lowest == null || min < lowest)) {
             lowest = min.toDouble();
           }
         }
