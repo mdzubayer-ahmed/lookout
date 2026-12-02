@@ -364,8 +364,8 @@ class EdgeLlmService implements LlmService {
   /// of every engine reply, so the on-device eval shows the model's real
   /// output format (B53). Only the eval harness sets it; the app never
   /// does. It is called inside an `assert` behind [kDebugMode], so release
-  /// builds never build or pass the text, and it is printed to the local
-  /// test console only, never sent anywhere (ADR-0003).
+  /// builds never build or pass the text, and it goes to the device's debug logcat
+  /// and the test console only, never off the device (ADR-0003).
   static void Function(String line)? debugRawOutput;
 
   /// The most characters of a reply [debugRawOutput] sees.
