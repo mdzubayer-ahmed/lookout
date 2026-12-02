@@ -98,9 +98,14 @@ class NewWatchViewModel extends Notifier<NewWatchState> {
       NewWatchState(link: _clampLink(args.link ?? ''), boardId: args.boardId);
 
   // A link from outside the app only pre-fills the field; cap its size.
-  static String _clampLink(String link) => link.length > LinkRules.maxLength
-      ? link.substring(0, LinkRules.maxLength)
-      : link;
+  static String _clampLink(String link) {
+    if (link.length <= LinkRules.maxLength) return link;
+    var end = LinkRules.maxLength;
+    final last = link.codeUnitAt(end - 1);
+    // Do not leave a lone high surrogate when the cut splits a pair.
+    if (last >= 0xD800 && last <= 0xDBFF) end--;
+    return link.substring(0, end);
+  }
 
   /// The request box. At most 300 characters (SPEC 4.7).
   void setRequest(String text) {

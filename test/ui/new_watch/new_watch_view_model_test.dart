@@ -233,4 +233,15 @@ void main() {
       expect(ai.calls, [(request: _wireframe, link: _bestBuy)]);
     },
   );
+
+  test('B65 a long link is never cut between a surrogate pair', () {
+    final c = make();
+    // Unit 2047 is the high surrogate of an emoji, 2048 its low surrogate.
+    final link = '${'a' * 2047}\u{1F600}';
+    vm(c).setLink(link);
+    final out = read(c).link;
+    expect(out.length, lessThanOrEqualTo(2048));
+    final last = out.codeUnitAt(out.length - 1);
+    expect(last >= 0xD800 && last <= 0xDBFF, isFalse, reason: 'lone high');
+  });
 }
