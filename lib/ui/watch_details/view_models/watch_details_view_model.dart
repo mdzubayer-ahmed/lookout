@@ -282,6 +282,10 @@ class WatchDetailsViewModel extends Notifier<WatchDetailsState> {
   }) async {
     // The view checks too, but the command never trusts it.
     if (TitleRules.problem(title) != null) return NewWatchCopy.titleLength;
+    if (kind == ConditionKind.belowTarget &&
+        !WatchEditRules.validTarget(threshold)) {
+      return NewWatchCopy.targetRange;
+    }
     final current = state.watch;
     final condition = Condition(
       kind: kind,
@@ -395,6 +399,14 @@ abstract final class WatchEditRules {
     if (v == null || !v.isFinite) return null;
     final cents = (v * 100).round();
     return cents > 0 && cents < 100000 * 100 ? cents / 100 : null;
+  }
+
+  /// True for a finite target with 0 < cents < 100000 * 100, the range
+  /// [parseTarget] accepts (B68: the edit command checks it too).
+  static bool validTarget(double? target) {
+    if (target == null || !target.isFinite) return false;
+    final cents = (target * 100).round();
+    return cents > 0 && cents < 100000 * 100;
   }
 
   static bool valid(String title, ConditionKind kind, String target) =>
