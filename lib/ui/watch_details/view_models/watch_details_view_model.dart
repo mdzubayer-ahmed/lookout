@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../data/repositories/first_value.dart';
 import '../../../data/repositories/watch_check_runner.dart';
 import '../../../data/repositories/check_runner_providers.dart';
 import '../../../data/repositories/repository_providers.dart';
@@ -137,49 +138,7 @@ String sourceLabel(SourceKind kind) => switch (kind) {
 };
 
 /// How long Watch details waits for the first value of a watch.
-const firstWatchTimeout = Duration(seconds: 15);
-
-/// [source], with only the FIRST value bounded by [limit]: no value in time
-/// (or a source that closes empty) is a [TimeoutException] (Watch details shows the error with Retry). Later
-/// events are never timed. Cancelling the listener cancels the timer and the
-/// source.
-Stream<T> boundFirst<T>(Stream<T> source, Duration limit) {
-  late final StreamController<T> out;
-  StreamSubscription<T>? sub;
-  Timer? timer;
-  var gotFirst = false;
-  out = StreamController<T>(
-    onListen: () {
-      timer = Timer(limit, () {
-        out.addError(TimeoutException('No first value', limit));
-        sub?.cancel();
-        out.close();
-      });
-      sub = source.listen(
-        (v) {
-          gotFirst = true;
-          timer?.cancel();
-          out.add(v);
-        },
-        onError: (Object e, StackTrace st) {
-          timer?.cancel();
-          out.addError(e, st);
-        },
-        onDone: () {
-          timer?.cancel();
-          // Closed with no value at all: the same "no connection" error.
-          if (!gotFirst) out.addError(TimeoutException('No first value'));
-          out.close();
-        },
-      );
-    },
-    onCancel: () {
-      timer?.cancel();
-      return sub?.cancel();
-    },
-  );
-  return out.stream;
-}
+const firstWatchTimeout = firstValueTimeout;
 
 /// One watch, live (null once deleted or unknown). Disposed when the screen
 /// closes, so reopening it reads afresh. The first value is bounded

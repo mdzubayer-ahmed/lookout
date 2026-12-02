@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lookout/data/repositories/first_value.dart';
 import 'package:lookout/data/repositories/repository_providers.dart';
 import 'package:lookout/ui/watch_details/view_models/watch_details_view_model.dart';
 
@@ -83,7 +84,7 @@ void main() {
     });
   });
 
-  test('a null value arrives: notFound, no timeout error', () {
+  test('a null value is passed on as a value, not a timeout error', () {
     fakeAsync((async) {
       final src = StreamController<Object?>();
       final out = boundFirst<Object?>(src.stream, firstWatchTimeout);

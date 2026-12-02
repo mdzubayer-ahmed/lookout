@@ -29,7 +29,7 @@ class BoardAlertRunner {
   /// Safety net around each repository read.
   final Duration readTimeout;
 
-  Future<T> _first<T>(Stream<T> s) => firstValue(s).timeout(readTimeout);
+  Future<T> _first<T>(Stream<T> s) => firstValue(s, within: readTimeout);
 
   /// How far back checks are loaded (the deal history window, SPEC 4.3).
   final Duration window;
