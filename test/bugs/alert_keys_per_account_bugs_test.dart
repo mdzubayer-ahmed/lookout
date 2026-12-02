@@ -51,28 +51,30 @@ void main() {
     await pumpEventQueue();
   }
 
-  test('B78 shared board: Bo gets the target-day alert Ana already got',
-      () async {
-    final AlertNotice notice = AlertPolicy.boardAlert(
-      BoardAlert(
-        boardId: 'b1',
-        targetId: 't1',
-        day: DateTime.utc(2030, 1, 1),
-        reason: 'Lowest in 60 days',
-        seenBy: 2,
-      ),
-      'Textbooks',
-    );
-    final ana = container.read(alertCenterProvider);
-    expect(await ana.deliver(notice), isA<Delivered>());
+  test(
+    'B78 shared board: Bo gets the target-day alert Ana already got',
+    () async {
+      final AlertNotice notice = AlertPolicy.boardAlert(
+        BoardAlert(
+          boardId: 'b1',
+          targetId: 't1',
+          day: DateTime.utc(2030, 1, 1),
+          reason: 'Lowest in 60 days',
+          seenBy: 2,
+        ),
+        'Textbooks',
+      );
+      final ana = container.read(alertCenterProvider);
+      expect(await ana.deliver(notice), isA<Delivered>());
 
-    await switchToBo();
-    final bo = container.read(alertCenterProvider);
-    expect(bo.ownerUid, isNot(ana.ownerUid));
-    // Bo never saw this alert on any phone.
-    expect(await bo.alreadyAlerted(notice.dedupeKey!), isFalse);
-    expect(await bo.deliver(notice), isA<Delivered>());
-  });
+      await switchToBo();
+      final bo = container.read(alertCenterProvider);
+      expect(bo.ownerUid, isNot(ana.ownerUid));
+      // Bo never saw this alert on any phone.
+      expect(await bo.alreadyAlerted(notice.dedupeKey!), isFalse);
+      expect(await bo.deliver(notice), isA<Delivered>());
+    },
+  );
 
   test('B78 fake build: Bo\'s sample watch alert after Ana\'s', () async {
     const notice = AlertNotice(
@@ -93,8 +95,7 @@ void main() {
     );
   });
 
-  test('B78 same account keeps its repeat window across sign-out/in',
-      () async {
+  test('B78 same account keeps its repeat window across sign-out/in', () async {
     const notice = AlertNotice(
       kind: NoticeKind.watchAlert,
       title: 'Sony',

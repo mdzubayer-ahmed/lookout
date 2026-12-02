@@ -392,7 +392,7 @@ void main() {
       await r.runDaily();
       expect(notes.shown, isEmpty);
       expect(notes.scheduled.single.atUtc.isAfter(now), isTrue);
-      expect(settings.alerts.containsKey('watch:a'), isTrue);
+      expect(settings.alerts.containsKey('u.u1.watch:a'), isTrue);
     });
 
     test('notifications off: nothing shown, nothing marked', () async {

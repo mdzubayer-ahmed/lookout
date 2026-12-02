@@ -115,7 +115,7 @@ void main() {
     final center = container.read(alertCenterProvider);
     expect(await center.deliver(_notice), isA<Delivered>());
     expect(notifications.shown, hasLength(1));
-    expect(settings.alerts.keys, contains('watch:w1'));
+    expect(settings.alerts.keys, contains('u.fake-uid-2.watch:w1'));
   });
 
   test('signed in the whole time: quiet hours still Deferred', () async {

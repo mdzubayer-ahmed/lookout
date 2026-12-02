@@ -5,7 +5,6 @@
 // rebuilds to the signed-out empty list before Bo's screen subscribes.
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lookout/app.dart';

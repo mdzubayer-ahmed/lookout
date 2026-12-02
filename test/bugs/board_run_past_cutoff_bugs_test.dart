@@ -14,11 +14,7 @@ import 'package:lookout/domain/models/board_target.dart';
 
 class _CountingBoards extends FakeBoardRepository {
   _CountingBoards(DateTime now)
-    : super(
-        uid: 'u1',
-        data: FakeBoardData.seeded('u1', now),
-        clock: () => now,
-      );
+    : super(uid: 'u1', data: FakeBoardData.seeded('u1', now), clock: () => now);
   int myBoardsReads = 0;
   int targetReads = 0;
 
