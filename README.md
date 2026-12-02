@@ -10,10 +10,11 @@ condition is met or the price is a real deal, with the reason. COMP 4768 (Fall 2
 - Rules for coding agents: [AGENTS.md](AGENTS.md)
 
 ## Features
-Main runs on in-memory sample data (no Firebase yet; the Firebase backend is in review, PR #30). Accounts, watches, checks and boards are
-in-memory sample data and reset when the app closes (watches also reset on sign out). Settings, the
-Ticketmaster key and the downloaded model stay on the phone.
-- Sign in, create an account, reset a password (fake accounts on the phone for now). Create an account with any email and a password of 6+ characters.
+By default the app runs on in-memory sample data: accounts, watches, checks and boards reset when the app closes
+(watches also reset on sign out). A build switch (`LOOKOUT_BACKEND`, see Run) stores them in Firebase Auth and
+Firestore instead; the Firebase emulators work today, and the live project is not the default yet (T12b, after the
+owner deploys the rules). Settings, the Ticketmaster key and the downloaded model stay on the phone.
+- Sign in, create an account, reset a password (sample accounts on the phone by default; Firebase Auth with the emulator or firebase backend). Create an account with any email and a password of 6+ characters.
 - Watches list with All / Deals / Needs attention filters and a status line per watch.
 - Watch details: value, status, 60-day chart with median and target lines, the "Why" reason, Check now, Edit, Pause or Resume, Delete.
 - Deal score computed from the check history (good deal, percent below the median), never stored.
@@ -24,9 +25,9 @@ Ticketmaster key and the downloaded model stay on the phone.
 - Boards: create a board or join one with a code, share the code, see targets and members; the owner adds and removes targets and members; members add their own daily check, and a board alert needs two different members.
 - Settings: quiet hours, repeat-alert interval, model download (Wi-Fi only switch), Ticketmaster key (stored securely), account and sign out.
 - Hardening: app data is excluded from backup and cleartext traffic is blocked (Android config plus https-only checks in the fetch, download and Ticketmaster code; [docs/features/T14.md](docs/features/T14.md)).
-- Firebase repositories (Auth, Firestore) behind a build switch; the default stays on-phone sample data ([docs/features/T12a.md](docs/features/T12a.md)).
+- Firebase repositories (Auth, Firestore) behind a build switch; the default stays on-phone sample data. Signing out wipes the cached Firestore data ([docs/features/T12a.md](docs/features/T12a.md), [docs/features/T14.md](docs/features/T14.md)).
 
-The live Firebase backend is off by default until the rules are deployed (T12b). `firestore.rules` and its emulator tests are on main.
+The live Firebase backend is off by default until the rules are deployed (T12b). `firestore.rules` and its emulator tests (`test/rules/`) are on main.
 
 Emulator steps for every feature: [docs/demo/DEMO_STEPS.md](docs/demo/DEMO_STEPS.md). Changes: [CHANGELOG.md](CHANGELOG.md).
 

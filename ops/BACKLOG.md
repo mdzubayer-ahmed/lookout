@@ -135,3 +135,4 @@ Part 4 on feature/hardening-4: TitleRules unit cap kept at 320 UTF-16 units (rul
 release APK built by the release workflow with size noted; submission checklist in
 docs/course/REQUIREMENTS.md fully ticked except owner items.
 Note: part 1 (README, AGENTS Run and test, DEMO_STEPS, REQUIREMENTS ticks with evidence, CHANGELOG) done on feature/release in S06; left: release APK by the release workflow with size, R8/minify, final checklist after T12.
+Part 2 (docs after T12a, B53 and the T14 part 4 wipe) done on feature/release-docs-2. Left: the release APK built by the release workflow with its size noted; R8/minify (needs an Android build, owner or CI); the final checklist and the live-console demo step after T12b.

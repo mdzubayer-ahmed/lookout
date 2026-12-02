@@ -1,7 +1,6 @@
 # Demo steps
 
-Device: Pixel 9a emulator `emulator-5554`. Steps only. Main runs on in-memory sample data (no Firebase yet),
-so the data is the same on every start. For the default Settings values (10.1) and the permission dialog (5.3), start from a fresh install: `adb shell pm clear ca.mun.mzahmed.lookout`. Items marked **[owner setup]** need something only the owner can do.
+Device: Pixel 9a emulator `emulator-5554`. Steps only. The default build uses in-memory sample data, so the data is the same on every start. Section 12 uses the Firebase emulator backend instead. For the default Settings values (10.1) and the permission dialog (5.3), start from a fresh install: `adb shell pm clear ca.mun.mzahmed.lookout`. Items marked **[owner setup]** need something only the owner can do.
 
 ## 0. Start
 1. `flutter pub get`, then `flutter run -d emulator-5554`. Expected: the Sign in screen.
@@ -89,7 +88,7 @@ The full procedure, with adb commands for the background run, is in [T09-emulato
 ## 11. Rules and tests (for the video requirements)
 1. `flutter test`. Expected: "All tests passed!".
 2. `firebase emulators:exec --only firestore --project demo-lookout "npm --prefix test/rules test"` (run `npm --prefix test/rules ci` once first). Expected: all rules tests passing, including denied requests.
-3. Firebase console data changing while the app runs: **pending** (needs the live Firebase backend, T12b; not on main).
+3. Firebase console data changing while the app runs: **pending** (needs the live Firebase backend and the owner's rules deploy, T12b; the default build does not use Firebase).
 
 ## 12. Firebase repositories (T12a)
 Default (fake backend):
