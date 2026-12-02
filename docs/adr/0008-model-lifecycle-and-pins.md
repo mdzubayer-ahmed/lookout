@@ -23,6 +23,24 @@ litertlm 1.22.1 accepts core `>=2.7.0 <2.9.0`, so core cannot move to 2.9 withou
   unset sampling comes from the model file, so greedy values are always passed. `ToolChoice.required`
   is ignored (as auto) by FunctionGemma. `createChat`/`createSession` are deprecated (removed in 3.0).
 - `Message.text(isUser:)` defaults to false: we pass `isUser: true`.
+- FunctionGemma tool declarations (core `_formatFunctionGemmaProperties`, mirroring the model's
+  `chat_template.jinja`) skip properties named `type`, `description`, `properties`, `required` or
+  `nullable`. Our fill tool therefore names the type `watch_type` (B53); a property called `type` was
+  never shown to the model. An `enum` is rendered only for STRING properties.
+- `flutter_edge_ai_mediapipe` 1.3.1 (`MobileInferenceModelSession.addQueryChunk`) prepends
+  `[System: ...]` to the first user message of a `.task` session. With tools, that first message is
+  core's FunctionGemma developer turn, which then no longer starts with `<start_of_turn>` and is wrapped
+  as a user turn plus an opened model turn. So for FunctionGemma `.task` we pass no
+  `systemInstruction` and put our system text at the top of the user turn (`FlutterEdgeEngine.turnFor`,
+  B53). LiteRT-LM takes the system instruction natively and keeps it.
+- FunctionGemma replies: `<start_function_call>call:NAME{key:<escape>text<escape>,n:12}<end_function_call>`,
+  possibly followed by `<start_function_response>`. Core parses this into `FunctionCallResponse` only
+  when `<start_function_call>` is present and the body parses in full; otherwise we get a
+  `TextResponse`. `ToolCallParser` reads the same syntax from text, with or without the special tokens
+  and with bare strings, fail-closed, then JSON. Debug builds can print the first 300 characters of each
+  raw reply in the on-device eval (`EdgeLlmService.debugRawOutput`, assert + kDebugMode only).
+  The Hugging Face card and ai.google.dev were unreachable from the agent sandbox (B53), so the
+  format facts come from the 2.8.0 sources, which say they mirror the model's template.
 - Replies: `FunctionCallResponse{name, args}`, `ParallelFunctionCallResponse{calls}`, `TextResponse`.
 - The package exports its own `ModelCatalog` and `ModelFile`: `edge_engine.dart` imports it with a prefix.
 - `litertlm_dart` 0.20.0+3 has a build hook that downloads its native LiteRT-LM library (SHA-256 checked)
