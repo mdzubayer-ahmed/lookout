@@ -170,4 +170,29 @@ void main() {
       expect(uncaught, isEmpty);
     });
   });
+
+  group('boundFirst consumer cancel', () {
+    test('cancelling before the first value cancels timer and source', () {
+      fakeAsync((async) {
+        var sourceCancelled = false;
+        final src = StreamController<int>(
+          onCancel: () => sourceCancelled = true,
+        );
+        final events = <int>[];
+        final errs = <Object>[];
+        final sub = boundFirst(
+          src.stream,
+          limit,
+        ).listen(events.add, onError: errs.add);
+        async.elapse(const Duration(seconds: 5));
+        sub.cancel();
+        async.flushMicrotasks();
+        expect(sourceCancelled, isTrue);
+        expect(async.pendingTimers, isEmpty);
+        async.elapse(limit * 2);
+        expect(events, isEmpty);
+        expect(errs, isEmpty);
+      });
+    });
+  });
 }
