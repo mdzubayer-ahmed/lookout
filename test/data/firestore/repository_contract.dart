@@ -166,6 +166,17 @@ void watchAndCheckContract(
       expect((await _first(h.checks.forWatch(id, since: _epoch))).length, 2);
     });
 
+    test('updateLocator on a missing id throws not-found', () async {
+      await expectLater(
+        h.watches.updateLocator(
+          'nope',
+          SourceKind.microdata,
+          const Locator(path: 'p'),
+        ),
+        throwsA(isA<WatchNotFoundException>()),
+      );
+    });
+
     test('delete removes the watch and its checks', () async {
       final id = await h.watches.create(draft, candidate);
       final other = await h.watches.create(draft, candidate);

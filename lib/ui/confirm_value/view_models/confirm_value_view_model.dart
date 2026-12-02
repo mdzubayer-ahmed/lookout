@@ -10,6 +10,7 @@ import '../../../data/repositories/first_value.dart';
 import '../../../data/repositories/repository_providers.dart';
 import '../../../data/repositories/source_providers.dart';
 import '../../../data/repositories/source_repository.dart';
+import '../../../data/repositories/watch_repository.dart';
 import '../../../domain/models/candidate.dart';
 import '../../../domain/models/enums.dart';
 import '../../../domain/models/source_read.dart';
@@ -17,6 +18,7 @@ import '../../../domain/models/watch.dart';
 import '../../boards/board_copy.dart';
 import '../../core/common_copy.dart';
 import '../../core/pending_draft.dart';
+import '../../core/watch_presentation.dart';
 import '../confirm_copy.dart';
 
 /// What Confirm value shows.
@@ -150,9 +152,11 @@ class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
       final watch = await _watchOnce(args.watchId!);
       if (!ref.mounted || id != _loadId) return;
       if (watch == null) {
+        // The repository says the watch is gone: nothing to retry.
         state = state._with(
           phase: ConfirmPhase.failed,
-          errorText: CommonCopy.noConnection,
+          errorText: WatchCopy.notFound,
+          retry: false,
         );
         return;
       }
@@ -270,8 +274,11 @@ class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
     }
   }
 
-  /// The watch's current value. Listens and cancels without awaiting the
-  /// cancel, so it never waits on the repository's stream teardown.
+  /// The watch's current value; null only when the repository says it does
+  /// not exist. A stream error, a closed stream or a timeout throws, so the
+  /// caller shows "No connection" instead of "not found". Listens and
+  /// cancels without awaiting the cancel, so it never waits on the
+  /// repository's stream teardown.
   Future<Watch?> _watchOnce(String id) {
     final done = Completer<Watch?>();
     final sub = ref
@@ -281,14 +288,14 @@ class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
           (w) {
             if (!done.isCompleted) done.complete(w);
           },
-          onError: (Object _) {
-            if (!done.isCompleted) done.complete(null);
+          onError: (Object e) {
+            if (!done.isCompleted) done.completeError(e);
           },
           onDone: () {
-            if (!done.isCompleted) done.complete(null);
+            if (!done.isCompleted) done.completeError(StateError('closed'));
           },
         );
-    return done.future.whenComplete(() {
+    return done.future.timeout(const Duration(seconds: 15)).whenComplete(() {
       unawaited(sub.cancel());
     });
   }
@@ -355,6 +362,14 @@ class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
         errorText: () => e.error == BoardError.notOwner
             ? BoardCopy.notAllowed
             : CommonCopy.noConnection,
+      );
+    } on WatchNotFoundException {
+      // Again mode: the watch was deleted while the screen was open.
+      if (!ref.mounted) return;
+      state = state._with(
+        phase: ConfirmPhase.failed,
+        errorText: WatchCopy.notFound,
+        retry: false,
       );
     } on Object {
       if (!ref.mounted) return;

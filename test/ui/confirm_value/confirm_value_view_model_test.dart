@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lookout/data/repositories/ai_providers.dart';
@@ -21,7 +22,9 @@ import 'package:lookout/ui/confirm_value/confirm_copy.dart';
 import 'package:lookout/ui/confirm_value/view_models/confirm_value_view_model.dart';
 import 'package:lookout/ui/core/common_copy.dart';
 import 'package:lookout/ui/core/pending_draft.dart';
+import 'package:lookout/ui/core/watch_presentation.dart';
 
+import '../../helpers/silent_watch_repository.dart';
 import '../../helpers/watch_fakes.dart';
 
 const _tiresUrl = 'https://www.canadiantire.ca/en/winter-tires-205-55r16';
@@ -496,6 +499,116 @@ void main() {
       await c.read(confirmValueViewModelProvider(newArgs).notifier).load();
       expect(ai.refindCalls, isEmpty);
       expect(sub.read().selected, 0);
+    });
+  });
+
+  // BUG: B69. Confirm value for a deleted (or unknown) watch id says
+  // "Lookout could not open this page." + "No connection." with a Try again
+  // that can never succeed. SPEC screen 3 names the copy for a deleted id:
+  // "This watch no longer exists." (WatchCopy.notFound).
+  test('B69 Confirm value for a deleted watch shows not found, not No '
+      'connection', () async {
+    const args = (watchId: 'deleted-watch', boardId: null);
+    final sub = container.listen(
+      confirmValueViewModelProvider(args),
+      (_, _) {},
+    );
+    addTearDown(sub.close);
+    await vm(args).load();
+    expect(sub.read().phase, ConfirmPhase.failed);
+    expect(sub.read().errorText, isNot(CommonCopy.noConnection));
+    expect(sub.read().errorText, WatchCopy.notFound);
+    expect(sub.read().canRetry, isFalse);
+  });
+
+  test(
+    'a watch stream error still shows No connection with Try again',
+    () async {
+      fakes.watches.failing = true;
+      final args = (watchId: SampleData.tiresId, boardId: null);
+      final sub = container.listen(
+        confirmValueViewModelProvider(args),
+        (_, _) {},
+      );
+      addTearDown(sub.close);
+      await vm(args).load();
+      expect(sub.read().phase, ConfirmPhase.failed);
+      expect(sub.read().errorText, CommonCopy.noConnection);
+      expect(sub.read().canRetry, isTrue);
+    },
+  );
+
+  test('save after the watch was deleted while open shows not found, no '
+      'retry', () async {
+    final args = (watchId: SampleData.tiresId, boardId: null);
+    final sub = container.listen(
+      confirmValueViewModelProvider(args),
+      (_, _) {},
+    );
+    addTearDown(sub.close);
+    await vm(args).load();
+    expect(sub.read().phase, ConfirmPhase.ready);
+    await fakes.watches.delete(SampleData.tiresId);
+    await vm(args).save();
+    expect(sub.read().phase, ConfirmPhase.failed);
+    expect(sub.read().errorText, WatchCopy.notFound);
+    expect(sub.read().canRetry, isFalse);
+  });
+
+  test('save during an outage still shows No connection', () async {
+    final args = (watchId: SampleData.tiresId, boardId: null);
+    final sub = container.listen(
+      confirmValueViewModelProvider(args),
+      (_, _) {},
+    );
+    addTearDown(sub.close);
+    await vm(args).load();
+    fakes.watches.failing = true;
+    await vm(args).save();
+    expect(sub.read().phase, ConfirmPhase.ready);
+    expect(sub.read().errorText, CommonCopy.noConnection);
+  });
+
+  group('load with a silent watch stream', () {
+    ProviderContainer silent({required bool hang}) {
+      final c = ProviderContainer(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(fakes.auth),
+          clockProvider.overrideWithValue(() => fakes.now),
+          checkRepositoryProvider.overrideWithValue(fakes.checks),
+          sourceRepositoryProvider.overrideWithValue(source),
+          watchRepositoryProvider.overrideWithValue(
+            SilentWatchRepository(checks: fakes.checks, hang: hang),
+          ),
+        ],
+      );
+      addTearDown(c.dispose);
+      return c;
+    }
+
+    const args = (watchId: 'w1', boardId: null);
+
+    test('a stream that closes without a value shows No connection', () async {
+      final c = silent(hang: false);
+      final sub = c.listen(confirmValueViewModelProvider(args), (_, _) {});
+      addTearDown(sub.close);
+      await c.read(confirmValueViewModelProvider(args).notifier).load();
+      expect(sub.read().phase, ConfirmPhase.failed);
+      expect(sub.read().errorText, CommonCopy.noConnection);
+      expect(sub.read().canRetry, isTrue);
+    });
+
+    test('a stream that never emits times out to No connection', () {
+      fakeAsync((async) {
+        final c = silent(hang: true);
+        final sub = c.listen(confirmValueViewModelProvider(args), (_, _) {});
+        c.read(confirmValueViewModelProvider(args).notifier).load();
+        async.elapse(const Duration(seconds: 16));
+        expect(sub.read().phase, ConfirmPhase.failed);
+        expect(sub.read().errorText, CommonCopy.noConnection);
+        expect(sub.read().canRetry, isTrue);
+        sub.close();
+      });
     });
   });
 }

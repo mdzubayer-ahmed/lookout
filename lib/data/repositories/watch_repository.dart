@@ -14,6 +14,15 @@ class WatchRepositoryException implements Exception {
   String toString() => 'WatchRepositoryException';
 }
 
+/// Thrown when the repository knows the watch does not exist (not when it
+/// merely could not be reached).
+class WatchNotFoundException extends WatchRepositoryException {
+  const WatchNotFoundException();
+
+  @override
+  String toString() => 'WatchNotFoundException';
+}
+
 /// The signed-in user's watches. Fake in fake_watch_repository.dart; the
 /// Firestore implementation arrives with T12.
 abstract class WatchRepository {
