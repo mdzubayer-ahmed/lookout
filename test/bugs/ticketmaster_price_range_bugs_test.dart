@@ -36,5 +36,5 @@ void main() {
       '{"priceRanges":[{"min":250000,"max":250000}],$onsale}',
     ).event('Z7r9', key);
     expect(huge, isA<TicketmasterNoPrice>());
-  }, skip: 'B56 open');
+  });
 }
