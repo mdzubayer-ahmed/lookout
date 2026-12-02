@@ -2,6 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lookout/data/services/firebase_bootstrap.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lookout/data/repositories/alert_center.dart';
+import 'package:lookout/domain/models/alert_notice.dart';
 import 'package:lookout/data/repositories/check_runner_providers.dart';
 import 'package:lookout/data/repositories/fake_auth_repository.dart';
 import 'package:lookout/data/repositories/fake_notification_repository.dart';
@@ -117,6 +119,44 @@ void main() {
           );
         }
         expect(cancels, 2);
+      },
+    );
+
+    test(
+      'a built container delivers while signed in, not after sign-out',
+      () async {
+        final auth = FakeAuthRepository(signedInEmail: 'bo@mun.ca');
+        final notes = FakeNotificationRepository();
+        final container = await buildBackgroundContainer(
+          config: const AppConfig(),
+          session: (_) async => (auth: auth, firebase: null),
+          makeNotifications: (_) async => notes,
+          makeSettings: FakeSettingsRepository.new,
+        );
+        addTearDown(container.dispose);
+        const notice = AlertNotice(
+          kind: NoticeKind.watchAlert,
+          title: 'Jazz night: \$79',
+          body: 'Below your target',
+          route: '/watches/w1',
+        );
+        final center = container.read(alertCenterProvider);
+        expect(await center.deliver(notice), isA<Delivered>());
+        expect(notes.shown, hasLength(1));
+
+        await auth.signOut();
+        expect(
+          await center.deliver(
+            const AlertNotice(
+              kind: NoticeKind.watchAlert,
+              title: 'Other',
+              body: 'Below your target',
+              route: '/watches/w2',
+            ),
+          ),
+          isA<Suppressed>(),
+        );
+        expect(notes.shown, hasLength(1));
       },
     );
 
