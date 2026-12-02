@@ -73,31 +73,30 @@ void main() {
       );
     });
 
-    test(
-      'a signed-out Firebase run is skipped with no repository calls',
-      () async {
-        var started = false;
-        final ok = await runDailyTask(
-          () => buildBackgroundContainer(
-            config: firebase,
-            session: (_) async => (auth: FakeAuthRepository(), firebase: null),
-            makeNotifications: (_) async {
-              started = true;
-              return FakeNotificationRepository();
-            },
-          ),
-        );
-        expect(ok, isTrue);
-        expect(started, isFalse, reason: 'nothing is started when signed out');
-        await expectLater(
-          buildBackgroundContainer(
-            config: firebase,
-            session: (_) async => (auth: FakeAuthRepository(), firebase: null),
-          ),
-          throwsA(isA<BackgroundSignedOut>()),
-        );
-      },
-    );
+    test('a signed-out Firebase run is skipped and builds no check-run repositories', () async {
+      var started = false;
+      final ok = await runDailyTask(
+        () => buildBackgroundContainer(
+          config: firebase,
+          session: (_) async => (auth: FakeAuthRepository(), firebase: null),
+          cancelHeldNotices: () async {},
+          makeNotifications: (_) async {
+            started = true;
+            return FakeNotificationRepository();
+          },
+        ),
+      );
+      expect(ok, isTrue);
+      expect(started, isFalse, reason: 'nothing is started when signed out');
+      await expectLater(
+        buildBackgroundContainer(
+          config: firebase,
+          session: (_) async => (auth: FakeAuthRepository(), firebase: null),
+          cancelHeldNotices: () async {},
+        ),
+        throwsA(isA<BackgroundSignedOut>()),
+      );
+    });
 
     test(
       'a signed-out run cancels held notices, even if that throws',
