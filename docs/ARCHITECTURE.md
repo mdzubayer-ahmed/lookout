@@ -93,6 +93,7 @@ its own isolate and skips the run when signed out. Details: `docs/features/T12a.
 - One view model per screen (Notifier/AsyncNotifier). Views never touch repositories.
 - Providers for repositories live in `data/repositories/repository_providers.dart`; tests override them
   with fakes.
+- Sign-out isolation for repository streams: consumer providers must `ref.watch` the repository providers (which are keyed on the uid), so a uid change rebuilds them and closes the old listeners. Never keep a long-lived `ref.read` subscription to a repository.
 - Auth gate widget picks Sign in vs the shell; shell route with bottom nav (Watches, Boards, Settings).
 
 ## Background isolate rules
