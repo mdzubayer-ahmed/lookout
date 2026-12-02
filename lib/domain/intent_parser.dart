@@ -99,11 +99,11 @@ abstract final class IntentParser {
       r'(?= \d{3}(?!\d)|[^\w ]|$| ?(?:[$€£]|(?:dollars|bucks|cad|usd|eur|gbp|euros?)\b|'
       r'(?:or|and) (?:less|under|below|lower|cheaper|fewer)))';
   static const _num =
-      r'((?:\d{1,3}(?:[.,]\d{3}|[ ]\d{3}(?!\d)' +
-      _numEnd +
+      r'((?:\d{1,3}(?:[.,]\d{3}|[ ]\d{3}(?!\d)'
+      '$_numEnd'
       r')+(?:[.,]\d{1,2})?(?!\d)'
-          r'|\d{1,6}(?:[.,]\d{1,2})?(?!\d))'
-          r'(?:k\b|(?!(?:dollars|bucks|cad|usd|eur|gbp|euros?)\b)[a-z]+)?)';
+      r'|\d{1,6}(?:[.,]\d{1,2})?(?!\d))'
+      r'(?:k\b|(?!(?:dollars|bucks|cad|usd|eur|gbp|euros?)\b)[a-z]+)?)';
   static const _cur = r'(?:(?:ca|us|c|a)?\$|€|£)';
   static const _curWord = r'(?: ?(?:dollars|bucks|cad|usd|eur|gbp|euros?))';
 
