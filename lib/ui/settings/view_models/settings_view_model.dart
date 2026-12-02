@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../data/repositories/ai_providers.dart';
 import '../../../data/repositories/auth_repository.dart';
 import '../../../data/repositories/check_runner_providers.dart';
+import '../../../data/repositories/notice_cleaner.dart';
 import '../../../data/repositories/repository_providers.dart';
 import '../../../domain/models/alert_settings.dart';
 import '../../../domain/models/model_status.dart';
@@ -170,17 +171,11 @@ class SettingsViewModel extends Notifier<SettingsState> {
   /// text when sign out fails (the user stays signed in), or null. The key
   /// stays on the phone (D28).
   Future<String?> signOut() async {
-    // Read before signing out: the auth change rebuilds this provider.
-    final notifications = ref.read(notificationRepositoryProvider);
+    // The cleaner also runs on any signed-out state (auth listener); this
+    // call covers the Settings path and sets the retry flag before sign-out.
+    await ref.read(noticeCleanerProvider).cancel();
     try {
       await ref.read(authRepositoryProvider).signOut();
-      // Held and shown alerts belong to the last user; a failure here must
-      // not undo the sign-out.
-      try {
-        await notifications.cancelAll();
-      } on Object {
-        // Ignored on purpose.
-      }
       return null;
     } on AuthFailure {
       return CommonCopy.noConnection;

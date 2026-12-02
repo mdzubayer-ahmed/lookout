@@ -40,6 +40,7 @@ void main() {
   // Expected: the quiet-hours end is never before now.
   // The bug needs a DST time zone; run with
   //   TZ=America/St_Johns flutter test test/bugs/quiet_hours_bugs_test.dart
+  // Manual run (skips in UTC CI): TZ=America/St_Johns flutter test test/bugs/quiet_hours_bugs_test.dart
   final fallBack = _fallBack();
   final skip = fallBack == null
       ? 'B58 needs a DST time zone: run with TZ=America/St_Johns'
