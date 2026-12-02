@@ -136,6 +136,22 @@ void main() {
       ));
     });
 
+    test('an existing member opens the board without typing a name', () async {
+      final c = containerFor(fakes);
+      final vm = await vmOf(c);
+      expect(await vm.join('K7P-29Q', 'Sam'), SampleBoards.concertsId);
+      expect(await vm.join('k7p-29q', '  '), SampleBoards.concertsId);
+      expect(
+        c.read(boardsViewModelProvider).joinError,
+        BoardCopy.alreadyMember,
+      );
+      // A genuine join still needs a name; a bad code is still a bad code.
+      expect(await vm.join('ZZZ-ZZZ', ''), isNull);
+      expect(c.read(boardsViewModelProvider).joinError, BoardCopy.nameRequired);
+      expect(await vm.join('nope', ''), isNull);
+      expect(c.read(boardsViewModelProvider).joinError, BoardCopy.invalidCode);
+    });
+
     test('a missing or too long name is refused', () async {
       final c = containerFor(fakes);
       final vm = await vmOf(c);
