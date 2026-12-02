@@ -73,11 +73,11 @@ void main() {
     );
   });
 
-  test('weak-password is the generic failure', () async {
+  test('weak-password is its own failure kind', () async {
     service.code = 'weak-password';
     await expectLater(
       repo.createAccount('a@b.c', 'pw'),
-      throwsA(const AuthFailure(AuthFailureKind.unknown)),
+      throwsA(const AuthFailure(AuthFailureKind.weakPassword)),
     );
   });
 

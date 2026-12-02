@@ -9,15 +9,23 @@ void main() {
   // cluster, so only the code point cap can stop it.
   const vowel = '\u1161';
 
-  test('a jamo run is one grapheme, yet a stored title never passes 320', () {
+  test('a jamo run is one grapheme, yet a stored title never passes 320 units', () {
     expect((vowel * 300).characters.length, 1);
     // normalize() cuts input to IntentParser.maxLength (300) code points,
-    // below the rules' 320, so whatever is accepted is storable.
+    // below the rules' 320 units, so whatever is accepted is storable.
     for (final raw in [vowel * 320, vowel * 5000, '\u1100${vowel * 400}']) {
       final stored = TitleRules.normalize(raw);
-      expect(stored.runes.length, lessThanOrEqualTo(TitleRules.maxRunes));
+      expect(stored.length, lessThanOrEqualTo(TitleRules.maxUnits));
       expect(TitleRules.problem(raw), isNull);
     }
+  });
+
+  test('astral titles are capped by UTF-16 units like the rules', () {
+    expect(TitleRules.problem('\u{20000}' * 80), isNull); // 160 units
+    expect(
+      TitleRules.problem('\u{20000}\u{1D167}\u{1D167}' * 80), // 480 units
+      TitleProblem.tooLong,
+    );
   });
 
   test('ordinary 80 and 81 character titles keep the grapheme cap', () {
