@@ -70,7 +70,15 @@ class AlertCenter {
     return run;
   }
 
+  /// True while the account this center was built for is still the one
+  /// signed in. Checked right before a notice is shown or held (B77).
+  bool _ownerStillSignedIn() {
+    final owner = ownerUid;
+    return owner != null && currentUid() == owner;
+  }
+
   Future<AlertDelivery> _deliver(AlertNotice notice) async {
+    if (!_ownerStillSignedIn()) return const Suppressed();
     final now = clock();
     final prefs = await settings.alertSettings();
     final dedupe = notice.dedupeKey;
@@ -88,6 +96,9 @@ class AlertCenter {
     }
     if (!await notifications.enabled()) return const Suppressed();
 
+    // Every await above can outlive the account: a sign-out or an account
+    // switch while the check ran. Nothing is shown, held or marked then.
+    if (!_ownerStillSignedIn()) return const Suppressed();
     final end = AlertPolicy.quietHoursEnd(now.toLocal(), prefs);
     final AlertDelivery delivery;
     if (end == null) {
