@@ -144,12 +144,19 @@ abstract final class AlertPolicy {
     if (!inside) return null;
     // Same day when the end is still ahead today, else tomorrow.
     final addDay = m < end ? 0 : 1;
-    return DateTime(
+    final wall = DateTime(
       nowLocal.year,
       nowLocal.month,
       nowLocal.day + addDay,
       end ~/ 60,
       end % 60,
     );
+    if (wall.isAfter(nowLocal)) return wall;
+    // DST fall-back: the wall-clock time resolved to the first pass of a
+    // repeated hour, before now (B58). Count the minutes from now instead.
+    final minutes = (end - m + 1440) % 1440;
+    return nowLocal
+        .add(Duration(minutes: minutes == 0 ? 1440 : minutes))
+        .subtract(Duration(seconds: nowLocal.second));
   }
 }

@@ -170,12 +170,14 @@ class SettingsViewModel extends Notifier<SettingsState> {
   /// text when sign out fails (the user stays signed in), or null. The key
   /// stays on the phone (D28).
   Future<String?> signOut() async {
+    // Read before signing out: the auth change rebuilds this provider.
+    final notifications = ref.read(notificationRepositoryProvider);
     try {
       await ref.read(authRepositoryProvider).signOut();
       // Held and shown alerts belong to the last user; a failure here must
       // not undo the sign-out.
       try {
-        await ref.read(notificationRepositoryProvider).cancelAll();
+        await notifications.cancelAll();
       } on Object {
         // Ignored on purpose.
       }
