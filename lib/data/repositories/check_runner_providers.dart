@@ -29,14 +29,9 @@ final notificationRepositoryProvider = Provider<NotificationRepository>(
   (ref) => FakeNotificationRepository(),
 );
 
-/// Build with `--dart-define=LOOKOUT_LIVE_SOURCES=true` to let the daily
-/// check read real pages; until the Firebase slice (D19) it defaults to the
-/// fake source.
-const liveSources = bool.fromEnvironment('LOOKOUT_LIVE_SOURCES');
-
 /// What the check runner reads pages with (never the model).
 final runnerSourceProvider = Provider<SourceRepository>((ref) {
-  if (!liveSources) {
+  if (!ref.watch(appConfigProvider).liveSources) {
     return FakeSourceRepository()..reads.addAll(SampleBoards.sourceReads);
   }
   // Ticketmaster first for event links with a saved key (SPEC 4.2, D28).

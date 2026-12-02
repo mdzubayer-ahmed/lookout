@@ -21,6 +21,12 @@ abstract class CheckRepository {
     double? below,
   });
 
+  /// Everything the deal score of [watchId] needs at [now], without the whole
+  /// history: [scoreHistory] with the 60-day window ending at [now] and no new
+  /// reading. This is what lists and cards read; never [forWatch] from the
+  /// beginning of time.
+  Future<List<Check>> dealScoreInputs(String watchId, {required DateTime now});
+
   /// How many checks [forWatch] would return now.
   Future<int> count(String watchId, {required DateTime since});
 

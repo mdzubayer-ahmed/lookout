@@ -20,7 +20,8 @@ state is in `ops/state:STATE.md`.
 | T10 | feature/boards | done | T05 | flutter-developer |
 | T10b | feature/board-targets | done | T06, T07, T09 | flutter-developer, security-specialist |
 | T11 | feature/settings | done | T08, T09 | flutter-developer, security-specialist |
-| T12 | feature/firebase | blocked:H3,H6 | T10, T11 | firebase-engineer |
+| T12a | feature/firebase | done | T10, T11 | firebase-engineer |
+| T12b | feature/firebase-live | todo | T12a, H3, H6, H7, H8 | firebase-engineer, release-manager |
 | T13 | feature/rules | done | T01 (tests), T12 (deploy, H7) | firebase-engineer, security-specialist |
 | T14 | feature/hardening | todo | T12, T13 | security-specialist, performance-engineer, bug-hunter |
 | T15 | feature/optional-ask-lookout | todo | T14 | on-device-ai-engineer |
@@ -107,7 +108,7 @@ Boards card counts must refresh with Firestore; Boards dialog errors survive car
 only, Ticketmaster key saved with flutter_secure_storage (masked, never logged), account email, sign out;
 TicketmasterService adapter used by the engine when a key is present.
 
-**T12 firebase.** Firebase services + Firebase repositories for auth, watches, checks, boards; providers
+**T12a firebase (done), T12b firebase-live (todo; deps H7, H8: flips the default backend).** Firebase services + Firebase repositories for auth, watches, checks, boards; providers
 swapped; offline persistence; `lib/ui` has no Firebase import; tests still on fakes; app runs against the
 owner's project. Also: the background dispatcher's container uses a hardcoded `FakeAuthRepository`
 (lib/data/services/background_dispatcher.dart); T12 must give it the real signed-in user, and firstValue reads

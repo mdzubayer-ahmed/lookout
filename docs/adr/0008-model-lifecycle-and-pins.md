@@ -54,18 +54,24 @@ litertlm 1.22.1 accepts core `>=2.7.0 <2.9.0`, so core cannot move to 2.9 withou
 | arm64-v8a | FunctionGemma `.task` + Qwen3 0.6B `wi4b32_afp32.litertlm` (Tier 2), ~629 MB (D29) | "Qwen3 0.6B" |
 | other ABI, or not Android (tests, desktop) | none | unsupported (`UnavailableLlmService(unsupported)`) |
 Qwen3: pinned revision `e6687177...`, 344,671,744 bytes, SHA-256 `03e7da1e...2856` (from the litertlm
-1.22.1 generated catalog). FunctionGemma: **not pinned yet**. On 2026-11-30 the agent tried the public
-Hugging Face metadata API (`/api/models/<repo>/revision/main`, `/tree/<sha>`); the sandbox egress policy
-refused huggingface.co (403), so no commit, size or hash could be read, and the URL still uses `main`.
+1.22.1 generated catalog). FunctionGemma: pinned, see the amendment below.
 
 **Dev-only exception (unpinned files).** `ModelDownloader.allowUnpinned` defaults to `!kReleaseMode`:
 - debug/profile builds may download an unpinned file (size-capped), record its computed hash and report
   it as `ModelStatus.pinReport`; the eval harness prints it as a `PIN ...` line;
 - release builds refuse an unpinned file before any request (`DownloadResult.checksum`) and never
   report one as ready, even if a debug build left it on disk.
-The exception ends when the owner pins FunctionGemma (commit URL, exact size, SHA-256 in
-`ModelCatalog.functionGemma`) and removes it from the list in `model_catalog_test.dart`; it must end
-before the release APK (T16). Until then a release build has Tier 0 only on x86_64.
+The exception no longer covers any catalog file (see the amendment below). The code path stays for
+debug builds only, in case a new file is added before it is pinned.
+
+**Amendment (2026-12-01): FunctionGemma is pinned** (commit f5076d9, `lib/data/services/model_catalog.dart`).
+- Revision `5576af584d75618cdf0cd07b5e79c6fd9ac0ace5` (short `5576af5`), 284,368,375 bytes, SHA-256
+  `1312345025986225edf8a9d3dfc49a2d7dc41dcf6a4420da5f348eff9d0f185a`.
+- Source: the `X-Repo-Commit`, `X-Linked-Size` and `X-Linked-ETag` headers from Hugging Face; the owner's
+  on-device download on 2026-12-01 verified the file against this hash.
+- The URL uses the revision, not `main`. A wrong pin fails closed with `checksum`.
+- Release x86_64 builds therefore get Tier 1, not Tier 0 only.
+- The download follows Hugging Face's regional CDN hosts (`ModelDownloader.isModelHost`).
 
 ## Lifecycle
 - Download: Settings only, Wi-Fi only by default (D26, `connectivity_plus`; Wi-Fi or Ethernet counts),
@@ -94,5 +100,5 @@ before the release APK (T16). Until then a release build has Tier 0 only on x86_
 
 ## Open risks
 - No arm64 device: Tier 2 and LiteRT-LM are proven only with fakes.
-- FunctionGemma is not pinned; its URL may need a Hugging Face licence click (owner check).
+- Closed 2026-12-01: FunctionGemma is pinned and downloaded on device (amendment above).
 - APK size with MediaPipe tasks-genai and LiteRT-LM native libraries is unmeasured (40 MB budget).

@@ -64,3 +64,7 @@ ADR-0008 (T08). The ADR-0001 tool drops `notes` (ADR-0003: no free text) and has
 - The app is fully usable on the TA's emulator (Tier 0 + Tier 1) and better on a real Pixel (Tier 2).
 - The model can never invent a price: it can only choose a candidate that appears in the page.
 - See ADR-0002 for why Samsung's LittleBit is research, not the shipping path.
+
+## Note (T12a)
+On the `emulator` and `firebase` backends `bootstrapFirebase` runs before `runApp`, ahead of the first frame. The
+default `fake` backend skips it, so start-up is unaffected there.

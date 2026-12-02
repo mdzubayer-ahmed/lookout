@@ -8,10 +8,13 @@ environment:
 
 dependencies:
   characters: ^1.4.1
+  cloud_firestore: ^7.2.0
   # D26: Wi-Fi only check before a model download (already pulled in by
   # flutter_edge_ai via background_downloader).
   connectivity_plus: ^7.3.2
   crypto: ^3.0.8
+  firebase_auth: ^7.1.0
+  firebase_core: ^5.2.0
   fl_chart: ^1.3.2
   # Pinned exactly (ADR-0008): litertlm 1.22.1 caps core below 2.9.
   flutter_edge_ai: 2.8.0
@@ -39,6 +42,7 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   yaml: ^3.1.4
   fake_async: ^1.3.3
+  fake_cloud_firestore: ^4.5.0
 
 flutter:
   uses-material-design: true
