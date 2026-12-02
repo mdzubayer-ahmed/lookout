@@ -3,6 +3,14 @@ import 'dart:async';
 /// The longest the app waits for the first value of a repository stream.
 const firstValueTimeout = Duration(seconds: 15);
 
+/// Cancels [sub] without waiting and without letting a failing cancel future
+/// (for example a Firestore teardown error) escape as an uncaught zone error,
+/// which would also crash the background isolate. The error is irrelevant: the
+/// caller already has its answer.
+void _cancelQuietly(StreamSubscription<Object?> sub) {
+  unawaited(sub.cancel().then<void>((_) {}, onError: (Object _) {}));
+}
+
 /// The first event of [stream]. Cancels without waiting for the cancel to
 /// finish, so a repository's stream teardown never delays a check.
 ///
@@ -34,7 +42,7 @@ Future<T> firstValue<T>(Stream<T> stream, {Duration? within}) {
   }
   return done.future.whenComplete(() {
     timer?.cancel();
-    unawaited(sub.cancel());
+    _cancelQuietly(sub);
   });
 }
 
@@ -51,7 +59,8 @@ Stream<T> boundFirst<T>(Stream<T> source, Duration limit) {
     onListen: () {
       timer = Timer(limit, () {
         out.addError(TimeoutException('No first value', limit));
-        sub?.cancel();
+        final s = sub;
+        if (s != null) _cancelQuietly(s);
         out.close();
       });
       sub = source.listen(
@@ -76,7 +85,9 @@ Stream<T> boundFirst<T>(Stream<T> source, Duration limit) {
     onResume: () => sub?.resume(),
     onCancel: () {
       timer?.cancel();
-      return sub?.cancel();
+      // close() after the timeout also runs this; a failing source cancel
+      // must not surface as an uncaught error there.
+      return sub?.cancel().then<void>((_) {}, onError: (Object _) {});
     },
   );
   return out.stream;

@@ -120,4 +120,54 @@ void main() {
       });
     });
   });
+
+  group('a cancel that throws never becomes an uncaught error', () {
+    StreamController<int> failingCancel() => StreamController<int>(
+      onCancel: () => Future<void>.error(StateError('teardown failed')),
+    );
+
+    Future<List<Object>> uncaughtDuring(Future<void> Function() body) async {
+      final uncaught = <Object>[];
+      await runZonedGuarded(() async {
+        await body();
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }, (e, _) => uncaught.add(e));
+      return uncaught;
+    }
+
+    test('firstValue value path', () async {
+      final uncaught = await uncaughtDuring(() async {
+        final src = failingCancel();
+        final f = firstValue(src.stream);
+        src.add(1);
+        expect(await f, 1);
+      });
+      expect(uncaught, isEmpty);
+    });
+
+    test('firstValue timeout path', () async {
+      final uncaught = await uncaughtDuring(() async {
+        final src = failingCancel();
+        await expectLater(
+          firstValue(src.stream, within: const Duration(milliseconds: 5)),
+          throwsA(isA<TimeoutException>()),
+        );
+      });
+      expect(uncaught, isEmpty);
+    });
+
+    test('boundFirst timeout path', () async {
+      final uncaught = await uncaughtDuring(() async {
+        final src = failingCancel();
+        final errs = <Object>[];
+        boundFirst(
+          src.stream,
+          const Duration(milliseconds: 5),
+        ).listen((_) {}, onError: errs.add);
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+        expect(errs.single, isA<TimeoutException>());
+      });
+      expect(uncaught, isEmpty);
+    });
+  });
 }
