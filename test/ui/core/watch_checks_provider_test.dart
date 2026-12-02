@@ -31,9 +31,8 @@ class _CountingRepo extends FakeCheckRepository {
     reads++;
     if (failReads) throw Exception('firestore unavailable');
     if (reads > 1 && slowReads > Duration.zero) {
-      return Future<void>.delayed(
-        slowReads,
-      ).then((_) => super.dealScoreInputs(watchId, now: now));
+      return Future<void>.delayed(slowReads)
+          .then((_) => super.dealScoreInputs(watchId, now: now));
     }
     return super.dealScoreInputs(watchId, now: now);
   }
@@ -100,32 +99,35 @@ void main() {
     expect(ids, contains('p'));
   });
 
-  test('B71 no emission shows the stale D while the re-read is in flight', () async {
-    final repo = _CountingRepo([
-      _check('first', 100, 200),
-      _check('c70', 70, 80),
-      _check('c65', 65, 95),
-      for (var d = 50; d >= 5; d -= 5) _check('w$d', d, 120),
-      _check('c1', 1, 100),
-    ])..slowReads = const Duration(milliseconds: 50);
-    final c = _container(repo);
-    final emissions = <List<Check>>[];
-    c.listen(watchChecksProvider(_id), (_, next) {
-      final v = next.value;
-      if (v != null) emissions.add(v);
-    }, fireImmediately: true);
-    await c.read(watchChecksProvider(_id).future);
-    await pumpEventQueue();
-    emissions.clear();
+  test(
+    'B71 no emission shows the stale D while the re-read is in flight',
+    () async {
+      final repo = _CountingRepo([
+        _check('first', 100, 200),
+        _check('c70', 70, 80),
+        _check('c65', 65, 95),
+        for (var d = 50; d >= 5; d -= 5) _check('w$d', d, 120),
+        _check('c1', 1, 100),
+      ])..slowReads = const Duration(milliseconds: 50);
+      final c = _container(repo);
+      final emissions = <List<Check>>[];
+      c.listen(watchChecksProvider(_id), (_, next) {
+        final v = next.value;
+        if (v != null) emissions.add(v);
+      }, fireImmediately: true);
+      await c.read(watchChecksProvider(_id).future);
+      await pumpEventQueue();
+      emissions.clear();
 
-    await repo.add(_check('c0', 0, 90));
-    await Future<void>.delayed(const Duration(milliseconds: 200));
+      await repo.add(_check('c0', 0, 90));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
 
-    expect(emissions, isNotEmpty);
-    for (final e in emissions) {
-      expect(e.last.id, 'c0');
-      expect(DealScore.from(e, testNow)?.why(), isNot(contains('100 days')));
-      expect(DealScore.from(e, testNow)?.why(), contains('70 days'));
-    }
-  });
+      expect(emissions, isNotEmpty);
+      for (final e in emissions) {
+        expect(e.last.id, 'c0');
+        expect(DealScore.from(e, testNow).why(), isNot(contains('100 days')));
+        expect(DealScore.from(e, testNow).why(), contains('70 days'));
+      }
+    },
+  );
 }
