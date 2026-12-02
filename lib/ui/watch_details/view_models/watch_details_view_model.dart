@@ -282,14 +282,19 @@ class WatchDetailsViewModel extends Notifier<WatchDetailsState> {
   }) async {
     // The view checks too, but the command never trusts it.
     if (TitleRules.problem(title) != null) return NewWatchCopy.titleLength;
+    final current = state.watch;
+    if (current != null && !current.type.allowedConditions.contains(kind)) {
+      return WatchCopy.alertNotAllowed;
+    }
     if (kind == ConditionKind.belowTarget &&
         !WatchEditRules.validTarget(threshold)) {
       return NewWatchCopy.targetRange;
     }
-    final current = state.watch;
     final condition = Condition(
       kind: kind,
-      threshold: kind == ConditionKind.belowTarget ? threshold : null,
+      threshold: kind == ConditionKind.belowTarget
+          ? (threshold! * 100).round() / 100
+          : null,
       currency: current?.condition.currency ?? 'CAD',
     );
     return _run(
