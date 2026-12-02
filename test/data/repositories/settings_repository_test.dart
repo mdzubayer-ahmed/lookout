@@ -204,6 +204,69 @@ void main() {
     expect((await repo.alertSettings()).quietStartMinute, 60);
   });
 
+  for (final bad in [
+    '-5,120,3',
+    '60,1440,3',
+    '60,120,5x',
+    '60,120,4',
+    '60,120',
+    '60,120,3,9',
+    '',
+  ]) {
+    test('a bad packed value "$bad" falls back to the old keys', () async {
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.withData({
+            'settings.alerts': bad,
+            'settings.quietStartMinute': 60,
+            'settings.quietEndMinute': 120,
+            'settings.repeatAfterDays': 7,
+          });
+      final repo = PrefsSettingsRepository(secure: FakeSecureStoreService());
+      expect(
+        await repo.alertSettings(),
+        const AlertSettings(
+          quietStartMinute: 60,
+          quietEndMinute: 120,
+          repeatAfterDays: 7,
+        ),
+      );
+    });
+  }
+
+  test('a bad packed value with no old keys gives the defaults', () async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.withData({'settings.alerts': '60,120'});
+    final repo = PrefsSettingsRepository(secure: FakeSecureStoreService());
+    expect(await repo.alertSettings(), const AlertSettings());
+  });
+
+  test('a save removes the old keys', () async {
+    final platform = InMemorySharedPreferencesAsync.withData({
+      'settings.quietStartMinute': 60,
+      'settings.quietEndMinute': 120,
+      'settings.repeatAfterDays': 7,
+    });
+    SharedPreferencesAsyncPlatform.instance = platform;
+    final repo = PrefsSettingsRepository(secure: FakeSecureStoreService());
+    await repo.saveAlertSettings(const AlertSettings(quietStartMinute: 30));
+    final all = await platform.getPreferences(
+      const GetPreferencesParameters(filter: PreferencesFilters()),
+      const SharedPreferencesOptions(),
+    );
+    expect(all.keys.toSet(), {'settings.alerts'});
+  });
+
+  test('wrong-typed stored values read as missing, never throw', () async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.withData({
+          'settings.alerts': 5,
+          'settings.quietStartMinute': 'x',
+          'settings.repeatAfterDays': 'y',
+        });
+    final repo = PrefsSettingsRepository(secure: FakeSecureStoreService());
+    expect(await repo.alertSettings(), const AlertSettings());
+  });
+
   test('permission is requested once, then only reported', () async {
     final service = _FakeService();
     final repo = LocalNotificationRepository(

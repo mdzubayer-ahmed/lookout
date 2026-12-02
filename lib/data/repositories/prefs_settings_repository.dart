@@ -32,12 +32,12 @@ class PrefsSettingsRepository implements SettingsRepository {
 
   @override
   Future<AlertSettings> alertSettings() async {
-    final packed = _unpack(await _prefs.getString(_alerts));
+    final packed = _unpack(await _safe(() => _prefs.getString(_alerts)));
     if (packed != null) return packed;
     const d = AlertSettings();
-    final start = await _prefs.getInt(_quietStart);
-    final end = await _prefs.getInt(_quietEnd);
-    final repeat = await _prefs.getInt(_repeat);
+    final start = await _safe(() => _prefs.getInt(_quietStart));
+    final end = await _safe(() => _prefs.getInt(_quietEnd));
+    final repeat = await _safe(() => _prefs.getInt(_repeat));
     return AlertSettings(
       quietStartMinute: _minute(start) ?? d.quietStartMinute,
       quietEndMinute: _minute(end) ?? d.quietEndMinute,
@@ -46,6 +46,15 @@ class PrefsSettingsRepository implements SettingsRepository {
           ? repeat
           : d.repeatAfterDays,
     );
+  }
+
+  /// A value of the wrong type (corrupt prefs) reads as missing.
+  static Future<T?> _safe<T>(Future<T?> Function() read) async {
+    try {
+      return await read();
+    } on Object {
+      return null;
+    }
   }
 
   static int? _minute(int? m) => m != null && m >= 0 && m < 1440 ? m : null;
@@ -70,10 +79,22 @@ class PrefsSettingsRepository implements SettingsRepository {
   }
 
   @override
-  Future<void> saveAlertSettings(AlertSettings s) => _prefs.setString(
-    _alerts,
-    '${s.quietStartMinute},${s.quietEndMinute},${s.repeatAfterDays}',
-  );
+  Future<void> saveAlertSettings(AlertSettings s) async {
+    await _prefs.setString(
+      _alerts,
+      '${s.quietStartMinute},${s.quietEndMinute},${s.repeatAfterDays}',
+    );
+    // The old keys are stale now; drop them so an unreadable packed value
+    // falls back to defaults, not to pre-upgrade values. Best effort: the
+    // packed key already wins when it is readable.
+    for (final key in [_quietStart, _quietEnd, _repeat]) {
+      try {
+        await _prefs.remove(key);
+      } on Object {
+        // Harmless: the packed key takes precedence.
+      }
+    }
+  }
 
   @override
   Future<DateTime?> lastAlertAt(String key) async {
