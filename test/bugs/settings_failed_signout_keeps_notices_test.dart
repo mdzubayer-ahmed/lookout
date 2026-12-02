@@ -11,12 +11,10 @@ import 'package:lookout/domain/models/alert_notice.dart';
 import 'package:lookout/ui/core/common_copy.dart';
 import 'package:lookout/ui/settings/view_models/settings_view_model.dart';
 
-// BUG: B75. SettingsViewModel.signOut (settings_view_model.dart:176) runs
-// NoticeCleaner.cancel() (cancelAll: shown AND held/scheduled notices) before
-// it tries to sign out. When sign-out then fails, the user stays signed in
-// ("No connection. Try again.") but the alert held for the end of quiet hours
-// is gone. AlertCenter already called markAlerted for it, so the repeat window
-// (default 3 days) also suppresses a new alert: the user never hears about it.
+// B75. SettingsViewModel.signOut used to cancel all notices (shown and held)
+// before signing out, so a failed sign-out lost the alert held for the end of
+// quiet hours (and the repeat window then blocked a new one). It now signs out
+// first and cancels only after success.
 void main() {
   test('a failed sign-out keeps the held quiet-hours notice', () async {
     final notices = FakeNotificationRepository();
@@ -49,9 +47,6 @@ void main() {
 
     expect(error, CommonCopy.noConnection);
     expect(auth.currentUser, isNotNull); // still signed in
-    expect(
-      notices.scheduled,
-      hasLength(1),
-    ); // fails: 0, the notice was cancelled
+    expect(notices.scheduled, hasLength(1));
   });
 }

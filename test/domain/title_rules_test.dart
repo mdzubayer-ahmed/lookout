@@ -69,9 +69,12 @@ void _derivedTitleTests() {
 
   test('the unit cut never splits a surrogate pair or a grapheme', () {
     final astral = '\u{1F600}\u{1F3FD}'; // emoji + skin tone: one cluster
+    final short = '\u1100${vowel * 9}'; // 10 units, so the word is kept
     final link =
-        'https://shop.example/abc-${List.filled(70, '${word}x').join('-')}';
+        'https://shop.example/abc-${List.filled(70, '$short$astral').join('-')}';
     final title = IntentParser.parse('watch this', link: link).card.title!;
+    expect(title, isNotEmpty);
+    expect(title, contains(astral));
     expect(title.length, lessThanOrEqualTo(TitleRules.maxUnits));
     expect(title.characters.toString(), title);
     for (var i = 0; i < title.length; i++) {
@@ -84,6 +87,5 @@ void _derivedTitleTests() {
         expect(u & 0xFC00, isNot(0xDC00));
       }
     }
-    expect(astral.characters.length, 1);
   });
 }
