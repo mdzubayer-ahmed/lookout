@@ -172,6 +172,13 @@ class SettingsViewModel extends Notifier<SettingsState> {
   Future<String?> signOut() async {
     try {
       await ref.read(authRepositoryProvider).signOut();
+      // Held and shown alerts belong to the last user; a failure here must
+      // not undo the sign-out.
+      try {
+        await ref.read(notificationRepositoryProvider).cancelAll();
+      } on Object {
+        // Ignored on purpose.
+      }
       return null;
     } on AuthFailure {
       return CommonCopy.noConnection;

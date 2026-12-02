@@ -49,6 +49,12 @@ class FakeNotificationRepository implements NotificationRepository {
       scheduled.add((notice: notice, atUtc: atUtc));
 
   @override
+  Future<void> cancelAll() async {
+    scheduled.clear();
+    shown.clear();
+  }
+
+  @override
   Stream<String> get openedRoutes => _opened.stream;
 
   @override

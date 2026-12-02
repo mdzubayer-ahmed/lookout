@@ -21,6 +21,10 @@ abstract class NotificationRepository {
 
   Future<void> scheduleAt(AlertNotice notice, DateTime atUtc);
 
+  /// Cancels held and shown notices (sign-out: the next account must not
+  /// see the last user's alerts).
+  Future<void> cancelAll();
+
   /// Routes of notifications tapped while the app runs.
   Stream<String> get openedRoutes;
 
@@ -77,6 +81,12 @@ class LocalNotificationRepository implements NotificationRepository {
   Future<void> scheduleAt(AlertNotice notice, DateTime atUtc) async {
     await init();
     return _service.scheduleAt(notice, atUtc);
+  }
+
+  @override
+  Future<void> cancelAll() async {
+    await init();
+    return _service.cancelAll();
   }
 
   @override
