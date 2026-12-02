@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lookout/data/repositories/alert_center.dart';
 import 'package:lookout/data/repositories/watch_check_runner.dart';
@@ -66,6 +67,22 @@ class _HangSource implements SourceRepository {
   @override
   Future<SourceResult> candidates(String url, WatchType type) =>
       throw UnimplementedError();
+}
+
+/// A watch repository whose reads never emit; [cancelled] counts cancelled
+/// source subscriptions.
+class _HangWatches extends FakeWatchRepository {
+  _HangWatches({required super.checks});
+  int cancelled = 0;
+
+  Stream<T> _never<T>() =>
+      StreamController<T>(onCancel: () => cancelled++).stream;
+
+  @override
+  Stream<List<Watch>> watchAll() => _never();
+
+  @override
+  Stream<Watch?> watchOne(String id) => _never();
 }
 
 void main() {
@@ -314,6 +331,51 @@ void main() {
       await r.runDaily();
       expect(notes.shown, isEmpty);
       expect(settings.alerts, isEmpty);
+    });
+  });
+
+  group('a repository that never emits', () {
+    WatchCheckRunner hungRunner(_HangWatches hung) {
+      final c = FakeCheckRepository();
+      return WatchCheckRunner(
+        watches: hung,
+        checks: c,
+        source: _Source(),
+        alerts: AlertCenter(
+          settings: FakeSettingsRepository(),
+          notifications: FakeNotificationRepository(),
+          clock: () => now,
+        ),
+        clock: () => now,
+      );
+    }
+
+    test('runDaily gives up after 15 s with an empty report', () {
+      fakeAsync((async) {
+        final hung = _HangWatches(checks: FakeCheckRepository());
+        RunReport? report;
+        hungRunner(hung).runDaily().then((r) => report = r);
+        async.elapse(const Duration(seconds: 14));
+        expect(report, isNull);
+        async.elapse(const Duration(seconds: 2));
+        expect(report?.saved, 0);
+        expect(report?.failed, 0);
+        expect(hung.cancelled, 1);
+        expect(async.pendingTimers, isEmpty);
+      });
+    });
+
+    test('checkNow fails with a network error after 15 s and cancels', () {
+      fakeAsync((async) {
+        final hung = _HangWatches(checks: FakeCheckRepository());
+        CheckOutcome? outcome;
+        hungRunner(hung).checkNow('a').then((o) => outcome = o);
+        async.elapse(const Duration(seconds: 14));
+        expect(outcome, isNull);
+        async.elapse(const Duration(seconds: 2));
+        expect(outcome, isA<CheckFailed>());
+        expect(hung.cancelled, 1);
+      });
     });
   });
 }
