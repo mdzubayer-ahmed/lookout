@@ -78,7 +78,10 @@ class PrefsSettingsRepository implements SettingsRepository {
     for (final e in all.entries) {
       final v = e.value;
       if (e.key.startsWith(_alertPrefix) && v is int && v < cutoff) {
-        await _prefs.remove(e.key);
+        // The snapshot may be stale (a slow prune, or markAlerted from another
+        // isolate): re-read and remove only a key that is still old.
+        final now = await _prefs.getInt(e.key);
+        if (now != null && now < cutoff) await _prefs.remove(e.key);
       }
     }
   }

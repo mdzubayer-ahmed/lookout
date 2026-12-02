@@ -11,6 +11,7 @@ import 'package:lookout/domain/models/alert_settings.dart';
 import 'package:lookout/domain/ticketmaster_key.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+import 'package:shared_preferences_platform_interface/types.dart';
 
 class _FakeService implements NotificationService {
   int asks = 0;
@@ -100,7 +101,41 @@ void contract(String name, SettingsRepository Function() make) {
   });
 }
 
+/// In-memory prefs that runs [afterGetAll] once a getAll snapshot is taken.
+base class _SnapshotHookPrefs extends InMemorySharedPreferencesAsync {
+  _SnapshotHookPrefs() : super.empty();
+  Future<void> Function()? afterGetAll;
+
+  @override
+  Future<Map<String, Object>> getPreferences(
+    GetPreferencesParameters parameters,
+    SharedPreferencesOptions options,
+  ) async {
+    final snapshot = await super.getPreferences(parameters, options);
+    final hook = afterGetAll;
+    afterGetAll = null;
+    if (hook != null) await hook();
+    return snapshot;
+  }
+}
+
 void main() {
+  test(
+    'prune keeps a stale key that was refreshed after the snapshot',
+    () async {
+      final platform = _SnapshotHookPrefs();
+      SharedPreferencesAsyncPlatform.instance = platform;
+      final r = PrefsSettingsRepository(secure: FakeSecureStoreService());
+      await r.markAlerted('watch:w1', DateTime.utc(2026, 11, 1));
+      await r.markAlerted('watch:w2', DateTime.utc(2026, 11, 1));
+      final fresh = DateTime.utc(2026, 11, 29);
+      platform.afterGetAll = () => r.markAlerted('watch:w1', fresh);
+      await r.pruneAlertKeys(DateTime.utc(2026, 11, 15));
+      expect(await r.lastAlertAt('watch:w1'), fresh);
+      expect(await r.lastAlertAt('watch:w2'), isNull);
+    },
+  );
+
   contract('FakeSettingsRepository', FakeSettingsRepository.new);
   contract('PrefsSettingsRepository', () {
     SharedPreferencesAsyncPlatform.instance =
