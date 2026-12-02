@@ -23,11 +23,17 @@ class PrefsSettingsRepository implements SettingsRepository {
   static const _quietStart = 'settings.quietStartMinute';
   static const _quietEnd = 'settings.quietEndMinute';
   static const _repeat = 'settings.repeatAfterDays';
+  // One key holds all three values, so a save is all-or-nothing for readers
+  // (the app and the background isolate). The three old keys are still read
+  // when this one is missing or unreadable (values saved by older versions).
+  static const _alerts = 'settings.alerts';
   static const _asked = 'settings.notificationPermissionAsked';
   static const _alertPrefix = 'alert.';
 
   @override
   Future<AlertSettings> alertSettings() async {
+    final packed = _unpack(await _prefs.getString(_alerts));
+    if (packed != null) return packed;
     const d = AlertSettings();
     final start = await _prefs.getInt(_quietStart);
     final end = await _prefs.getInt(_quietEnd);
@@ -44,12 +50,30 @@ class PrefsSettingsRepository implements SettingsRepository {
 
   static int? _minute(int? m) => m != null && m >= 0 && m < 1440 ? m : null;
 
-  @override
-  Future<void> saveAlertSettings(AlertSettings s) async {
-    await _prefs.setInt(_quietStart, s.quietStartMinute);
-    await _prefs.setInt(_quietEnd, s.quietEndMinute);
-    await _prefs.setInt(_repeat, s.repeatAfterDays);
+  static AlertSettings? _unpack(String? raw) {
+    final parts = raw?.split(',');
+    if (parts == null || parts.length != 3) return null;
+    final start = _minute(int.tryParse(parts[0]));
+    final end = _minute(int.tryParse(parts[1]));
+    final repeat = int.tryParse(parts[2]);
+    if (start == null ||
+        end == null ||
+        repeat == null ||
+        !AlertSettings.repeatChoices.contains(repeat)) {
+      return null;
+    }
+    return AlertSettings(
+      quietStartMinute: start,
+      quietEndMinute: end,
+      repeatAfterDays: repeat,
+    );
   }
+
+  @override
+  Future<void> saveAlertSettings(AlertSettings s) => _prefs.setString(
+    _alerts,
+    '${s.quietStartMinute},${s.quietEndMinute},${s.repeatAfterDays}',
+  );
 
   @override
   Future<DateTime?> lastAlertAt(String key) async {

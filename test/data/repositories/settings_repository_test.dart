@@ -170,6 +170,40 @@ void main() {
     expect((await repo.alertSettings()).repeatAfterDays, 3);
   });
 
+  test(
+    'alert settings saved by an older version (three keys) still load',
+    () async {
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.withData({
+            'settings.quietStartMinute': 60,
+            'settings.quietEndMinute': 120,
+            'settings.repeatAfterDays': 7,
+          });
+      final repo = PrefsSettingsRepository(secure: FakeSecureStoreService());
+      expect(
+        await repo.alertSettings(),
+        const AlertSettings(
+          quietStartMinute: 60,
+          quietEndMinute: 120,
+          repeatAfterDays: 7,
+        ),
+      );
+      // A new save takes over from the old keys.
+      await repo.saveAlertSettings(const AlertSettings(quietStartMinute: 30));
+      expect((await repo.alertSettings()).quietStartMinute, 30);
+    },
+  );
+
+  test('an unreadable packed value falls back to the old keys', () async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.withData({
+          'settings.alerts': 'garbage',
+          'settings.quietStartMinute': 60,
+        });
+    final repo = PrefsSettingsRepository(secure: FakeSecureStoreService());
+    expect((await repo.alertSettings()).quietStartMinute, 60);
+  });
+
   test('permission is requested once, then only reported', () async {
     final service = _FakeService();
     final repo = LocalNotificationRepository(
