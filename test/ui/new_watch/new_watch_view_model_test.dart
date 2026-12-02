@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lookout/data/repositories/ai_providers.dart';
@@ -244,4 +246,55 @@ void main() {
     final last = out.codeUnitAt(out.length - 1);
     expect(last >= 0xD800 && last <= 0xDBFF, isFalse, reason: 'lone high');
   });
+
+  group('typing while create() is in flight', () {
+    test('the newest link and request survive the older create()', () async {
+      final gate = Completer<DraftResult>();
+      final c = make(repository: _SlowAi(gate));
+      vm(c)
+        ..setRequest(_wireframe)
+        ..setLink(_bestBuy);
+      final done = vm(c).create();
+      vm(c)
+        ..setLink('https://example.com/newer')
+        ..setRequest('$_wireframe please');
+      gate.complete(
+        DraftFilled(
+          const WatchCard(
+            type: WatchType.price,
+            title: 'Headphones',
+            link: _bestBuy,
+            conditionKind: ConditionKind.belowTarget,
+            threshold: 150,
+          ),
+        ),
+      );
+      await done;
+      final s = read(c);
+      expect(s.link, 'https://example.com/newer');
+      expect(s.card.link, 'https://example.com/newer');
+      expect(s.card.title, 'Headphones');
+      expect(s.request, '$_wireframe please');
+    });
+
+    test('an untouched link still takes the card link', () async {
+      final gate = Completer<DraftResult>();
+      final c = make(repository: _SlowAi(gate));
+      vm(c)
+        ..setRequest(_wireframe)
+        ..setLink('bestbuy.ca/x');
+      final done = vm(c).create();
+      gate.complete(DraftFilled(const WatchCard(link: _bestBuy)));
+      await done;
+      expect(read(c).link, _bestBuy);
+    });
+  });
+}
+
+class _SlowAi extends FakeAiRepository {
+  _SlowAi(this.gate);
+  final Completer<DraftResult> gate;
+
+  @override
+  Future<DraftResult> draftWatch(String request, {String? link}) => gate.future;
 }
