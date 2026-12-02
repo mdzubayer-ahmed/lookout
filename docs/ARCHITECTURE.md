@@ -24,7 +24,7 @@ lib/
       app_config.dart                                    (LOOKOUT_BACKEND / LOOKOUT_LIVE_SOURCES / LOOKOUT_EMULATOR_HOST)
       firebase_bootstrap.dart                            (start Firebase: fake none, emulator, firebase; offline cache)
       auth_service.dart, firestore_writer.dart           (firebase_*; commit with timeout, batched deletes)
-      firestore_wipe.dart                                (WipeFlag, FirestoreWiper: wipe the Firestore cache at sign-out)
+      firestore_wipe.dart                                (WipeFlag, FirestoreWiper: wipe the Firestore cache at sign-out; used by FirebaseAuthService, retried at next start)
       page_fetch_service.dart                            (http + SSRF guard + size/time caps)
       extraction_service.dart                            (JSON-LD / microdata / meta / text candidates)
       ticketmaster_service.dart                          (Discovery API, key from secure storage)
