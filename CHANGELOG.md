@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- T14: With the model off, a new watch title keeps accented and non-Latin letters (for example "Pokémon cards", "École supplies") instead of cutting the word (B72).
+- T14: Changing the Link field after Create now updates the watch card link, so Next saves the link the field shows; only the card link field is rebuilt (B73).
 - T14: Hardening part 19: review follow-ups, a test and code comments only (no visible change).
 - T14: Hardening part 18: a failing stream cancel while reading the first value from the database is dropped instead of becoming an uncaught error, also in the background checks (no visible change).
 - T14: Hardening part 17: the Why text on an open Watch details screen now matches a fresh open and the alert after a new lower check (for example "lowest price in 70 days", not "100 days").
