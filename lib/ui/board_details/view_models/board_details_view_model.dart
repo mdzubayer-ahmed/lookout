@@ -92,7 +92,7 @@ class SharedChartData extends ChartData {
   String get summary =>
       'Shared history, ${points.length} days. '
       'Latest ${formatShortPrice(points.last.value)}, '
-      'seen by $seenToday members today.';
+      'seen by ${BoardCopy.members(seenToday)} today.';
 }
 
 /// One line of the checks list.

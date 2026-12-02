@@ -64,7 +64,7 @@ The full procedure, with adb commands for the background run, is in [T09-emulato
 1. Boards tab. Expected: "Concerts in St. John's", and two other boards with counts such as "8 members · 3 targets".
 2. Tap "+ Create board", enter a board name and your name, tap "Create". Expected: Board details with a new code "Join code: XXX-XXX".
 3. Tap "Share". Expected: "Join text copied. Paste it into a message." (the code goes to the clipboard).
-4. Back to Boards. Tap "Join with code", enter `K7P-29Q` and a name, tap "Join". Expected: "You are already on this board." and the board opens. Back to Boards, "Join with code" again, enter `ZZZ-ZZZ` and a name. Expected: "That code does not match a board."
+4. Back to Boards. Tap "Join with code", enter `K7P-29Q` and a name, tap "Join". Expected: "You are already on this board." and the board opens. Back to Boards, "Join with code" again, enter `ZZZ-ZZZ` and a name. Expected: "That code does not match a board." Back to Boards, "Join with code" again, enter `K7P-29Q` and leave the name blank. Expected: "You are already on this board." and the board opens.
 5. Open "Concerts in St. John's". Expected: targets (Jazz night, Comedy, Hockey) with "seen by N", "Members (8)".
 6. Tap "Members (8)". Expected: names with an "Owner" tag and "Remove" per member.
 7. Sign out, create a second account (`sam@example.com`, `secret2`). Boards is empty. Tap "Join with code", enter `K7P-29Q` and a name. Expected: the board opens as a member (no "+ Add target", "Leave board" in Members).

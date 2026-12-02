@@ -148,6 +148,12 @@ class BoardsViewModel extends Notifier<BoardsState> {
     if (normal == null) return _joinFailed(BoardCopy.invalidCode);
     final myName = DisplayName.member(name);
     if (myName == null) {
+      // Already on this board: open it, no name needed (SPEC 2.7).
+      final mine = await _boardIdIfMember(normal);
+      if (mine != null) {
+        _setJoinError(BoardCopy.alreadyMember);
+        return mine;
+      }
       return _joinFailed(BoardCopy.nameRequired);
     }
     _setJoinError(null);
@@ -167,6 +173,22 @@ class BoardsViewModel extends Notifier<BoardsState> {
         _ => CommonCopy.noConnection,
       });
     }
+  }
+
+  Future<String?> _boardIdIfMember(String normalCode) async {
+    try {
+      final mine = await ref
+          .read(boardRepositoryProvider)
+          .myBoards()
+          .first
+          .timeout(const Duration(seconds: 15));
+      for (final b in mine) {
+        if (JoinCode.normalize(b.joinCode) == normalCode) return b.id;
+      }
+    } on Object {
+      // Fall through to the name error.
+    }
+    return null;
   }
 
   String? _joinFailed(String text) {

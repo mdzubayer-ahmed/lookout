@@ -19,6 +19,8 @@ import 'package:lookout/ui/board_details/view_models/board_details_view_model.da
 import 'package:lookout/ui/boards/board_copy.dart';
 import 'package:lookout/ui/core/common_copy.dart';
 
+import 'package:lookout/ui/core/watch_presentation.dart';
+
 import '../../helpers/board_fakes.dart';
 
 const bid = SampleBoards.concertsId;
@@ -121,6 +123,17 @@ void main() {
       final vm = c.read(boardDetailsViewModelProvider(bid).notifier);
       expect(await vm.evaluateAlerts(), 0);
       expect(notes.shown, hasLength(1));
+    });
+
+    test('the shared chart summary pluralises the member count (B60)', () {
+      SharedChartData chart(int n) => SharedChartData(
+        points: const [(day: 0, value: 52), (day: 1, value: 52)],
+        median: 52,
+        latestTone: StatusTone.info,
+        seenToday: n,
+      );
+      expect(chart(1).summary, endsWith('seen by 1 member today.'));
+      expect(chart(3).summary, endsWith('seen by 3 members today.'));
     });
 
     test('the chart is the median of each day\'s member values', () async {

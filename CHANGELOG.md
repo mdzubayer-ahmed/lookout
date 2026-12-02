@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T14: Board details now say "seen by 1 member today" (not "1 members"), and a member can open a board they are already on by entering its code with a blank name (B60, B61).
 - T14: Signing out (or losing the session) now cancels held and shown alerts so the next account cannot see them (B59), and quiet hours that end on the daylight-saving fall-back night always end after now (B58).
 - T14: Performance budgets measured and documented: the intent parser is far under its 5 ms budget; the on-device model is slower than its 1.5 s target on the x86_64 emulator, and phone numbers are left for the owner (no screen changes).
 - T14: A request with an ambiguous space-grouped number, such as "tickets under 1 500 2 tickets", now gives no target instead of 1.0 (B57).
