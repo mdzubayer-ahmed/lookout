@@ -88,13 +88,22 @@ abstract final class IntentParser {
     }
   }
 
-  /// A number, with `.`/`,` or space/NBSP/narrow NBSP (exactly 3 digits after
-  /// it) as group separators. A glued suffix ("2k", "256gb") is part of the
-  /// match so it is not cut off; [_toValue] reads k and rejects the rest.
+  /// A number, with `.`/`,` group separators, or a space (normalize() already
+  /// turns NBSP and narrow NBSP into one) before exactly 3 digits when that
+  /// group ends the number: next comes another space group, a decimal part or
+  /// other punctuation, a currency symbol or word, "or less", or the end.
+  /// So "1 299 $" is 1299 but "$10 500 sheets" is 10 and "$800 256gb" is 800.
+  /// A glued suffix ("2k", "256gb") is part of the match so it is not cut
+  /// off; [_toValue] reads k and rejects the rest.
+  static const _numEnd =
+      r'(?= \d{3}(?!\d)|[^\w ]|$| ?(?:[$€£]|(?:dollars|bucks|cad|usd|eur|gbp|euros?)\b|'
+      r'(?:or|and) (?:less|under|below|lower|cheaper|fewer)))';
   static const _num =
-      r'((?:\d{1,3}(?:[.,]\d{3}|[ \u00a0\u202f]\d{3}(?!\d))+(?:[.,]\d{1,2})?(?!\d)'
-      r'|\d{1,6}(?:[.,]\d{1,2})?(?!\d))'
-      r'(?:k\b|(?!(?:dollars|bucks|cad|usd|eur|gbp|euros?)\b)[a-z]+)?)';
+      r'((?:\d{1,3}(?:[.,]\d{3}|[ ]\d{3}(?!\d)' +
+      _numEnd +
+      r')+(?:[.,]\d{1,2})?(?!\d)'
+          r'|\d{1,6}(?:[.,]\d{1,2})?(?!\d))'
+          r'(?:k\b|(?!(?:dollars|bucks|cad|usd|eur|gbp|euros?)\b)[a-z]+)?)';
   static const _cur = r'(?:(?:ca|us|c|a)?\$|€|£)';
   static const _curWord = r'(?: ?(?:dollars|bucks|cad|usd|eur|gbp|euros?))';
 
