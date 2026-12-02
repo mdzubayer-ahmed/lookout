@@ -89,6 +89,12 @@ touch different files or different worktrees.
 - flutter-developer per item (plus on-device-ai-engineer, firebase-engineer or performance-engineer as
   the item needs). Give each agent: item id, worktree path, acceptance criteria, design notes, interfaces,
   files it owns, and "commit and push after each passing step with a meaningful message".
+- Push only after `gate.sh` passed on that exact commit, as a separate command; never chain a push
+  after a command that can fail (S11: a red commit reached the branch that way).
+- For a fix touching sign-out, privacy or caches, list every exit path in the brief first (Settings
+  sign-out, revoked or expired token, account switch, background isolate) and ask for a test per path.
+- For a config-only fix, ask the agent to show the change has an observable effect (S12: a backoff
+  setting that never applied).
 - Stand-up: after each hand-off, scrum-master appends a stand-up line; you heartbeat the lock.
 
 **D. Test** (in parallel per track)
