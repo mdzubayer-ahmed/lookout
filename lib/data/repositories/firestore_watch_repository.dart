@@ -14,6 +14,15 @@ import 'check_repository.dart';
 import 'firestore_mappers.dart';
 import 'watch_repository.dart';
 
+/// Whether a single-doc snapshot is worth emitting. A missing doc that came
+/// from the cache with no pending local write may still exist on the server,
+/// so it is skipped until the server answers; a pending local delete is real.
+bool shouldEmitWatchSnapshot({
+  required bool exists,
+  required bool isFromCache,
+  required bool hasPendingWrites,
+}) => exists || !isFromCache || hasPendingWrites;
+
 /// [WatchRepository] on `users/{uid}/watches`. Every write is one batch so
 /// the rules see the watch and its check together; a signed-out repository
 /// ([uid] empty) is empty and rejects writes.
@@ -71,10 +80,11 @@ class FirestoreWatchRepository implements WatchRepository {
           .doc(id)
           .snapshots()
           .where(
-            (doc) =>
-                doc.exists ||
-                !doc.metadata.isFromCache ||
-                doc.metadata.hasPendingWrites,
+            (doc) => shouldEmitWatchSnapshot(
+              exists: doc.exists,
+              isFromCache: doc.metadata.isFromCache,
+              hasPendingWrites: doc.metadata.hasPendingWrites,
+            ),
           ),
       (doc) => doc.exists ? _watch(doc) : null,
     );
@@ -87,7 +97,12 @@ class FirestoreWatchRepository implements WatchRepository {
     if (uid.isEmpty) throw const WatchRepositoryException();
     try {
       final doc = await _col.doc(id).get();
-      if (!doc.exists) throw const WatchNotFoundException();
+      if (!doc.exists) {
+        // A missing doc in the cache may exist on the server: not proof of
+        // "not found" (same rule as watchOne), so fail plainly.
+        if (doc.metadata.isFromCache) throw const WatchRepositoryException();
+        throw const WatchNotFoundException();
+      }
       return _watch(doc);
     } on WatchRepositoryException {
       rethrow;
