@@ -49,6 +49,15 @@ final authStateProvider = StreamProvider<AuthUser?>(
 /// notifies when the uid itself changes, so user-scoped providers that
 /// watch it are rebuilt (and never leak one user's data to the next) exactly
 /// when the account changes.
+///
+/// Sign-out isolation relies on this: the user-scoped repositories are built
+/// from this uid, so when it changes they are rebuilt, and every provider
+/// that streams from them `ref.watch`es the repository provider, so it is
+/// rebuilt too. That cancels its old stream subscription, and the
+/// subscription's cancel closes the Firestore snapshot listener. The
+/// repositories themselves hold no listeners. Never keep a long-lived
+/// repository stream subscription obtained with `ref.read`; subscribe with
+/// `ref.watch`, or cancel it yourself in `ref.onDispose`.
 final currentUidProvider = Provider<String?>((ref) {
   ref.watch(authStateProvider);
   return ref.watch(authRepositoryProvider).currentUser?.uid;

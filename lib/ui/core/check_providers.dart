@@ -38,6 +38,12 @@ final watchChecksProvider = StreamProvider.autoDispose
         // ones. That is one dealScoreInputs read (the 60-day window plus a
         // couple of documents) per new check, not only for lower ones: a
         // higher value can also change which older check is the newest lower.
+        // The first snapshot may come from the local cache. It costs no extra
+        // read when its newest check is the one [read] already saw (the
+        // usual case), because the newest id is compared, not the snapshot
+        // source. Only a cache snapshot older than the server one, or a
+        // genuinely new check, reads again. Skipping that read would risk
+        // pairing a new check with stale older checks, so it is kept.
         final newestId = window.isEmpty ? null : window.last.id;
         if (newestId != null && newestId != seenId) {
           try {
