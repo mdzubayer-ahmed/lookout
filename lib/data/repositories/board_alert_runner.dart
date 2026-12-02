@@ -40,6 +40,9 @@ class BoardAlertRunner {
   /// [started] is when the daily run began: no new board starts once
   /// [startCutoff] has passed since then.
   Future<int> runAll({DateTime? started}) async {
+    bool pastCutoff() =>
+        started != null && clock().difference(started) >= startCutoff;
+    if (pastCutoff()) return 0;
     final List<String> ids;
     try {
       ids = [for (final b in await _first(boards.myBoards())) b.id];
@@ -48,7 +51,7 @@ class BoardAlertRunner {
     }
     var raised = 0;
     for (final id in ids) {
-      if (started != null && clock().difference(started) >= startCutoff) break;
+      if (pastCutoff()) break;
       raised += await evaluateBoard(id);
     }
     return raised;

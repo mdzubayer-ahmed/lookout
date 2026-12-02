@@ -59,6 +59,9 @@ class BoardCheckRunner {
     var saved = 0, lost = 0, failed = 0, skipped = 0;
     var stopped = false;
     final pairs = <(String, BoardTarget)>[];
+    bool pastCutoff() => clock().difference(started) >= startCutoff;
+    // No board read starts once the shared cutoff has passed (B80).
+    if (pastCutoff()) return const BoardCheckReport(stoppedEarly: true);
     final List<Board> list;
     try {
       list = await firstValue(boards.myBoards(), within: firstValueTimeout);
@@ -66,6 +69,10 @@ class BoardCheckRunner {
       return const BoardCheckReport();
     }
     for (final b in list) {
+      if (pastCutoff()) {
+        stopped = true;
+        break;
+      }
       // One board that cannot be read (left or removed mid-run, a timeout)
       // does not stop the others.
       try {
