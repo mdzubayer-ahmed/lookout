@@ -1,3 +1,4 @@
+import 'package:characters/characters.dart';
 import 'package:unorm_dart/unorm_dart.dart' as unorm;
 
 import 'models/enums.dart';
@@ -416,8 +417,8 @@ abstract final class IntentParser {
   }
 
   static String _cut(String s) {
-    if (s.length <= _maxTitle) return s;
-    final cut = s.substring(0, _maxTitle);
+    if (s.characters.length <= _maxTitle) return s;
+    final cut = s.characters.take(_maxTitle).toString();
     final space = cut.lastIndexOf(' ');
     return (space > 20 ? cut.substring(0, space) : cut).trim();
   }

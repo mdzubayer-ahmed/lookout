@@ -118,9 +118,12 @@ void main() {
     final last = DateTime.utc(2026, 11, 26, 12);
     test('R days edges', () {
       expect(AlertPolicy.suppressed(null, now, 3), isFalse);
-      expect(AlertPolicy.suppressed(last, now, 3), isFalse); // exactly 3 d
+      // The window is R x 24 h minus the daily-run slack (24 h - 20 h): B49.
+      final edge = last.add(const Duration(hours: 4)); // exactly 3 d - 4 h
+      expect(AlertPolicy.suppressed(edge, now, 3), isFalse);
+      expect(AlertPolicy.suppressed(last, now, 3), isFalse);
       expect(
-        AlertPolicy.suppressed(last.add(const Duration(seconds: 1)), now, 3),
+        AlertPolicy.suppressed(edge.add(const Duration(seconds: 1)), now, 3),
         isTrue,
       );
       expect(AlertPolicy.suppressed(last, now, 7), isTrue);

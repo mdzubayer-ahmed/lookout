@@ -76,6 +76,18 @@ void main() {
     expect(eval(onSale, [...checks, check('e', d)])!.seenBy, 2);
   });
 
+  test('members with a stale price but inStock false are not counted', () {
+    final off = [
+      check('a', d, value: 79, inStock: false),
+      check('b', d, value: 79, inStock: false, hour: 10),
+    ];
+    expect(
+      eval(target(ConditionKind.belowTarget, threshold: 100), off),
+      isNull,
+    );
+    expect(eval(target(ConditionKind.goodDeal), off), isNull);
+  });
+
   test('onSale fires on the first qualifying day only', () {
     final both = [
       check('a', day(1)),

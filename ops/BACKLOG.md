@@ -124,6 +124,7 @@ job from docs/ci/rules-ci-job.md (D24) and approve the deploy (H7). T12 must wri
 **T14 hardening.** Security audit (MASVS-lite) fixes; network_security_config; R8; performance budgets
 measured and met or documented; bug-hunter pass with all high/critical bugs fixed.
 Note: part 1 (S04 items 1-6 + T08 security lows) done on feature/hardening (PR pending); part 2 (model/title/downloader fixes, B45-B47) on feature/hardening-2 (PR pending); left: R8/minify keep rules, myBoards fan-out, T12a security lows after T12a merges.
+Part 3 (S06 bug-hunt B48-B52: off-sale alerts, repeat window, title and target rules) on feature/hardening-3.
 
 **T15 optional.** Ask Lookout (on-device Q&A over the user's own checks via tools like
 `lowest_price(watchId, days)`), then change filter. Only if T00–T14 are done by Sat Dec 5.
@@ -131,3 +132,4 @@ Note: part 1 (S04 items 1-6 + T08 security lows) done on feature/hardening (PR p
 **T16 release.** README and AGENTS.md "Run and test" current; docs/demo/DEMO_STEPS.md (steps only);
 release APK built by the release workflow with size noted; submission checklist in
 docs/course/REQUIREMENTS.md fully ticked except owner items.
+Note: part 1 (README, AGENTS Run and test, DEMO_STEPS, REQUIREMENTS ticks with evidence, CHANGELOG) done on feature/release in S06; left: release APK by the release workflow with size, R8/minify, final checklist after T12.

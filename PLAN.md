@@ -161,6 +161,7 @@ Original Slice 10 text (kept for the checklists):
 **[ ] Slice 14 · T16 `feature/release`**
 - README, AGENTS.md "Run and test", `docs/demo/DEMO_STEPS.md` (steps only), release APK from CI.
 - Done: release workflow artifact built; REQUIREMENTS.md checklist ticked except owner items.
+- Part 1 done (S06): README, AGENTS.md Run and test, DEMO_STEPS, REQUIREMENTS ticks with evidence. Part 2 left: release APK, final ticks after T12.
 
 ## 2. Data model (Firestore)
 All timestamps are written with `FieldValue.serverTimestamp()`. Nothing else is stored remotely
