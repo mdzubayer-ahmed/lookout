@@ -122,8 +122,7 @@ void main() {
   });
 
   group('a cancel that throws never becomes an uncaught error', () {
-    Stream<int> badCancel(StreamController<int> Function() make) =>
-        make().stream;
+    make().stream;
 
     StreamController<int> failingCancel() => StreamController<int>(
       onCancel: () => Future<void>.error(StateError('teardown failed')),
@@ -141,7 +140,7 @@ void main() {
     test('firstValue value path', () async {
       final uncaught = await uncaughtDuring(() async {
         final src = failingCancel();
-        final f = firstValue(badCancel(() => src));
+        final f = firstValue(src.stream);
         src.add(1);
         expect(await f, 1);
       });
