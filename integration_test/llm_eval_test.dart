@@ -21,7 +21,8 @@ void main() {
 
   testWidgets('Tier 1/2 eval on eval_requests', (tester) async {
     // Debug builds only (B53): print the first 300 characters of each raw
-    // model reply so a format mismatch is visible. Local console only.
+    // model reply so a format mismatch is visible. Debug logcat / test
+    // console only (synthetic eval data); never sent off the device.
     EdgeLlmService.debugRawOutput = print;
     addTearDown(() => EdgeLlmService.debugRawOutput = null);
     final c = ProviderContainer();
