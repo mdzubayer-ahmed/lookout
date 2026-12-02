@@ -171,15 +171,18 @@ class SettingsViewModel extends Notifier<SettingsState> {
   /// text when sign out fails (the user stays signed in), or null. The key
   /// stays on the phone (D28).
   Future<String?> signOut() async {
-    // The cleaner also runs on any signed-out state (auth listener); this
-    // call covers the Settings path and sets the retry flag before sign-out.
-    await ref.read(noticeCleanerProvider).cancel();
+    // Sign out first: a failed sign-out keeps the user signed in, so their
+    // held quiet-hours alert must stay (B75). The auth listener
+    // (noticeCleanupProvider) cancels on every signed-in -> signed-out change;
+    // the cancel here covers a Settings sign-out without that listener and
+    // never throws.
     try {
       await ref.read(authRepositoryProvider).signOut();
-      return null;
     } on AuthFailure {
       return CommonCopy.noConnection;
     }
+    await ref.read(noticeCleanerProvider).cancel();
+    return null;
   }
 }
 
