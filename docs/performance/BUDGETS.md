@@ -8,18 +8,18 @@ measured and what is still open. Nothing here is estimated: an unmeasured item s
 `flutter test test/perf` (file `test/perf/perf_budgets_test.dart`). Each case warms up, then takes the median of
 5 to 9 `Stopwatch` runs, in the Dart VM on the cloud runner (x86_64 Linux, JIT, no device). They are a regression
 guard for the pure Dart hot paths. They say nothing about phone speed. The test asserts at most about 5x the
-measured median (at least 15 to 20 ms on the sub-10 ms cases) so a shared runner does not flake (see B44).
-Two runs on the same runner differed by up to 1.5x on the small cases.
+measured median (at least 50 ms on the sub-10 ms cases) so a shared runner does not flake (see B44).
+Observed variance on the same runner: up to 3x between runs on the small cases (extraction of the largest fixture ran 1.4 to 4.6 ms; worst run 4.6 ms). Ceilings for medians under 10 ms are therefore at least 50 ms.
 
 ## Hot paths measured on the cloud runner
 
 | Path | Workload | Budget or target | Median (run 1 / run 2) | CI ceiling | Verdict |
 |---|---|---|---|---|---|
-| Tier 0 intent parse | 61 fixture requests (`test/ai/fixtures.json`) | under 5 ms per request (ADR-0001) | 4.8 / 6.8 ms total, 0.08 / 0.11 ms per request | 25 ms total | Met (about 45x under budget) |
-| Candidate extraction, small | largest HTML fixture, 612 B | none set | 2.8 / 1.4 ms | 15 ms | Documented |
+| Tier 0 intent parse | 61 fixture requests (`test/ai/fixtures.json`) | under 5 ms per request (ADR-0001) | 4.8 / 6.8 ms total, 0.08 / 0.11 ms per request | 50 ms total | Met (about 45x under budget) |
+| Candidate extraction, small | largest HTML fixture, 612 B | none set | 2.8 / 1.4 ms | 50 ms | Documented |
 | Candidate extraction, large | synthetic 200 KB page (largest fixture plus filler paragraphs) | none set | 63.8 / 62.1 ms | 320 ms | Documented |
-| DealScore | 60 days of checks, 100 calls | none set | 1.4 / 1.5 ms (about 15 us per call) | 20 ms | Documented |
-| Alert policy | 200 watches, 60 checks of history each | none set | 2.2 / 2.2 ms | 20 ms | Documented |
+| DealScore | 60 days of checks, 100 calls | none set | 1.4 / 1.5 ms (about 15 us per call) | 50 ms | Documented |
+| Alert policy | 200 watches, 60 checks of history each | none set | 2.2 / 2.2 ms | 50 ms | Documented |
 | Watches list view model | 200 watches with 60 checks each, fake repositories, cold container to 200 cards | none set | 88.6 / 85.1 ms | 450 ms | Documented |
 | Background runner | `runDaily` over 50 fake watches, fake source | none set | 30.1 / 29.8 ms | 150 ms | Documented |
 
@@ -64,25 +64,26 @@ Start the emulator first (`flutter devices` shows `emulator-5554`).
    ```
    flutter build apk --release
    adb install -r build/app/outputs/flutter-apk/app-release.apk
-   adb shell am force-stop <applicationId>
-   adb shell am start -W -n <applicationId>/.MainActivity
+   adb shell am force-stop ca.mun.mzahmed.lookout
+   adb shell am start -W -n ca.mun.mzahmed.lookout/.MainActivity
    ```
-   Take `<applicationId>` from `android/app/build.gradle.kts`. `TotalTime` is time to first frame. Compare against 1500 ms.
+   The application id is `ca.mun.mzahmed.lookout` (`android/app/build.gradle.kts`). `TotalTime` is time to first frame. Compare against 1500 ms.
    Do this on the default `fake` backend, with no model installed.
 2. Model first load, p50 and p95 latency:
    ```
    flutter test integration_test/llm_eval_test.dart -d emulator-5554
    ```
-   Read the line `p50=...ms p95=...ms first=...ms`. Run it per tier if the test reports tiers separately.
+   Read the line `p50=...ms p95=...ms first=...ms`.
 3. Peak RAM with the model loaded: load the model, then
-   `adb shell dumpsys meminfo <applicationId>` and note TOTAL PSS. Subtract the same reading before loading.
+   `adb shell dumpsys meminfo ca.mun.mzahmed.lookout` and note TOTAL PSS. Subtract the same reading before loading.
 4. Background run duration: with a few watches saved,
-   `adb shell cmd jobscheduler run -f <applicationId> <jobId>` (find the id with
-   `adb shell dumpsys jobscheduler | grep <applicationId>`), then read the duration between the start and end
+   `adb shell cmd jobscheduler run -f ca.mun.mzahmed.lookout <jobId>` (find the id with
+   `adb shell dumpsys jobscheduler | grep ca.mun.mzahmed.lookout`), then read the duration between the start and end
    of the run in `adb logcat`. Alternatively time "Check now" over the same watches.
-5. APK size, per ABI, R8 on:
+5. APK size, per ABI, R8 on (the first command gives per-ABI sizes; `--analyze-size` is rejected with multiple ABIs, so the second gives the arm64 breakdown):
    ```
-   flutter build apk --release --split-per-abi --analyze-size
+   flutter build apk --release --split-per-abi
+   flutter build apk --release --target-platform android-arm64 --analyze-size
    ls -l build/app/outputs/flutter-apk/*.apk
    ```
    Compare the arm64-v8a size with 40 MB. Also confirm shrinking is on: `android/app/build.gradle.kts` has no explicit

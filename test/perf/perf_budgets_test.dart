@@ -1,7 +1,7 @@
 // Benchmarks of the hot paths behind the ADR-0001 budgets (T14, S11).
 //
 // Each case warms up, takes the median of several Stopwatch runs and asserts
-// it stays under a generous ceiling: about 5x (at least 15-20 ms for the
+// it stays under a generous ceiling: about 5x (at least 50 ms for the
 // sub-10 ms cases) the median measured on the cloud
 // runner, never tighter (B44 was a flake from a tight limit). The medians are
 // printed so docs/performance/BUDGETS.md can quote them. These are CI
@@ -122,7 +122,7 @@ void main() {
       'PERF intent parse per request: ${perRequest.toStringAsFixed(4)} ms '
       'over ${fixtures.length} requests',
     );
-    _report('intent parser (all fixtures)', ms, 25);
+    _report('intent parser (all fixtures)', ms, 50);
     // ADR-0001 budget: Tier 0 parse under 5 ms per request.
     expect(perRequest, lessThan(5));
   });
@@ -130,7 +130,7 @@ void main() {
   test('candidate extraction from a large page', () async {
     const service = ExtractionService();
     for (final (label, bytes, limit) in [
-      ('largest fixture', 0, 15.0),
+      ('largest fixture', 0, 50.0),
       ('200 KB page', 200 * 1024, 320.0),
     ]) {
       final html = _bigPage(bytes);
@@ -149,7 +149,7 @@ void main() {
         DealScore.from(checks, _now);
       }
     });
-    _report('deal score x100', ms, 20);
+    _report('deal score x100', ms, 50);
   });
 
   test('alert policy for 200 watches', () async {
@@ -166,7 +166,7 @@ void main() {
         );
       }
     });
-    _report('alert policy x200', ms, 20);
+    _report('alert policy x200', ms, 50);
   });
 
   test('watch list view model with 200 watches', () async {
