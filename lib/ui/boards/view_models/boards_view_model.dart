@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/repositories/board_providers.dart';
 import '../../../data/repositories/board_repository.dart';
+import '../../../data/repositories/first_value.dart';
 import '../../../domain/display_name.dart';
 import '../../../domain/join_code.dart';
 import '../../../domain/models/board_counts.dart';
@@ -177,11 +178,10 @@ class BoardsViewModel extends Notifier<BoardsState> {
 
   Future<String?> _boardIdIfMember(String normalCode) async {
     try {
-      final mine = await ref
-          .read(boardRepositoryProvider)
-          .myBoards()
-          .first
-          .timeout(const Duration(seconds: 15));
+      final mine = await firstValue(
+        ref.read(boardRepositoryProvider).myBoards(),
+        within: firstValueTimeout,
+      );
       for (final b in mine) {
         if (JoinCode.normalize(b.joinCode) == normalCode) return b.id;
       }

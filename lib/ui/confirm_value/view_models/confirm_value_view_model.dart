@@ -267,7 +267,8 @@ class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
     try {
       final board = await firstValue(
         ref.read(boardRepositoryProvider).board(boardId),
-      ).timeout(const Duration(seconds: 15));
+        within: firstValueTimeout,
+      );
       return board != null && board.ownerId == ref.read(currentUidProvider);
     } on Object {
       return null;
@@ -279,26 +280,10 @@ class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
   /// caller shows "No connection" instead of "not found". Listens and
   /// cancels without awaiting the cancel, so it never waits on the
   /// repository's stream teardown.
-  Future<Watch?> _watchOnce(String id) {
-    final done = Completer<Watch?>();
-    final sub = ref
-        .read(watchRepositoryProvider)
-        .watchOne(id)
-        .listen(
-          (w) {
-            if (!done.isCompleted) done.complete(w);
-          },
-          onError: (Object e) {
-            if (!done.isCompleted) done.completeError(e);
-          },
-          onDone: () {
-            if (!done.isCompleted) done.completeError(StateError('closed'));
-          },
-        );
-    return done.future.timeout(const Duration(seconds: 15)).whenComplete(() {
-      unawaited(sub.cancel());
-    });
-  }
+  Future<Watch?> _watchOnce(String id) => firstValue(
+    ref.read(watchRepositoryProvider).watchOne(id),
+    within: firstValueTimeout,
+  );
 
   /// Moves the highlight to candidate [index] (Pick another value).
   void pick(int index) {
