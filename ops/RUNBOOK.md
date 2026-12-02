@@ -100,6 +100,7 @@ touch different files or different worktrees.
 - For a comment-only or docs-only brief, quote the exact code lines the text describes, so the agent
   writes from the code and not from the brief (S20: a sign-out comment described the wrong mechanism).
 - Stand-up: after each hand-off, scrum-master appends a stand-up line; you heartbeat the lock.
+- Each new bug test is run once against the pre-fix code and must fail; the brief asks for the failing line, and the sprint record keeps it (S22: a test that never fed its input passed self-check).
 
 **D. Test** (in parallel per track)
 - qa-test-engineer maps every acceptance criterion to a test and runs the suite; bug-hunter attacks the
@@ -123,6 +124,7 @@ record the re-review verdict (reviewer, round, APPROVE or not) in the sprint rec
   feature list, AGENTS.md "Run and test" when commands changed, `docs/demo/DEMO_STEPS.md` (emulator
   steps for this item), and one `CHANGELOG.md` line under "Unreleased" per item.
 - Every command it documents is run (or traced to code) first. One commit: "Document <item> ...".
+- docs-writer opens every test file it cites and checks each 'next start/next run' claim against the code (S22).
 - Docs accuracy review: `decide step review 1`, then code-reviewer reads only the docs diff against the
   code (read-only; re-run only if the docs are wrong). Never the owner's AI write-up or video script.
 - Parallel tracks all touch README, ARCHITECTURE, DEMO_STEPS and CHANGELOG. When step I.1 merges main

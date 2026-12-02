@@ -123,6 +123,8 @@ void main() {
     );
     notifications = FakeNotificationRepository();
     center = AlertCenter(
+      ownerUid: 'u1',
+      currentUid: () => 'u1',
       settings: settings,
       notifications: notifications,
       clock: () => now,
@@ -242,6 +244,8 @@ void main() {
         ),
       );
       center = AlertCenter(
+        ownerUid: 'u1',
+        currentUid: () => 'u1',
         settings: settings,
         notifications: notifications,
         clock: () => DateTime.utc(2026, 11, 29, 15).toLocal(),

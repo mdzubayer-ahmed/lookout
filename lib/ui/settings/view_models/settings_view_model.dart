@@ -176,12 +176,19 @@ class SettingsViewModel extends Notifier<SettingsState> {
     // (noticeCleanupProvider) cancels on every signed-in -> signed-out change;
     // the cancel here covers a Settings sign-out without that listener and
     // never throws.
+    // The cancel is marked as owed first, so a process death between the
+    // sign-out and the cancel still gets the held alarm cancelled later.
+    final cleaner = ref.read(noticeCleanerProvider);
+    final undo = await cleaner.beginSignOut();
     try {
       await ref.read(authRepositoryProvider).signOut();
     } on AuthFailure {
+      // The native sign-out may have succeeded although signOut() threw; then
+      // the cancel stays owed.
+      if (ref.read(authRepositoryProvider).currentUser != null) await undo();
       return CommonCopy.noConnection;
     }
-    await ref.read(noticeCleanerProvider).cancel();
+    await cleaner.cancel();
     return null;
   }
 }

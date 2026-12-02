@@ -20,8 +20,9 @@ final class Deferred extends AlertDelivery {
   final DateTime atUtc;
 }
 
-/// Not shown: inside the repeat window, already alerted, or notifications
-/// are off.
+/// Not shown: inside the repeat window, already alerted, notifications are
+/// off, or the account that owns this delivery is no longer signed in.
+/// Callers must not read it as "the user saw the notice".
 final class Suppressed extends AlertDelivery {
   const Suppressed();
 }
@@ -33,11 +34,21 @@ class AlertCenter {
     required this.settings,
     required this.notifications,
     required this.clock,
+    required this.ownerUid,
+    required this.currentUid,
   });
 
   final SettingsRepository settings;
   final NotificationRepository notifications;
   final DateTime Function() clock;
+
+  /// The account this center delivers for (the one signed in when it was
+  /// built). Null means nobody: nothing is delivered.
+  final String? ownerUid;
+
+  /// The account signed in right now, read again just before a notice is
+  /// shown or held.
+  final String? Function() currentUid;
 
   /// True when the board target-day [dedupeKey] was alerted already.
   Future<bool> alreadyAlerted(String dedupeKey) async =>
@@ -60,7 +71,15 @@ class AlertCenter {
     return run;
   }
 
+  /// True while the account this center was built for is still the one
+  /// signed in. Checked right before a notice is shown or held (B77).
+  bool _ownerStillSignedIn() {
+    final owner = ownerUid;
+    return owner != null && currentUid() == owner;
+  }
+
   Future<AlertDelivery> _deliver(AlertNotice notice) async {
+    if (!_ownerStillSignedIn()) return const Suppressed();
     final now = clock();
     final prefs = await settings.alertSettings();
     final dedupe = notice.dedupeKey;
@@ -78,6 +97,9 @@ class AlertCenter {
     }
     if (!await notifications.enabled()) return const Suppressed();
 
+    // Every await above can outlive the account: a sign-out or an account
+    // switch while the check ran. Nothing is shown, held or marked then.
+    if (!_ownerStillSignedIn()) return const Suppressed();
     final end = AlertPolicy.quietHoursEnd(now.toLocal(), prefs);
     final AlertDelivery delivery;
     if (end == null) {
