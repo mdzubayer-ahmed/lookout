@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T14: Hardening part 4: signing out clears the phone's cached data so the next account cannot see it, a weak password shows the password-length message, and Edit checks title length in the view model.
 - T08: the on-device model's replies are now read in FunctionGemma's own format, so the model fills watch cards (B53)
 - T14: Model download follows Hugging Face's regional CDN, and FunctionGemma is pinned to a verified file.
 - T14: Hardening part 3: off-sale tickets and stock watches no longer raise deal alerts or show under Deals, "Repeat alert after R days" matches the daily run, Edit accepts targets like "1,299" or "129,99", and titles are counted in characters with a stored cap.
