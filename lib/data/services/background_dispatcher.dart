@@ -5,6 +5,7 @@ import '../repositories/auth_repository.dart';
 import '../repositories/check_runner_providers.dart';
 import '../repositories/fake_auth_repository.dart';
 import '../repositories/firebase_auth_repository.dart';
+import '../repositories/notice_cleaner.dart';
 import '../repositories/notification_repository.dart';
 import '../repositories/prefs_settings_repository.dart';
 import '../repositories/repository_providers.dart';
@@ -87,10 +88,22 @@ Future<ProviderContainer> buildBackgroundContainer({
   Future<NotificationRepository> Function(SettingsRepository settings)?
   makeNotifications,
   SettingsRepository Function()? makeSettings,
+  Future<void> Function()? cancelHeldNotices,
 }) async {
   final cfg = config ?? AppConfig.fromEnvironment();
   final started = await session(cfg);
-  if (started.auth.currentUser == null) throw const BackgroundSignedOut();
+  if (started.auth.currentUser == null) {
+    // A session revoked while the app was closed: held notices of the last
+    // user must not fire. Guarded; never blocks or throws.
+    try {
+      await (cancelHeldNotices ?? _cancelHeldNotices)().timeout(
+        const Duration(seconds: 5),
+      );
+    } on Object {
+      // The cancel flag (set by the cleaner) is retried at the next start.
+    }
+    throw const BackgroundSignedOut();
+  }
   final settings = makeSettings?.call() ?? PrefsSettingsRepository();
   final NotificationRepository notifications;
   if (makeNotifications != null) {
@@ -113,4 +126,12 @@ Future<ProviderContainer> buildBackgroundContainer({
       notificationRepositoryProvider.overrideWithValue(notifications),
     ],
   );
+}
+
+Future<void> _cancelHeldNotices() async {
+  final local = LocalNotificationRepository(
+    service: LocalNotificationService(),
+    settings: PrefsSettingsRepository(),
+  );
+  await NoticeCleaner(local).cancel();
 }

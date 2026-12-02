@@ -99,6 +99,28 @@ void main() {
       },
     );
 
+    test(
+      'a signed-out run cancels held notices, even if that throws',
+      () async {
+        var cancels = 0;
+        for (final fail in [false, true]) {
+          await expectLater(
+            buildBackgroundContainer(
+              config: firebase,
+              session: (_) async =>
+                  (auth: FakeAuthRepository(), firebase: null),
+              cancelHeldNotices: () async {
+                cancels++;
+                if (fail) throw StateError('plugin down');
+              },
+            ),
+            throwsA(isA<BackgroundSignedOut>()),
+          );
+        }
+        expect(cancels, 2);
+      },
+    );
+
     test('a signed-in Firebase run builds a container on that user', () async {
       final auth = FakeAuthRepository(signedInEmail: 'bo@mun.ca');
       final AuthRepository chosen = auth;
