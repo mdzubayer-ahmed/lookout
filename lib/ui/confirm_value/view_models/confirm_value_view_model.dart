@@ -371,6 +371,19 @@ class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
             : CommonCopy.noConnection,
       );
     } on Object {
+      // Again mode: the watch may have been deleted while the screen was
+      // open. The repositories throw the same error for that and for an
+      // outage, so ask the stream which one it was.
+      final gone = args.watchId != null && await _watchGone(args.watchId!);
+      if (!ref.mounted) return;
+      if (gone) {
+        state = state._with(
+          phase: ConfirmPhase.failed,
+          errorText: WatchCopy.notFound,
+          retry: false,
+        );
+        return;
+      }
       state = state.copyWith(
         phase: ConfirmPhase.ready,
         errorText: () => CommonCopy.noConnection,

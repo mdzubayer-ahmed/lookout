@@ -536,6 +536,23 @@ void main() {
     },
   );
 
+  test('save after the watch was deleted while open shows not found, no '
+      'retry', () async {
+    final args = (watchId: SampleData.tiresId, boardId: null);
+    final sub = container.listen(
+      confirmValueViewModelProvider(args),
+      (_, _) {},
+    );
+    addTearDown(sub.close);
+    await vm(args).load();
+    expect(sub.read().phase, ConfirmPhase.ready);
+    await fakes.watches.delete(SampleData.tiresId);
+    await vm(args).save();
+    expect(sub.read().phase, ConfirmPhase.failed);
+    expect(sub.read().errorText, WatchCopy.notFound);
+    expect(sub.read().canRetry, isFalse);
+  });
+
   test('save during an outage still shows No connection', () async {
     final args = (watchId: SampleData.tiresId, boardId: null);
     final sub = container.listen(
