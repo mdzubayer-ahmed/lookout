@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T14: Hardening part 5: "under 2k" sets 2000, prices written like "1 500" are read as one number, Ticketmaster price ranges outside 0 to 100000 are ignored, and links from outside the app no longer drive navigation.
 - T16: Release docs part 2: README, architecture map, demo steps and the course checklist now match main after the Firebase repositories (no screen changes).
 - T14: Hardening part 4: signing out clears the phone's cached data so the next account cannot see it, a weak password shows the password-length message, and Edit checks title length in the view model.
 - T08: the on-device model's replies are now read in FunctionGemma's own format, so the model fills watch cards (B53)
