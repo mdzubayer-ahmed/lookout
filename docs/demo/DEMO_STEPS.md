@@ -102,3 +102,10 @@ Emulator backend (needs Node, Java and the Firebase CLI):
 5. Settings: sign out, create a second account. Expected: Watches and Boards are empty.
    Expected also: the first account's watch is not shown (the cache is wiped at sign-out).
 6. Wrong password on sign in. Expected: "Wrong email or password.", no Firebase text.
+
+## 13. Sign-out clears held alerts (T14 part 8)
+1. Fresh install (or Android Settings > Apps > Lookout > Clear storage), sign in, allow notifications. Do this before section 7, or more than "Repeat alert after" days after it (last-alert keys survive sign-out, so an earlier Sony alert would suppress this one). Settings, Quiet hours: set a range that covers the current time and ends 2 minutes from now.
+2. Open Sony WH-1000XM5, tap "Check now". Expected: no notification now (held for quiet hours).
+3. Settings, tap "Sign out". Expected: Sign in.
+4. Wait until the quiet-hours end. Expected: no Lookout notification appears.
+5. Control: repeat steps 1-2 without signing out. Expected: the Sony notification appears at the quiet-hours end.

@@ -18,6 +18,8 @@ class _FakeService implements NotificationService {
   @override
   Future<bool> areEnabled() async => enabled;
   @override
+  Future<void> cancelAll() async {}
+  @override
   Future<void> init({void Function(String route)? onTap}) async {}
   @override
   Future<String?> launchRoute() async => null;

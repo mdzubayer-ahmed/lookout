@@ -73,29 +73,50 @@ void main() {
       );
     });
 
+    test('a signed-out Firebase run is skipped and builds no check-run repositories', () async {
+      var started = false;
+      final ok = await runDailyTask(
+        () => buildBackgroundContainer(
+          config: firebase,
+          session: (_) async => (auth: FakeAuthRepository(), firebase: null),
+          cancelHeldNotices: () async {},
+          makeNotifications: (_) async {
+            started = true;
+            return FakeNotificationRepository();
+          },
+        ),
+      );
+      expect(ok, isTrue);
+      expect(started, isFalse, reason: 'nothing is started when signed out');
+      await expectLater(
+        buildBackgroundContainer(
+          config: firebase,
+          session: (_) async => (auth: FakeAuthRepository(), firebase: null),
+          cancelHeldNotices: () async {},
+        ),
+        throwsA(isA<BackgroundSignedOut>()),
+      );
+    });
+
     test(
-      'a signed-out Firebase run is skipped with no repository calls',
+      'a signed-out run cancels held notices, even if that throws',
       () async {
-        var started = false;
-        final ok = await runDailyTask(
-          () => buildBackgroundContainer(
-            config: firebase,
-            session: (_) async => (auth: FakeAuthRepository(), firebase: null),
-            makeNotifications: (_) async {
-              started = true;
-              return FakeNotificationRepository();
-            },
-          ),
-        );
-        expect(ok, isTrue);
-        expect(started, isFalse, reason: 'nothing is started when signed out');
-        await expectLater(
-          buildBackgroundContainer(
-            config: firebase,
-            session: (_) async => (auth: FakeAuthRepository(), firebase: null),
-          ),
-          throwsA(isA<BackgroundSignedOut>()),
-        );
+        var cancels = 0;
+        for (final fail in [false, true]) {
+          await expectLater(
+            buildBackgroundContainer(
+              config: firebase,
+              session: (_) async =>
+                  (auth: FakeAuthRepository(), firebase: null),
+              cancelHeldNotices: () async {
+                cancels++;
+                if (fail) throw StateError('plugin down');
+              },
+            ),
+            throwsA(isA<BackgroundSignedOut>()),
+          );
+        }
+        expect(cancels, 2);
       },
     );
 

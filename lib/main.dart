@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
 import 'data/repositories/check_runner_providers.dart';
+import 'data/repositories/notice_cleaner.dart';
 import 'data/repositories/notification_repository.dart';
 import 'data/repositories/prefs_settings_repository.dart';
 import 'data/repositories/repository_providers.dart';
@@ -12,6 +13,7 @@ import 'data/services/app_config.dart';
 import 'data/services/background_dispatcher.dart';
 import 'data/services/background_service.dart';
 import 'data/services/firebase_bootstrap.dart';
+import 'data/services/notice_cancel_flag.dart';
 import 'data/services/notification_service.dart';
 
 Future<void> main() async {
@@ -42,13 +44,29 @@ Future<void> main() async {
     ),
   );
   WidgetsBinding.instance.addPostFrameCallback(
-    (_) => unawaited(_startServices(notifications)),
+    (_) => unawaited(_startServices(notifications, config)),
   );
 }
 
 /// Notification plugin, WorkManager and the daily registration: started after
 /// the first frame so they never delay start-up.
-Future<void> _startServices(LocalNotificationRepository notifications) async {
+Future<void> _startServices(
+  LocalNotificationRepository notifications,
+  AppConfig config,
+) async {
+  try {
+    // Finish a cancel that failed last time. Bounded: a stuck plugin must
+    // not hold up the rest (the flag stays set and is retried next start).
+    final flag = config.usesFirebase
+        ? const PrefsNoticeCancelFlag()
+        : MemoryNoticeCancelFlag();
+    await NoticeCleaner(
+      notifications,
+      flag: flag,
+    ).retryPending().timeout(const Duration(seconds: 2));
+  } on Object {
+    // Retried at the next start.
+  }
   try {
     await notifications.init();
     final background = WorkmanagerBackgroundService(callbackDispatcher);

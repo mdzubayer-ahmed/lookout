@@ -18,6 +18,9 @@ abstract class NotificationService {
   /// while idle: no exact-alarm permission needed.
   Future<void> scheduleAt(AlertNotice notice, DateTime atUtc);
 
+  /// Cancels every pending and shown Lookout notice.
+  Future<void> cancelAll();
+
   Future<bool> areEnabled();
 
   /// Shows the Android 13+ permission dialog; true when granted.
@@ -89,6 +92,9 @@ class LocalNotificationService implements NotificationService {
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         payload: notice.route,
       );
+
+  @override
+  Future<void> cancelAll() => _plugin.cancelAll();
 
   AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
       .resolvePlatformSpecificImplementation<

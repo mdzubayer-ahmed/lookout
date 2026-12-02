@@ -20,6 +20,7 @@ lib/
       settings_repository.dart, ai_repository.dart (CascadeAiRepository), source_repository.dart
       firebase_auth_repository.dart, firestore_watch_repository.dart, firestore_check_repository.dart,
       firestore_board_repository.dart, firestore_mappers.dart      (T12a; default backend stays fake)
+      notice_cleaner.dart                (NoticeCleaner: cancel held and shown notices on sign-out; noticeCleanupProvider watched in app.dart, retry at start in main.dart)
     services/                    thin wrappers, the only place with platform imports
       app_config.dart                                    (LOOKOUT_BACKEND / LOOKOUT_LIVE_SOURCES / LOOKOUT_EMULATOR_HOST)
       firebase_bootstrap.dart                            (start Firebase: fake none, emulator, firebase; offline cache)
@@ -34,6 +35,7 @@ lib/
       llm_prompts.dart, tool_call_parser.dart            (prompts; screened parsing of model replies)
       background_service.dart                            (workmanager registration + dispatcher)
       notification_service.dart                          (flutter_local_notifications)
+      notice_cancel_flag.dart                            (NoticeCancelFlag: retry mark for a failed notice cancel)
       secure_store_service.dart                          (flutter_secure_storage)
   ui/
     core/                        theme (tokens from design/DESIGN.md), shared widgets, formatters
