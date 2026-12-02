@@ -147,3 +147,4 @@ release APK built by the release workflow with size noted; submission checklist 
 docs/course/REQUIREMENTS.md fully ticked except owner items.
 Note: part 1 (README, AGENTS Run and test, DEMO_STEPS, REQUIREMENTS ticks with evidence, CHANGELOG) done on feature/release in S06; left: release APK by the release workflow with size, R8/minify, final checklist after T12.
 Part 2 (docs after T12a, B53 and the T14 part 4 wipe) done on feature/release-docs-2. Left: the release APK built by the release workflow with its size noted; R8/minify (needs an Android build, owner or CI); the final checklist and the live-console demo step after T12b.
+Part 17 (B71, docs on feature/hardening-16): Watch details re-reads the deal score inputs for each new check, so the open Why text matches a fresh open. See docs/features/T14.md Part 17.
