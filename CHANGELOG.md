@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T14: Hardening part 26: a page-change watch now saves a fingerprint (SHA-256 hash, never the page text) of the watched section on its first check, at Save and at Confirm value, so a change made before the first daily check is alerted instead of becoming the baseline (B83). Page watches saved before this update keep the old behaviour on their first daily check.
 - T14: Hardening part 24: last-alert times (Repeat alert after, board target-day) are now kept per account, so a second account on the same phone no longer loses its own alerts (B78), and the daily run stops reading boards after the shared 7.5 minute cutoff (B80). One-time effect after upgrading: the old phone-wide keys are not read, so one alert inside its repeat window, or a board target already alerted that day, may show once more; the old keys are pruned after 30 days.
 - T14: Hardening part 25: with the model off, "ps5 400 or less" (also "Galaxy S24 800 or less", "RTX 4070 500 or less", "ps5 400$ or less") now reads the target as 400, not 5400 (B81), and a link without https:// typed in the Link field after Create, or in the card's Link field while editing, is accepted as https instead of "Use an https link." (B82); http:// and localhost are still refused.
 - T14: Hardening part 23: when Firebase says there were too many attempts, Sign in and Create an account now show "Too many tries. Wait a few minutes and try again." instead of "No connection. Try again." (D53, issue #55).
