@@ -311,6 +311,7 @@ class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
           c.locator,
           value: c.value,
           inStock: c.inStock,
+          hash: c.sectionHash,
         );
         savedId = args.watchId!;
       } else {

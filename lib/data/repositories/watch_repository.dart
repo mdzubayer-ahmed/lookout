@@ -48,13 +48,15 @@ abstract class WatchRepository {
   Future<String> create(WatchDraft draft, Candidate candidate);
 
   /// Confirm value (again): the watch reads [locator] from now on, becomes
-  /// active, and gets a new check holding the picked [value] / [inStock].
+  /// active, and gets a new check holding the picked [value] / [inStock] and, for a page section, its
+  /// [hash] (SHA-256 only, never page text).
   Future<void> updateLocator(
     String id,
     SourceKind kind,
     Locator locator, {
     double? value,
     bool? inStock,
+    String? hash,
   });
 
   /// A scheduled or Check now reading: the watch's last check time and

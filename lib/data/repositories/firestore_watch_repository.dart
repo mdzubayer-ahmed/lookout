@@ -173,6 +173,7 @@ class FirestoreWatchRepository implements WatchRepository {
                 checkedAt: _clock(),
                 value: candidate.value,
                 inStock: candidate.inStock,
+                hash: candidate.sectionHash,
               ),
             ),
           );
@@ -187,6 +188,7 @@ class FirestoreWatchRepository implements WatchRepository {
     Locator locator, {
     double? value,
     bool? inStock,
+    String? hash,
   }) => _guard(() async {
     await _read(id);
     final check = _col.doc(id).collection('checks').doc();
@@ -210,6 +212,7 @@ class FirestoreWatchRepository implements WatchRepository {
             checkedAt: _clock(),
             value: value,
             inStock: inStock,
+            hash: hash,
           ),
         ),
       );

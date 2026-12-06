@@ -110,6 +110,7 @@ class FakeWatchRepository implements WatchRepository {
         checkedAt: now,
         value: candidate.value,
         inStock: candidate.inStock,
+        hash: candidate.sectionHash,
       ),
     );
     _changes.add(null);
@@ -123,6 +124,7 @@ class FakeWatchRepository implements WatchRepository {
     Locator locator, {
     double? value,
     bool? inStock,
+    String? hash,
   }) async {
     final watch = _require(id);
     final now = _clock();
@@ -144,6 +146,7 @@ class FakeWatchRepository implements WatchRepository {
         checkedAt: now,
         value: value,
         inStock: inStock,
+        hash: hash,
       ),
     );
     _changes.add(null);
