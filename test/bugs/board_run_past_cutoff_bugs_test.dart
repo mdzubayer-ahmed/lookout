@@ -62,24 +62,12 @@ class _JumpingBoardsOn extends FakeBoardRepository {
 class _JumpingBoards extends _CountingBoards {
   _JumpingBoards(super.now, this.onFirstRead);
   final void Function() onFirstRead;
-  int checkReads = 0;
 
   @override
   Stream<List<Board>> myBoards() {
     final s = super.myBoards();
     if (myBoardsReads == 1) onFirstRead();
     return s;
-  }
-
-  @override
-  Stream<List<BoardCheck>> checks(
-    String boardId,
-    String targetId, {
-    required DateTime since,
-  }) {
-    checkReads++;
-    if (checkReads == 1) onFirstRead();
-    return super.checks(boardId, targetId, since: since);
   }
 }
 
@@ -95,7 +83,7 @@ BoardTarget _target(String id) => BoardTarget(
   createdAt: DateTime.utc(2026, 11, 1),
 );
 
-FakeBoardData _data(int targets) => FakeBoardData(
+FakeBoardData _data(int targets, {DateTime? checkedAt}) => FakeBoardData(
   boards: [
     Board(
       id: 'b1',
@@ -114,18 +102,42 @@ FakeBoardData _data(int targets) => FakeBoardData(
         code: 'K7P-29Q',
         joinedAt: DateTime.utc(2026, 11, 1),
       ),
+      for (final u in ['a', 'b'])
+        Member(
+          uid: u,
+          name: u,
+          role: MemberRole.member,
+          code: 'K7P-29Q',
+          joinedAt: DateTime.utc(2026, 11, 1),
+        ),
     ],
   },
   targets: [for (var i = 0; i < targets; i++) _target('t$i')],
+  checks: [
+    if (checkedAt != null)
+      for (var i = 0; i < targets; i++)
+        for (final u in ['a', 'b'])
+          BoardCheck(
+            id: BoardCheck.idFor(u, checkedAt),
+            targetId: 't$i',
+            uid: u,
+            checkedAt: checkedAt,
+            value: 60,
+            inStock: true,
+          ),
+  ],
 );
 
-AlertCenter _center(DateTime now) => AlertCenter(
+AlertCenter _center(
+  DateTime now, [
+  FakeNotificationRepository? notifications,
+]) => AlertCenter(
   ownerUid: 'me',
   currentUid: () => 'me',
   settings: FakeSettingsRepository(
     settings: const AlertSettings(quietStartMinute: 0, quietEndMinute: 0),
   ),
-  notifications: FakeNotificationRepository(),
+  notifications: notifications ?? FakeNotificationRepository(),
   clock: () => now,
 );
 
@@ -181,15 +193,25 @@ void main() {
       'cutoff and alerts nothing for the rest', () async {
     final start = DateTime.utc(2030, 1, 1, 15);
     var now = start;
-    final base = _data(20);
+    final base = _data(20, checkedAt: start.subtract(const Duration(hours: 6)));
     final repo = _JumpingBoardsOn(base, () => now, () {
       now = start.add(const Duration(minutes: 8));
     });
+    final notifications = FakeNotificationRepository();
+    final center = _center(start, notifications);
     await BoardAlertRunner(
       boards: repo,
-      alerts: _center(start),
+      alerts: center,
       clock: () => now,
     ).runAll(started: start);
     expect(repo.checkReads, 1);
+    // The first target was already being evaluated, so it alerts; none of the
+    // others do, and none is marked alerted.
+    expect(notifications.shown, hasLength(1));
+    final day = BoardCheck.dayKey(BoardCheck.dayOf(start));
+    expect(await center.alreadyAlerted('board:b1:t0:$day'), isTrue);
+    for (var i = 1; i < 20; i++) {
+      expect(await center.alreadyAlerted('board:b1:t$i:$day'), isFalse);
+    }
   });
 }
