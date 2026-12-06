@@ -6,6 +6,14 @@ import '../../domain/models/locator.dart';
 import '../../domain/models/watch_draft.dart';
 import '../../domain/models/watch.dart';
 
+/// Rejects a section hash that is not 64 lowercase hex chars (SHA-256),
+/// before anything is written. Null means "no hash" and is allowed.
+void checkSectionHash(String? hash) {
+  if (hash != null && !RegExp(r'^[0-9a-f]{64}$').hasMatch(hash)) {
+    throw ArgumentError.value(hash, 'hash', 'must be 64 lowercase hex chars');
+  }
+}
+
 /// Thrown when a watch cannot be read or written (offline, permission).
 class WatchRepositoryException implements Exception {
   const WatchRepositoryException();

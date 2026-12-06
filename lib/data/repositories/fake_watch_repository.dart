@@ -83,6 +83,7 @@ class FakeWatchRepository implements WatchRepository {
 
   @override
   Future<String> create(WatchDraft draft, Candidate candidate) async {
+    checkSectionHash(candidate.sectionHash);
     if (failing) throw const WatchRepositoryException();
     var id = 'w${_nextId++}';
     while (_watches.containsKey(id)) {
@@ -126,6 +127,7 @@ class FakeWatchRepository implements WatchRepository {
     bool? inStock,
     String? hash,
   }) async {
+    checkSectionHash(hash);
     final watch = _require(id);
     final now = _clock();
     _watches[id] = watch.copyWith(

@@ -4,6 +4,7 @@ import 'package:lookout/data/repositories/fake_watch_repository.dart';
 import 'package:lookout/data/repositories/sample_data.dart';
 import 'package:lookout/data/repositories/watch_repository.dart';
 import 'package:lookout/data/repositories/fake_source_repository.dart';
+import 'package:lookout/domain/models/candidate.dart';
 import 'package:lookout/domain/models/condition.dart';
 import 'package:lookout/domain/models/locator.dart';
 import 'package:lookout/domain/models/watch_draft.dart';
@@ -177,5 +178,53 @@ void main() {
         throwsA(isA<WatchRepositoryException>()),
       );
     });
+  });
+
+  group('malformed section hash is rejected before writing', () {
+    const page = WatchDraft(
+      type: WatchType.page,
+      title: 'Announcements',
+      sourceUrl: 'https://example.com/a',
+      condition: Condition(kind: ConditionKind.pageChange),
+    );
+    Candidate withHash(String h) => Candidate(
+      number: 1,
+      value: null,
+      currency: 'CAD',
+      sourceKind: SourceKind.locator,
+      locator: const Locator(path: 'section/main'),
+      context: '',
+      sectionHash: h,
+    );
+
+    for (final bad in ['xyz', 'AB' * 32, 'ab' * 31, '${'ab' * 32}0']) {
+      test('create rejects "${bad.length} chars"', () async {
+        final before = (await watches.watchAll().first).length;
+        await expectLater(
+          watches.create(page, withHash(bad)),
+          throwsArgumentError,
+        );
+        expect((await watches.watchAll().first).length, before);
+      });
+
+      test('updateLocator rejects "${bad.length} chars"', () async {
+        final id = (await watches.watchAll().first).first.id;
+        final n =
+            (await checks.forWatch(id, since: DateTime(2000)).first).length;
+        await expectLater(
+          watches.updateLocator(
+            id,
+            SourceKind.locator,
+            const Locator(path: 'section/main'),
+            hash: bad,
+          ),
+          throwsArgumentError,
+        );
+        expect(
+          (await checks.forWatch(id, since: DateTime(2000)).first).length,
+          n,
+        );
+      });
+    }
   });
 }
