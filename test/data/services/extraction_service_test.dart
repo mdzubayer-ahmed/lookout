@@ -226,6 +226,11 @@ void main() {
       expect(cs.map((c) => c.locator.path), ['section/main', 'section/body']);
       expect(cs.first.value, isNull);
       final html = fixture('page_section.html');
+      // The hash stored on each candidate is the one the daily read computes.
+      for (final c in cs) {
+        expect(c.sectionHash, matches(RegExp(r'^[0-9a-f]{64}$')));
+        expect(c.sectionHash, service.sectionHash(html, c.locator));
+      }
       final h1 = service.sectionHash(html, cs.first.locator);
       expect(h1, matches(RegExp(r'^[0-9a-f]{64}$')));
       final h2 = service.sectionHash(

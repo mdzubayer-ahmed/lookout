@@ -6,6 +6,14 @@ import '../../domain/models/locator.dart';
 import '../../domain/models/watch_draft.dart';
 import '../../domain/models/watch.dart';
 
+/// Rejects a section hash that is not 64 lowercase hex chars (SHA-256),
+/// before anything is written. Null means "no hash" and is allowed.
+void checkSectionHash(String? hash) {
+  if (hash != null && !RegExp(r'^[0-9a-f]{64}$').hasMatch(hash)) {
+    throw ArgumentError.value(hash, 'hash', 'must be 64 lowercase hex chars');
+  }
+}
+
 /// Thrown when a watch cannot be read or written (offline, permission).
 class WatchRepositoryException implements Exception {
   const WatchRepositoryException();
@@ -48,13 +56,15 @@ abstract class WatchRepository {
   Future<String> create(WatchDraft draft, Candidate candidate);
 
   /// Confirm value (again): the watch reads [locator] from now on, becomes
-  /// active, and gets a new check holding the picked [value] / [inStock].
+  /// active, and gets a new check holding the picked [value] / [inStock] and, for a page section, its
+  /// [hash] (SHA-256 only, never page text).
   Future<void> updateLocator(
     String id,
     SourceKind kind,
     Locator locator, {
     double? value,
     bool? inStock,
+    String? hash,
   });
 
   /// A scheduled or Check now reading: the watch's last check time and

@@ -21,6 +21,7 @@ class Candidate {
     this.wasValue,
     this.detail,
     this.inPage = true,
+    this.sectionHash,
   });
 
   /// 1-based, shown as "1.", "2.".
@@ -47,6 +48,11 @@ class Candidate {
   /// candidate where this is false is never highlighted or offered.
   final bool inPage;
 
+  /// Page sections only: SHA-256 (64 hex chars) of the section text as read
+  /// now, saved on the watch's first check so the first daily check has
+  /// something to compare with. The page text itself is never kept (ADR-0003).
+  final String? sectionHash;
+
   Candidate copyWith({int? number, bool? inPage}) => Candidate(
     number: number ?? this.number,
     value: value,
@@ -58,6 +64,7 @@ class Candidate {
     wasValue: wasValue,
     detail: detail,
     inPage: inPage ?? this.inPage,
+    sectionHash: sectionHash,
   );
 
   /// The same candidate without its price: a stock reading whose price is not
@@ -73,6 +80,7 @@ class Candidate {
     wasValue: null,
     detail: detail,
     inPage: inPage,
+    sectionHash: sectionHash,
   );
 
   @override
@@ -87,7 +95,8 @@ class Candidate {
       other.context == context &&
       other.wasValue == wasValue &&
       other.detail == detail &&
-      other.inPage == inPage;
+      other.inPage == inPage &&
+      other.sectionHash == sectionHash;
 
   @override
   int get hashCode => Object.hash(
@@ -101,6 +110,7 @@ class Candidate {
     wasValue,
     detail,
     inPage,
+    sectionHash,
   );
 
   @override

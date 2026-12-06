@@ -157,28 +157,31 @@ class FirestoreWatchRepository implements WatchRepository {
   });
 
   @override
-  Future<String> create(WatchDraft draft, Candidate candidate) =>
-      _guard(() async {
-        if (uid.isEmpty) throw const WatchRepositoryException();
-        final ref = _col.doc();
-        final firstCheck = _col.doc(ref.id).collection('checks').doc();
-        final batch = firestore.batch()
-          ..set(ref, FirestoreMappers.watchCreate(draft, candidate))
-          ..set(
-            firstCheck,
-            FirestoreMappers.checkCreate(
-              Check(
-                id: firstCheck.id,
-                watchId: ref.id,
-                checkedAt: _clock(),
-                value: candidate.value,
-                inStock: candidate.inStock,
-              ),
+  Future<String> create(WatchDraft draft, Candidate candidate) async {
+    checkSectionHash(candidate.sectionHash);
+    return _guard(() async {
+      if (uid.isEmpty) throw const WatchRepositoryException();
+      final ref = _col.doc();
+      final firstCheck = _col.doc(ref.id).collection('checks').doc();
+      final batch = firestore.batch()
+        ..set(ref, FirestoreMappers.watchCreate(draft, candidate))
+        ..set(
+          firstCheck,
+          FirestoreMappers.checkCreate(
+            Check(
+              id: firstCheck.id,
+              watchId: ref.id,
+              checkedAt: _clock(),
+              value: candidate.value,
+              inStock: candidate.inStock,
+              hash: candidate.sectionHash,
             ),
-          );
-        await _writer.commit(batch);
-        return ref.id;
-      });
+          ),
+        );
+      await _writer.commit(batch);
+      return ref.id;
+    });
+  }
 
   @override
   Future<void> updateLocator(
@@ -187,34 +190,39 @@ class FirestoreWatchRepository implements WatchRepository {
     Locator locator, {
     double? value,
     bool? inStock,
-  }) => _guard(() async {
-    await _read(id);
-    final check = _col.doc(id).collection('checks').doc();
-    final batch = firestore.batch()
-      ..update(_col.doc(id), {
-        'sourceKind': kind.name,
-        'locator': FirestoreMappers.locatorToMap(locator),
-        'status': WatchStatus.active.name,
-        'statusBeforePause': null,
-        'lastCheckedAt': FieldValue.serverTimestamp(),
-        // The new reading replaces the old one, even when it is null.
-        'lastValue': value,
-        'lastInStock': inStock,
-      })
-      ..set(
-        check,
-        FirestoreMappers.checkCreate(
-          Check(
-            id: check.id,
-            watchId: id,
-            checkedAt: _clock(),
-            value: value,
-            inStock: inStock,
+    String? hash,
+  }) async {
+    checkSectionHash(hash);
+    return _guard(() async {
+      await _read(id);
+      final check = _col.doc(id).collection('checks').doc();
+      final batch = firestore.batch()
+        ..update(_col.doc(id), {
+          'sourceKind': kind.name,
+          'locator': FirestoreMappers.locatorToMap(locator),
+          'status': WatchStatus.active.name,
+          'statusBeforePause': null,
+          'lastCheckedAt': FieldValue.serverTimestamp(),
+          // The new reading replaces the old one, even when it is null.
+          'lastValue': value,
+          'lastInStock': inStock,
+        })
+        ..set(
+          check,
+          FirestoreMappers.checkCreate(
+            Check(
+              id: check.id,
+              watchId: id,
+              checkedAt: _clock(),
+              value: value,
+              inStock: inStock,
+              hash: hash,
+            ),
           ),
-        ),
-      );
-    await _writer.commit(batch);
-  });
+        );
+      await _writer.commit(batch);
+    });
+  }
 
   @override
   Future<void> recordCheck(String id, Check check, {DateTime? changedAt}) =>
