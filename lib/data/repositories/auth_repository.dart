@@ -15,7 +15,10 @@ enum AuthFailureKind {
   /// Offline or the service could not be reached.
   network,
 
-  /// Anything else (rate limits, disabled account, unknown errors).
+  /// The service is rate limiting this device or account (too many attempts).
+  tooManyRequests,
+
+  /// Anything else (disabled account, operation not allowed, unknown errors).
   unknown,
 }
 

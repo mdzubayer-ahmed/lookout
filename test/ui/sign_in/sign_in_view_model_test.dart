@@ -132,6 +132,26 @@ void main() {
     expect(state().passwordError, isNull);
   });
 
+  test('sign in and create account show the rate-limit copy', () async {
+    const copy = 'Too many tries. Wait a few minutes and try again.';
+    auth.failWith = AuthFailureKind.tooManyRequests;
+    fill(email, pass);
+
+    expect(await vm().signIn(), isFalse);
+    expect(state().error, copy);
+    expect(await vm().createAccount(), isFalse);
+    expect(state().error, copy);
+  });
+
+  test('a rate-limited reset keeps the neutral message', () async {
+    auth.failWith = AuthFailureKind.tooManyRequests;
+    vm().setEmail(email);
+
+    await vm().resetPassword();
+    expect(state().notice, SignInCopy.resetSent);
+    expect(state().error, isNull);
+  });
+
   test('state text never contains the password', () {
     fill(email, pass);
     expect(state().toString(), isNot(contains(pass)));

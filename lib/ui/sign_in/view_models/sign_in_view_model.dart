@@ -167,6 +167,7 @@ class SignInViewModel extends Notifier<SignInState> {
     AuthFailureKind.emailInUse => SignInCopy.emailInUse,
     AuthFailureKind.weakPassword => SignInCopy.shortPassword,
     AuthFailureKind.network ||
+    AuthFailureKind.tooManyRequests ||
     AuthFailureKind.unknown => SignInCopy.noConnection,
   };
 }

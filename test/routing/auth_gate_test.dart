@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lookout/app.dart';
+import 'package:lookout/data/repositories/auth_repository.dart';
 import 'package:lookout/data/repositories/fake_auth_repository.dart';
 import 'package:lookout/data/repositories/repository_providers.dart';
 import 'package:lookout/routing/routes.dart';
@@ -63,6 +64,26 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(appBarTitle('Watches'), findsOneWidget);
+  });
+
+  testWidgets('a rate limit shows its line above Sign in', (tester) async {
+    final auth = FakeAuthRepository(accounts: {email: pass})
+      ..failWith = AuthFailureKind.tooManyRequests;
+    await pumpApp(tester, auth);
+
+    await tester.enterText(find.byKey(SignInScreen.emailKey), email);
+    await tester.enterText(find.byKey(SignInScreen.passwordKey), pass);
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+    await tester.pumpAndSettle();
+
+    const copy = 'Too many tries. Wait a few minutes and try again.';
+    expect(find.text(copy), findsOneWidget);
+    expect(
+      tester.getBottomLeft(find.text(copy)).dy,
+      lessThan(
+        tester.getTopLeft(find.widgetWithText(FilledButton, 'Sign in')).dy,
+      ),
+    );
   });
 
   testWidgets('a wrong password stays on Sign in with the SPEC error', (
