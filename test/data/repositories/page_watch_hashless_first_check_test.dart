@@ -75,7 +75,6 @@ void main() {
 
     // The section changes; the first daily check runs 21 hours later.
     final source = _Page(_after);
-    final extraction = const ExtractionService();
     now = now.add(const Duration(hours: 21));
     final runner = WatchCheckRunner(
       watches: watches,
