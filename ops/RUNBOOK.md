@@ -74,7 +74,7 @@ touch different files or different worktrees.
   or one review finding) added to a branch already in flight, or started on a new branch that a later
   sprint completes (every PR still needs at least 3 meaningful commits; never pad commits). Pick the first `todo` items whose deps are `done` and owner items ticked.
   Items with no dependency between them form parallel **tracks** (A, B, C).
-- At sprint close, list every DoD row that was NOT RUN as a gap; planning decides whether QA or bug-hunter runs (S24).
+- Check the previous sprint's NOT RUN gaps (section J) when choosing this sprint's QA and bug-hunter passes (S24).
 - product-planner confirms the acceptance criteria and scope; software-architect gives the interfaces
   (models, repository and service signatures, providers) per item; you set the sprint goal.
 - `git fetch origin` first. One branch per item, from up-to-date main, each in its own worktree **inside
@@ -154,6 +154,7 @@ commits; push after each commit.
 **J. Sprint review** (product-planner + you): check every criterion against the merged code; scrum-master
 writes the Review section with evidence (test names, PR links, CI) and **owner demo steps**. If the
 sprint finished a try-it gate (after T04, T08, T10 and T16), notify the owner with the emulator steps.
+- Before the sprint closes, scrum-master lists every DoD row marked NOT RUN as a gap in the Review section; at the next planning the manager decides whether a QA or bug-hunter pass runs (S24).
 
 **K. Retrospective** (scrum-master from the reviewers' findings): what went well, what went badly, max 3
 action items. Procedure changes go into this runbook on the next branch; protected-file changes become
