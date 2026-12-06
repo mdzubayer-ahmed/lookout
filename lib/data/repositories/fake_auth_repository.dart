@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import '../../domain/models/auth_user.dart';
 import 'auth_repository.dart';
 
@@ -25,6 +27,10 @@ class FakeAuthRepository implements AuthRepository {
 
   /// When true every call fails with [AuthFailureKind.network].
   bool offline = false;
+
+  /// When set, every call fails with this kind (a test hook; null = no failure).
+  @visibleForTesting
+  AuthFailureKind? failWith;
 
   /// Emails a reset was sent to (only for accounts that exist).
   final List<String> sentResets = [];
@@ -53,6 +59,8 @@ class FakeAuthRepository implements AuthRepository {
   Future<void> _call() async {
     if (latency > Duration.zero) await Future<void>.delayed(latency);
     if (offline) throw const AuthFailure(AuthFailureKind.network);
+    final kind = failWith;
+    if (kind != null) throw AuthFailure(kind);
   }
 
   @override

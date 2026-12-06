@@ -12,6 +12,8 @@ abstract final class SignInCopy {
   static const wrongCredentials = 'Wrong email or password.';
   static const emailInUse = 'An account with this email already exists.';
   static const noConnection = CommonCopy.noConnection;
+  static const tooManyRequests =
+      'Too many tries. Wait a few minutes and try again.';
   static const resetSent =
       'If an account exists for that email, a reset link is on its way.';
 }
@@ -166,6 +168,7 @@ class SignInViewModel extends Notifier<SignInState> {
     AuthFailureKind.wrongCredentials => SignInCopy.wrongCredentials,
     AuthFailureKind.emailInUse => SignInCopy.emailInUse,
     AuthFailureKind.weakPassword => SignInCopy.shortPassword,
+    AuthFailureKind.tooManyRequests => SignInCopy.tooManyRequests,
     AuthFailureKind.network ||
     AuthFailureKind.unknown => SignInCopy.noConnection,
   };
