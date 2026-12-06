@@ -47,7 +47,8 @@ are no other routes.
   "If an account exists for that email, a reset link is on its way." (never reveals whether it exists).
 - Validation: "Enter your email" / "Enter a valid email" / "Password must be at least 6 characters".
 - Loading: spinner in the pressed button; fields and links disabled. Errors (one line above Sign in):
-  "Wrong email or password." · "An account with this email already exists." · "No connection. Try again."
+  "Wrong email or password." · "An account with this email already exists." · "No connection. Try again." ·
+  "Too many tries. Wait a few minutes and try again."
 
 ### 2 Watches `/watches`
 - Elements: title "Watches"; filter chips **All** (default) / **Deals** / **Needs attention**; watch cards

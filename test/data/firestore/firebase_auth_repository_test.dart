@@ -47,6 +47,9 @@ void main() {
     'wrong-password': AuthFailureKind.wrongCredentials,
     'invalid-credential': AuthFailureKind.wrongCredentials,
     'invalid-email': AuthFailureKind.wrongCredentials,
+    'too-many-requests': AuthFailureKind.tooManyRequests,
+    'user-disabled': AuthFailureKind.unknown,
+    'operation-not-allowed': AuthFailureKind.unknown,
   };
   late _Service service;
   late FirebaseAuthRepository repo;
