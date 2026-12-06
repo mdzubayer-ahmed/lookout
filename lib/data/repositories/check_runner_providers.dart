@@ -69,7 +69,8 @@ final watchCheckRunnerProvider = Provider<WatchCheckRunner>(
 
 /// The board part of the daily task: the member's own target checks, then
 /// board alerts from everyone's checks. [started] is when the run began, so
-/// the watches and the boards share one 8-minute cutoff.
+/// the watches and the boards share one 7 minute 30 second cutoff
+/// (`startCutoff`).
 final boardDailyRunProvider = Provider<Future<void> Function(DateTime)>((ref) {
   final uid = ref.watch(currentUidProvider);
   final clock = ref.watch(clockProvider);
