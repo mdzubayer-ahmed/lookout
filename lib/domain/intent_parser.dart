@@ -166,7 +166,7 @@ abstract final class IntentParser {
     r'new episode|blog',
   );
   static final _ticketCue = RegExp(
-    r'tickets?|concert|\bgigs?\b|festival|\bevent\b|\btour\b',
+    r'tickets?|concerts?|\bgigs?\b|festivals?|\bevents?\b|\btours?\b',
   );
   static final _priceCue = RegExp(
     r'price|cheaper|drop|deal|discount|less than|under|below|at most|cost|'

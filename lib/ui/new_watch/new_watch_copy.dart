@@ -42,6 +42,12 @@ abstract final class NewWatchCopy {
   static const titleInvalid = 'Remove unusual characters from the title.';
   static const targetRange = 'Enter a target above 0 and below 100,000.';
 
+  // Owner decision: Lookout watches a page it is given; it does not search
+  // the web. A missing link says what to paste instead of "Fill this in".
+  static const linkNeeded =
+      'Add the link of the page to watch. For events, use the venue, '
+      'Ticketmaster or city events page.';
+
   static String typeName(WatchType type) => switch (type) {
     WatchType.price => 'Price',
     WatchType.tickets => 'Tickets',
@@ -91,6 +97,7 @@ abstract final class NewWatchCopy {
   /// The line under a field, or null when the field is fine. A blank field
   /// is "Fill this in".
   static String? errorText(CardError error, CardField field) => switch (error) {
+    CardError.missing when field == CardField.link => linkNeeded,
     CardError.missing ||
     CardError.thresholdNeeded ||
     CardError.kindNotAllowed ||

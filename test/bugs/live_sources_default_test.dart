@@ -1,0 +1,75 @@
+// BUG B84 (owner, 2026-12-06): with LOOKOUT_BACKEND=firebase, Confirm value
+// still used the sample source, so a Galaxy Watch link was saved at the
+// wireframe's $129.99 ("Was $179.99") and showed a false "Target met".
+// BUG B85: "Are there any events ... on Christmas eve" was not read as an
+// events watch, and a missing link only said "Fill this in".
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lookout/data/repositories/fake_source_repository.dart';
+import 'package:lookout/data/repositories/repository_providers.dart';
+import 'package:lookout/data/repositories/source_providers.dart';
+import 'package:lookout/data/services/app_config.dart';
+import 'package:lookout/domain/intent_parser.dart';
+import 'package:lookout/domain/models/enums.dart';
+import 'package:lookout/domain/models/watch_card.dart';
+import 'package:lookout/domain/watch_draft_validator.dart';
+import 'package:lookout/ui/new_watch/new_watch_copy.dart';
+
+void main() {
+  group('live sources default (B84)', () {
+    test('on for the Firebase backend when not given', () {
+      expect(AppConfig.parseLiveSources('', Backend.firebase), isTrue);
+      expect(AppConfig.parseLiveSources(null, Backend.firebase), isTrue);
+    });
+    test('off for the fake and emulator backends when not given', () {
+      expect(AppConfig.parseLiveSources('', Backend.fake), isFalse);
+      expect(AppConfig.parseLiveSources('', Backend.emulator), isFalse);
+    });
+    test('an explicit true or false always wins', () {
+      expect(AppConfig.parseLiveSources('true', Backend.fake), isTrue);
+      expect(AppConfig.parseLiveSources('FALSE', Backend.firebase), isFalse);
+    });
+
+    test('Confirm value uses the sample source only without live sources', () {
+      final fake = ProviderContainer(
+        overrides: [appConfigProvider.overrideWithValue(const AppConfig())],
+      );
+      addTearDown(fake.dispose);
+      expect(fake.read(sourceRepositoryProvider), isA<FakeSourceRepository>());
+
+      final live = ProviderContainer(
+        overrides: [
+          appConfigProvider.overrideWithValue(
+            const AppConfig(backend: Backend.firebase, liveSources: true),
+          ),
+        ],
+      );
+      addTearDown(live.dispose);
+      expect(
+        live.read(sourceRepositoryProvider),
+        isNot(isA<FakeSourceRepository>()),
+      );
+    });
+  });
+
+  group('events requests (B85)', () {
+    test('"events" makes an events watch', () {
+      final card = IntentParser.parse(
+        'Are there any events going on in the Christmas eve at '
+        "St. John's, NL downtown?",
+      );
+      expect(card.card.type, WatchType.tickets);
+    });
+
+    test('a missing link asks for the page instead of "Fill this in"', () {
+      expect(
+        NewWatchCopy.errorText(CardError.missing, CardField.link),
+        NewWatchCopy.linkNeeded,
+      );
+      expect(
+        NewWatchCopy.errorText(CardError.missing, CardField.title),
+        NewWatchCopy.fillThisIn,
+      );
+    });
+  });
+}
