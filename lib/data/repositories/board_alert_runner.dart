@@ -52,21 +52,28 @@ class BoardAlertRunner {
     var raised = 0;
     for (final id in ids) {
       if (pastCutoff()) break;
-      raised += await evaluateBoard(id);
+      raised += await evaluateBoard(id, started: started);
     }
     return raised;
   }
 
-  /// One board. Never throws.
-  Future<int> evaluateBoard(String boardId) async {
+  /// One board. Never throws. With [started] (the daily run), no read begins
+  /// once [startCutoff] has passed since then: the evaluation ends, and the
+  /// targets not reached are neither alerted nor marked alerted (B80). Without
+  /// it (Board details) there is no cutoff.
+  Future<int> evaluateBoard(String boardId, {DateTime? started}) async {
+    bool pastCutoff() =>
+        started != null && clock().difference(started) >= startCutoff;
     var raised = 0;
     try {
       final board = await _first(boards.board(boardId));
       if (board == null) return 0;
       final now = clock();
       final today = BoardCheck.dayOf(now);
+      if (pastCutoff()) return 0;
       final targets = await _first(boards.targets(boardId));
       for (final t in targets) {
+        if (pastCutoff()) break;
         final checks = await _first(
           boards.checks(boardId, t.id, since: now.subtract(window)),
         );
