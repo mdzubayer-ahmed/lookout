@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T14: Hardening part 24: last-alert times (Repeat alert after, board target-day) are now kept per account, so a second account on the same phone no longer loses its own alerts (B78), and the daily run stops reading boards after the shared 7.5 minute cutoff (B80). One-time effect after upgrading: the old phone-wide keys are not read, so one alert inside its repeat window, or a board target already alerted that day, may show once more; the old keys are pruned after 30 days.
 - T14: Hardening part 23: when Firebase says there were too many attempts, Sign in and Create an account now show "Too many tries. Wait a few minutes and try again." instead of "No connection. Try again." (D53, issue #55).
 - T14: Hardening part 22: an alert is no longer shown or held after you sign out or switch account while a check is running (B77), and Settings marks the held-alert cancel as owed before it signs out.
 - T14: Hardening part 21: a failed sign-out now shows the error and keeps held alerts (B74, B75), alert settings save as one value so a failed save cannot mix them (B76), long titles are cut at 320 units without splitting characters, and a link typed while Create runs is kept.

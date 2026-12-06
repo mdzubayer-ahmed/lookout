@@ -50,9 +50,17 @@ class AlertCenter {
   /// shown or held.
   final String? Function() currentUid;
 
+  /// Where a logical key (`watch:<id>`, `board:<bid>:<tid>`, the target-day
+  /// key) is stored: under this center's account, so a second account on the
+  /// same phone has its own repeat window and dedupe (B78). The logical key
+  /// text is unchanged (SPEC 4.6); only the local prefs key gets the uid
+  /// prefix. Keys older builds wrote without a prefix are never read, so
+  /// they cannot suppress another account's alert; pruning removes them.
+  String _stored(String key) => 'u.${ownerUid ?? ''}.$key';
+
   /// True when the board target-day [dedupeKey] was alerted already.
   Future<bool> alreadyAlerted(String dedupeKey) async =>
-      await settings.lastAlertAt(dedupeKey) != null;
+      await settings.lastAlertAt(_stored(dedupeKey)) != null;
 
   /// Forgets last-alert times older than [before].
   Future<void> pruneAlertKeys(DateTime before) =>
@@ -89,7 +97,7 @@ class AlertCenter {
     final repeat = notice.repeatKey;
     if (repeat != null &&
         AlertPolicy.suppressed(
-          await settings.lastAlertAt(repeat),
+          await settings.lastAlertAt(_stored(repeat)),
           now,
           prefs.repeatAfterDays,
         )) {
@@ -110,8 +118,8 @@ class AlertCenter {
       await notifications.scheduleAt(notice, atUtc);
       delivery = Deferred(atUtc);
     }
-    if (repeat != null) await settings.markAlerted(repeat, now);
-    if (dedupe != null) await settings.markAlerted(dedupe, now);
+    if (repeat != null) await settings.markAlerted(_stored(repeat), now);
+    if (dedupe != null) await settings.markAlerted(_stored(dedupe), now);
     return delivery;
   }
 }

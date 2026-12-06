@@ -213,7 +213,7 @@ void main() {
       expect(n.title, 'Board: Concerts');
       expect(n.body, 'Show t1 on sale. Seen by 2 members.');
       expect(n.route, '/boards/b1');
-      expect(settings.alerts.keys, contains('board:b1:t1:2026-11-29'));
+      expect(settings.alerts.keys, contains('u.u1.board:b1:t1:2026-11-29'));
     });
 
     test('yesterday is alerted, two days ago never', () async {

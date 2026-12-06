@@ -508,7 +508,7 @@ class _CountingRunner extends BoardAlertRunner {
   final calls = <String>[];
 
   @override
-  Future<int> evaluateBoard(String boardId) async {
+  Future<int> evaluateBoard(String boardId, {DateTime? started}) async {
     calls.add(boardId);
     return 0;
   }
