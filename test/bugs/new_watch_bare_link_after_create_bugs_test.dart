@@ -73,4 +73,22 @@ void main() {
     expect(read(c).errors[CardField.link], isNull);
     expect(read(c).canNext, isTrue);
   });
+
+  test(
+    'B82 the typed link text and other fields are kept, http refused',
+    () async {
+      final c = make();
+      vm(c).setRequest('Sony headphones under \$150');
+      await vm(c).create();
+      vm(c).setLink(_bare);
+      expect(read(c).link, _bare); // the text field is not rewritten
+      expect(read(c).request, 'Sony headphones under \$150');
+      expect(read(c).card.title, isNotEmpty);
+      vm(c).setLink('http://$_bare');
+      expect(read(c).errors[CardField.link], isNotNull);
+      vm(c).setCardLink('localhost/x');
+      expect(read(c).errors[CardField.link], isNotNull);
+      expect(read(c).link, 'localhost/x');
+    },
+  );
 }

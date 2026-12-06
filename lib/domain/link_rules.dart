@@ -6,6 +6,20 @@ abstract final class LinkRules {
   // WHATWG: a host whose last label is a number is an IPv4 address.
   static final _numericLabel = RegExp(r'^(?:0x[0-9a-f]*|[0-9]+)$');
 
+  static final _bareHost = RegExp(
+    r'^[a-z0-9-]{1,63}(?:\.[a-z0-9-]{1,63})+(?:/|$)',
+  );
+
+  /// [link] with "https://" put in front when it is a bare host such as
+  /// "bestbuy.ca/en-ca/..." (the wireframe form). Anything else, including
+  /// "http://", is returned unchanged so [problem] still judges it (B82).
+  static String withScheme(String link) {
+    final t = link.trim();
+    return !t.contains('://') && _bareHost.hasMatch(t.toLowerCase())
+        ? 'https://$t'
+        : link;
+  }
+
   /// True for characters a link must never contain: controls, spaces, bidi
   /// and zero-width marks.
   static bool badRune(int c) =>

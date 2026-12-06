@@ -2,6 +2,7 @@ import 'package:characters/characters.dart';
 import 'package:unorm_dart/unorm_dart.dart' as unorm;
 
 import 'models/enums.dart';
+import 'link_rules.dart';
 import 'notice_text.dart';
 import 'rule_text.dart';
 import 'price_text.dart';
@@ -154,9 +155,6 @@ abstract final class IntentParser {
     r'''https?://[^\s<>"']{1,2048}''',
     caseSensitive: false,
   );
-  static final _bareHost = RegExp(
-    r'^[a-z0-9-]{1,63}(?:\.[a-z0-9-]{1,63})+(?:/|$)',
-  );
   static final _stockCue = RegExp(
     r'back in stock|in stock|restock|available again|sold out|out of stock|'
     r'\bstok\b',
@@ -295,8 +293,8 @@ abstract final class IntentParser {
       final m = _url.firstMatch(text);
       if (m == null) return null;
       raw = m.group(0)!.replaceFirst(RegExp(r'[.,;:!?)\]}]+$'), '');
-    } else if (!raw.contains('://') && _bareHost.hasMatch(raw.toLowerCase())) {
-      raw = 'https://$raw';
+    } else {
+      raw = LinkRules.withScheme(raw);
     }
     if (raw.isEmpty) return null;
     final uri = Uri.tryParse(raw);
