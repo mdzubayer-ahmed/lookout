@@ -14,9 +14,9 @@ enum Backend {
 ///
 /// - `LOOKOUT_BACKEND=fake|emulator|firebase` (default `fake`; anything else
 ///   falls back to `fake`).
-/// - `LOOKOUT_LIVE_SOURCES=true|false` lets Confirm value and the daily check
-///   read real pages (D28). When it is not given, live pages are on exactly when
-///   the backend is `firebase` (D44): a real account never sees sample prices.
+/// - `LOOKOUT_LIVE_SOURCES=true` lets Confirm value and the daily check read
+///   real pages on the fake or emulator backend (D28). The `firebase` backend
+///   always reads real pages, so a real account never sees sample prices (B84).
 /// - `LOOKOUT_EMULATOR_HOST` is the emulator host (default `10.0.2.2`, the
 ///   Android emulator's alias for the development machine).
 class AppConfig {
@@ -52,9 +52,11 @@ class AppConfig {
     }
   }
 
-  /// `true` or `false` (any case) wins; anything else means "on for the real
-  /// Firebase backend, off otherwise".
+  /// Live pages are always on for the real Firebase backend, so a real
+  /// account never sees sample prices (B84). For the fake and emulator
+  /// backends `true` turns them on; anything else leaves them off.
   static bool parseLiveSources(String? raw, Backend backend) {
+    if (backend == Backend.firebase) return true;
     switch (raw?.trim().toLowerCase()) {
       case 'true':
         return true;

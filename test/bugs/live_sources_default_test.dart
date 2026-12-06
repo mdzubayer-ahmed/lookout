@@ -25,9 +25,10 @@ void main() {
       expect(AppConfig.parseLiveSources('', Backend.fake), isFalse);
       expect(AppConfig.parseLiveSources('', Backend.emulator), isFalse);
     });
-    test('an explicit true or false always wins', () {
+    test('true turns them on anywhere; false cannot turn off Firebase', () {
       expect(AppConfig.parseLiveSources('true', Backend.fake), isTrue);
-      expect(AppConfig.parseLiveSources('FALSE', Backend.firebase), isFalse);
+      // A real account never falls back to sample prices.
+      expect(AppConfig.parseLiveSources('FALSE', Backend.firebase), isTrue);
     });
 
     test('Confirm value uses the sample source only without live sources', () {
@@ -59,6 +60,20 @@ void main() {
         "St. John's, NL downtown?",
       );
       expect(card.card.type, WatchType.tickets);
+    });
+
+    test('a page-update request about an events page stays a page watch', () {
+      for (final r in [
+        'tell me when the city events page updates',
+        'let me know when the events calendar changes',
+      ]) {
+        expect(IntentParser.parse(r).card.type, WatchType.page, reason: r);
+      }
+      // Real ticket words still win over a page cue.
+      expect(
+        IntentParser.parse('tell me when concert tickets are posted').card.type,
+        WatchType.tickets,
+      );
     });
 
     test('a missing link asks for the page instead of "Fill this in"', () {
