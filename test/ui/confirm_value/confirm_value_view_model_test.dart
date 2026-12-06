@@ -502,6 +502,34 @@ void main() {
     });
   });
 
+  test('Confirm value on a page watch stores the section hash', () async {
+    final hash = 'ab' * 32;
+    source.pages[_tiresUrl] = [
+      Candidate(
+        number: 1,
+        value: null,
+        currency: 'CAD',
+        sourceKind: SourceKind.locator,
+        locator: const Locator(path: 'section/main'),
+        context: 'Exam schedule',
+        sectionHash: hash,
+      ),
+    ];
+    final args = (watchId: SampleData.tiresId, boardId: null);
+    final sub = container.listen(
+      confirmValueViewModelProvider(args),
+      (_, _) {},
+    );
+    addTearDown(sub.close);
+    await vm(args).load();
+    await vm(args).save();
+    final all = await fakes.checks
+        .forWatch(SampleData.tiresId, since: DateTime(2000))
+        .first;
+    all.sort((a, b) => b.checkedAt.compareTo(a.checkedAt));
+    expect(all.first.hash, hash);
+  });
+
   // BUG: B69. Confirm value for a deleted (or unknown) watch id says
   // "Lookout could not open this page." + "No connection." with a Try again
   // that can never succeed. SPEC screen 3 names the copy for a deleted id:

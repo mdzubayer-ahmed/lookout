@@ -100,4 +100,42 @@ void main() {
     expect(notes.shown.map((n) => n.body), ['The page you watch has changed']);
     expect((await watches.watchOne(id).first)!.lastChangedAt, now);
   });
+
+  test('the same page at the first daily check gives no notice', () async {
+    var now = DateTime.utc(2026, 12, 1, 15);
+    final checks = FakeCheckRepository();
+    final watches = FakeWatchRepository(checks: checks, clock: () => now);
+    final notes = FakeNotificationRepository();
+    final candidate = const ExtractionService()
+        .extract(_before, WatchType.page)
+        .first;
+    final id = await watches.create(
+      const WatchDraft(
+        type: WatchType.page,
+        title: 'COMP 4768 announcements',
+        sourceUrl: 'https://example.com/comp4768',
+        condition: Condition(kind: ConditionKind.pageChange),
+      ),
+      candidate,
+    );
+    now = now.add(const Duration(hours: 21));
+    final runner = WatchCheckRunner(
+      watches: watches,
+      checks: checks,
+      source: _Page(_before),
+      alerts: AlertCenter(
+        ownerUid: 'u1',
+        currentUid: () => 'u1',
+        settings: FakeSettingsRepository(),
+        notifications: notes,
+        clock: () => now,
+      ),
+      clock: () => now,
+    );
+    final report = await runner.runDaily();
+    expect(report.saved, 1);
+    // The hash stored at create equals the daily-read hash end to end.
+    expect(notes.shown, isEmpty);
+    expect((await watches.watchOne(id).first)!.lastChangedAt, isNull);
+  });
 }
