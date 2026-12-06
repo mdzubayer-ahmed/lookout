@@ -2,6 +2,7 @@ import 'package:characters/characters.dart';
 import 'package:unorm_dart/unorm_dart.dart' as unorm;
 
 import 'models/enums.dart';
+import 'link_rules.dart';
 import 'notice_text.dart';
 import 'rule_text.dart';
 import 'price_text.dart';
@@ -124,7 +125,9 @@ abstract final class IntentParser {
     r'\b(?:at most|up to|maximum|max|hits?|reaches|(?:drops|falls|goes) to)\b(?: of)? ?'
     '(?:($_cur) ?$_num|$_num(?=$_curWord\\b| ?[\$€£]))',
   );
+  // B81: the match must not start inside a token ("ps5 400", "RTX 4070 500").
   static final _orLess = RegExp(
+    r'(?<![\w.,])'
     '$_cur? ?$_num'
     r' ?(?:dollars|bucks|cad|usd|eur|gbp|euros?|[$€£])? ?(?:or|and) '
     r'(?:less|under|below|lower|cheaper|fewer)',
@@ -151,9 +154,6 @@ abstract final class IntentParser {
   static final _url = RegExp(
     r'''https?://[^\s<>"']{1,2048}''',
     caseSensitive: false,
-  );
-  static final _bareHost = RegExp(
-    r'^[a-z0-9-]{1,63}(?:\.[a-z0-9-]{1,63})+(?:/|$)',
   );
   static final _stockCue = RegExp(
     r'back in stock|in stock|restock|available again|sold out|out of stock|'
@@ -293,8 +293,8 @@ abstract final class IntentParser {
       final m = _url.firstMatch(text);
       if (m == null) return null;
       raw = m.group(0)!.replaceFirst(RegExp(r'[.,;:!?)\]}]+$'), '');
-    } else if (!raw.contains('://') && _bareHost.hasMatch(raw.toLowerCase())) {
-      raw = 'https://$raw';
+    } else {
+      raw = LinkRules.withScheme(raw);
     }
     if (raw.isEmpty) return null;
     final uri = Uri.tryParse(raw);

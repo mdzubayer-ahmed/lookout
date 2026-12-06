@@ -133,7 +133,7 @@ class NewWatchViewModel extends Notifier<NewWatchState> {
     }
     // Rebuild only the card's own link field, not the other card fields.
     state = state.copyWith(link: link, linkRevision: state.linkRevision + 1);
-    _update(state.card.copyWith(link: () => link));
+    _update(state.card.copyWith(link: () => LinkRules.withScheme(link)));
   }
 
   /// Create watch with on-device AI: runs the cascade and fills the card.
@@ -205,7 +205,7 @@ class NewWatchViewModel extends Notifier<NewWatchState> {
   void setCardLink(String text) {
     final link = _clampLink(text);
     state = state.copyWith(link: link);
-    _update(state.card.copyWith(link: () => link));
+    _update(state.card.copyWith(link: () => LinkRules.withScheme(link)));
   }
 
   void setConditionKind(ConditionKind kind) => _update(

@@ -145,6 +145,7 @@ Part 21 (B74 sign-out errors mapped to AuthFailure, B75 Settings signs out befor
 Part 22 (B77 alerts never reach a signed-out account: AlertCenter owner check, flag set before Settings sign-out) on feature/hardening-23; B77 fixed (as far as the code shows; background-isolate auth refresh is owner check H17).
 Part 23 (D53 rate-limit Sign-in message: Firebase `too-many-requests` -> `AuthFailureKind.tooManyRequests` -> "Too many tries. Wait a few minutes and try again." on Sign in and Create an account; Forgot password stays neutral) on feature/auth-error-copy.
 Part 24 (B78 last-alert keys stored per account as `alert.u.<uid>.<key>`; B80 board reads in the daily run stop at the shared 7:30 cutoff; watch-list account-switch regression guard) on feature/hardening-24.
+Part 25 (B81 "or less" no longer starts inside a model number, so "ps5 400 or less" gives 400; B82 a bare link without https:// is accepted after Create and in the card Link field; S24 retro rules in the runbook) on feature/hardening-25.
 **T15 optional.** Ask Lookout (on-device Q&A over the user's own checks via tools like
 `lowest_price(watchId, days)`), then change filter. Only if T00–T14 are done by Sat Dec 5.
 
