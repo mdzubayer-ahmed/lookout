@@ -143,6 +143,14 @@ void main() {
     expect(state().error, copy);
   });
 
+  test('an unknown failure shows the no-connection copy', () async {
+    auth.failWith = AuthFailureKind.unknown;
+    fill(email, pass);
+
+    expect(await vm().signIn(), isFalse);
+    expect(state().error, SignInCopy.noConnection);
+  });
+
   test('a rate-limited reset keeps the neutral message', () async {
     auth.failWith = AuthFailureKind.tooManyRequests;
     vm().setEmail(email);

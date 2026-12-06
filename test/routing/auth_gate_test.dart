@@ -86,6 +86,42 @@ void main() {
     );
   });
 
+  testWidgets('the rate-limit line fits at 412 wide and 200% text', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final auth = FakeAuthRepository(accounts: {email: pass})
+      ..failWith = AuthFailureKind.tooManyRequests;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [authRepositoryProvider.overrideWithValue(auth)],
+        child: MediaQuery(
+          data: const MediaQueryData(
+            size: Size(412, 915),
+            textScaler: TextScaler.linear(2.0),
+          ),
+          child: const LookoutApp(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(SignInScreen.emailKey), email);
+    await tester.enterText(find.byKey(SignInScreen.passwordKey), pass);
+    final button = find.widgetWithText(FilledButton, 'Sign in');
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Too many tries. Wait a few minutes and try again.'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a wrong password stays on Sign in with the SPEC error', (
     tester,
   ) async {

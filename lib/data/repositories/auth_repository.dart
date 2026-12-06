@@ -57,7 +57,10 @@ abstract class AuthRepository {
 
   /// Sends a reset email if an account exists. Completes normally for an
   /// unknown email so callers cannot tell whether the account exists.
-  /// Throws [AuthFailure] only for [AuthFailureKind.network] or unknown errors.
+  /// Any other failure throws [AuthFailure] with the kind the sign-in calls
+  /// use: [AuthFailureKind.wrongCredentials] for a malformed email,
+  /// [AuthFailureKind.tooManyRequests], [AuthFailureKind.network], or
+  /// [AuthFailureKind.unknown] for anything else.
   Future<void> sendPasswordReset(String email);
 
   Future<void> signOut();
