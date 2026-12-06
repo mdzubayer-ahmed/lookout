@@ -166,6 +166,45 @@ void watchAndCheckContract(
       expect((await _first(h.checks.forWatch(id, since: _epoch))).length, 2);
     });
 
+    test('create stores the section hash for a page watch only', () async {
+      final hash = 'ab' * 32;
+      final pageId = await h.watches.create(
+        const WatchDraft(
+          type: WatchType.page,
+          title: 'Announcements',
+          sourceUrl: 'https://example.com/a',
+          condition: Condition(kind: ConditionKind.pageChange),
+        ),
+        Candidate(
+          number: 1,
+          value: null,
+          currency: 'CAD',
+          sourceKind: SourceKind.locator,
+          locator: const Locator(path: 'section/main'),
+          context: '',
+          sectionHash: hash,
+        ),
+      );
+      final priceId = await h.watches.create(draft, candidate);
+      final page = await _first(h.checks.forWatch(pageId, since: _epoch));
+      final price = await _first(h.checks.forWatch(priceId, since: _epoch));
+      expect(page.single.hash, hash);
+      expect(price.single.hash, isNull);
+    });
+
+    test('updateLocator stores the section hash on its check', () async {
+      final id = await h.watches.create(draft, candidate);
+      final hash = 'cd' * 32;
+      await h.watches.updateLocator(
+        id,
+        SourceKind.locator,
+        const Locator(path: 'section/main'),
+        hash: hash,
+      );
+      final all = await _first(h.checks.forWatch(id, since: _epoch));
+      expect(all.where((c) => c.hash == hash).length, 1);
+    });
+
     test('updateLocator on a missing id throws not-found', () async {
       await expectLater(
         h.watches.updateLocator(
