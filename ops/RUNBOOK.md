@@ -74,6 +74,7 @@ touch different files or different worktrees.
   or one review finding) added to a branch already in flight, or started on a new branch that a later
   sprint completes (every PR still needs at least 3 meaningful commits; never pad commits). Pick the first `todo` items whose deps are `done` and owner items ticked.
   Items with no dependency between them form parallel **tracks** (A, B, C).
+- At sprint close, list every DoD row that was NOT RUN as a gap; planning decides whether QA or bug-hunter runs (S24).
 - product-planner confirms the acceptance criteria and scope; software-architect gives the interfaces
   (models, repository and service signatures, providers) per item; you set the sprint goal.
 - `git fetch origin` first. One branch per item, from up-to-date main, each in its own worktree **inside
@@ -100,6 +101,8 @@ touch different files or different worktrees.
 - For a comment-only or docs-only brief, quote the exact code lines the text describes, so the agent
   writes from the code and not from the brief (S20: a sign-out comment described the wrong mechanism).
 - Stand-up: after each hand-off, scrum-master appends a stand-up line; you heartbeat the lock.
+- Before each dev batch, append a stand-up line to ops/state and push it, so a run cut off mid-sprint leaves a record (S24: the Dec 2 run left pushed commits with no record).
+- For a time-budget or cutoff fix, the brief lists every read or await in the loop body and inside called helpers, and asks for a test per read (S24: the first B80 fix missed the reads inside evaluateBoard).
 - Each new bug test is run once against the pre-fix code and must fail; the brief asks for the failing line, and the sprint record keeps it (S22: a test that never fed its input passed self-check).
 
 **D. Test** (in parallel per track)
