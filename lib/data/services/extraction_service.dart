@@ -494,6 +494,7 @@ class ExtractionService {
           sourceKind: SourceKind.locator,
           locator: Locator(path: 'section/$name'),
           context: _clip(text),
+          sectionHash: _sectionHashOf(doc, Locator(path: 'section/$name')),
         ),
       );
     }
