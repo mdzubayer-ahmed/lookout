@@ -124,7 +124,9 @@ abstract final class IntentParser {
     r'\b(?:at most|up to|maximum|max|hits?|reaches|(?:drops|falls|goes) to)\b(?: of)? ?'
     '(?:($_cur) ?$_num|$_num(?=$_curWord\\b| ?[\$€£]))',
   );
+  // B81: the match must not start inside a token ("ps5 400", "RTX 4070 500").
   static final _orLess = RegExp(
+    r'(?<![\w.,])'
     '$_cur? ?$_num'
     r' ?(?:dollars|bucks|cad|usd|eur|gbp|euros?|[$€£])? ?(?:or|and) '
     r'(?:less|under|below|lower|cheaper|fewer)',
