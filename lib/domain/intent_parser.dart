@@ -168,10 +168,11 @@ abstract final class IntentParser {
   static final _ticketCue = RegExp(
     r'tickets?|concerts?|\bgigs?\b|festivals?|\bevents?\b|\btours?\b',
   );
-  // Words that clearly mean tickets. A bare "events" is not one of them, so
-  // "tell me when the city events page updates" stays a page watch.
+  // Words that clearly mean tickets, including a singular "event". A bare
+  // plural "events" is not one of them, so "tell me when the city events page
+  // updates" stays a page watch.
   static final _ticketStrong = RegExp(
-    r'tickets?|concerts?|\bgigs?\b|festivals?|\btours?\b',
+    r'tickets?|concerts?|\bgigs?\b|festivals?|\bevent\b|\btours?\b',
   );
   // "What is happening" requests about events: the user wants to hear when
   // new events are listed, so they watch an events page (owner, B87).

@@ -59,6 +59,11 @@ DOM path) is stored on the watch. When a later check cannot find the value, the 
 candidates using the old title/value; if confidence is low the watch becomes **Needs attention** and the
 user confirms again.
 
+Which source Confirm value uses: `sourceRepositoryProvider` returns the sample `FakeSourceRepository` only when
+live sources are off (fake and emulator backends by default); otherwise it returns `runnerSourceProvider`, the same
+Ticketmaster-then-page chain as the daily check. The `firebase` backend is always live
+([docs/features/live-sources.md](features/live-sources.md)).
+
 **3. Daily checks and alerts (core 3).** `BackgroundService` registers one periodic WorkManager task
 (~24 h, network required, battery not low). The top-level dispatcher builds its own `ProviderContainer` (Firebase from T12) and runs
 `WatchCheckRunner` with a time budget: fetch -> extract by locator -> verify -> write check -> evaluate

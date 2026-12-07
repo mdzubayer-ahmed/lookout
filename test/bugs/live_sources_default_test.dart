@@ -150,6 +150,15 @@ void main() {
       }
     });
 
+    test('a singular "event" with a price or deal word stays tickets', () {
+      for (final r in [
+        r'jazz event under $25',
+        'tell me when the comedy event is cheaper',
+      ]) {
+        expect(IntentParser.parse(r).card.type, WatchType.tickets, reason: r);
+      }
+    });
+
     test('a missing link asks for the page instead of "Fill this in"', () {
       expect(
         NewWatchCopy.errorText(CardError.missing, CardField.link),
