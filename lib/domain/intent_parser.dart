@@ -197,7 +197,8 @@ abstract final class IntentParser {
         !_dealWords.hasMatch(t) &&
         !_ticketStrong.hasMatch(t)) {
       type = WatchType.page;
-    } else if (_ticketCue.hasMatch(t) ||
+    } else if (_ticketStrong.hasMatch(t) ||
+        (_ticketCue.hasMatch(t) && money == null && !_dealWords.hasMatch(t)) ||
         host.contains('ticketmaster') ||
         host.contains('eventbrite')) {
       type = WatchType.tickets;

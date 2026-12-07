@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lookout/data/repositories/fake_source_repository.dart';
 import 'package:lookout/data/repositories/repository_providers.dart';
 import 'package:lookout/data/repositories/source_providers.dart';
+import 'package:lookout/data/repositories/ticketmaster_source_repository.dart';
 import 'package:lookout/data/services/app_config.dart';
 import 'package:lookout/domain/intent_parser.dart';
 import 'package:lookout/domain/models/enums.dart';
@@ -48,7 +49,7 @@ void main() {
       addTearDown(live.dispose);
       expect(
         live.read(sourceRepositoryProvider),
-        isNot(isA<FakeSourceRepository>()),
+        isA<TicketmasterSourceRepository>(),
       );
     });
   });
@@ -74,6 +75,15 @@ void main() {
         IntentParser.parse('tell me when concert tickets are posted').card.type,
         WatchType.tickets,
       );
+    });
+
+    test('a bare "events" with a price or deal word stays a price watch', () {
+      for (final r in [
+        'tell me when the airpods are cheaper at the boxing day events',
+        'watch the events calendar for a price drop',
+      ]) {
+        expect(IntentParser.parse(r).card.type, WatchType.price, reason: r);
+      }
     });
 
     test('a missing link asks for the page instead of "Fill this in"', () {
