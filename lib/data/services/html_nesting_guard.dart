@@ -56,9 +56,13 @@ const maxAttributesPerTag = 32;
 
 /// The only attributes a formatting start tag keeps. Extractors read
 /// itemprop/content/itemscope/itemtype from microdata on `<b>` etc., and
-/// `href` from `<a itemprop="availability" href="schema.org/InStock">`.
+/// `href` from `<a itemprop="availability" href="schema.org/InStock">`, and
+/// `value` is read by the extractor too. `color`, `face` and `size` are what
+/// let a `<font>` break out of foreign content (SVG/MathML), so they must
+/// survive for the parser to behave as it does on the unguarded page.
 const formattingAttributes = {
-  'itemprop', 'content', 'itemscope', 'itemtype', 'href', //
+  'itemprop', 'content', 'itemscope', 'itemtype', 'href', 'value', //
+  'color', 'face', 'size', //
 };
 
 const _formatting = {

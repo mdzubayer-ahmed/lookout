@@ -1028,6 +1028,15 @@ void main() {
       expect(c.any((x) => x.value == 42.5), isTrue);
     });
 
+    test('formatting tags keep value, color, face and size', () {
+      final doc = guarded(
+        '<font color=red face=x size=3 value=7 id=z>t</font>',
+      );
+      final a = doc.querySelector('font')!.attributes;
+      expect(a.keys, containsAll(['color', 'face', 'size', 'value']));
+      expect(a.containsKey('id'), isFalse);
+    });
+
     test('a link used as an availability marker keeps its href', () {
       final doc = guarded(
         '<a itemprop="availability" href="http://schema.org/InStock" '
