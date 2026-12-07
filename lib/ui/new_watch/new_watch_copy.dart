@@ -45,7 +45,7 @@ abstract final class NewWatchCopy {
   // Owner decision: Lookout watches a page it is given; it does not search
   // the web. A missing link says what to paste instead of "Fill this in".
   static const linkNeeded =
-      'Add the link of the page to watch. For events, use the venue, '
+      'Add the link to the page to watch. For events, use the venue, '
       'Ticketmaster or city events page.';
 
   static String typeName(WatchType type) => switch (type) {

@@ -1,3 +1,5 @@
+import 'package:lookout/ui/new_watch/new_watch_copy.dart';
+
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,6 +20,14 @@ const _wireframe =
     'Tell me when these headphones drop under \$150 or are a real deal';
 
 void main() {
+  test('D56 the blank Link copy is exact', () {
+    expect(
+      NewWatchCopy.linkNeeded,
+      'Add the link to the page to watch. For events, use the venue, '
+      'Ticketmaster or city events page.',
+    );
+  });
+
   late FakeAiRepository ai;
 
   ProviderContainer make({

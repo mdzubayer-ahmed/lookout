@@ -114,7 +114,7 @@ Emulator backend (needs Node, Java and the Firebase CLI):
 Needs internet on the emulator. The default build uses the live Firebase project (T12b).
 1. `flutter run -d emulator-5554` (or install the release APK; the first sign-in needs internet). Expected: Sign in.
 2. Sign in or create an account. Expected: the Watches tab opens.
-3. Tap New watch. Type "Tell me when the price drops under $50", leave the Link field empty and tap "Create watch with on-device AI". Expected: the card's Source row reads "Fill this in" with "Add the link of the page to watch. For events, use the venue, Ticketmaster or city events page." under it, and Next is disabled.
+3. Tap New watch. Type "Tell me when the price drops under $50", leave the Link field empty and tap "Create watch with on-device AI". Expected: the card's Source row reads "Fill this in" with "Add the link to the page to watch. For events, use the venue, Ticketmaster or city events page." under it, and Next is disabled.
 4. Paste the https link of a real product page that shows a price, tap "Create watch with on-device AI" (or the manual path if the model is not downloaded). Expected: a watch card.
 5. Tap Next. Expected: Confirm value highlights the price that is on the real page (not a sample price); "Pick another value" lists other numbers found on that page.
 6. Tap "Yes, save watch". Expected: "Watch saved", then Watches lists the watch with that value.

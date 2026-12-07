@@ -13,7 +13,7 @@ abstract final class ChatCopy {
   static const next = 'Next';
   static const cardTitle = 'Watch card';
   static const askLink =
-      'Send me the link of the page to watch. For events, use the venue, '
+      'Send me the link to the page to watch. For events, use the venue, '
       'Ticketmaster or city events page.';
   static const checkCard =
       'I could not fill in everything. Use the form to fix the card.';
