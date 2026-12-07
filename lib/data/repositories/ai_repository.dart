@@ -17,10 +17,15 @@ class DraftFilled extends DraftResult {
     super.card, {
     this.usedModel = false,
     this.quickRulesOnly = false,
+    this.modelDecided = false,
   });
 
   final bool usedModel;
   final bool quickRulesOnly;
+
+  /// True when the model's own answer chose the watch type or the alert
+  /// kind (and no quick-rule keyword overruled it).
+  final bool modelDecided;
 }
 
 /// The model was asked and the card still has no type: show the error text.

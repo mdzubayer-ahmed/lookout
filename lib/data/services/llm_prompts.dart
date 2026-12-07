@@ -72,7 +72,9 @@ abstract final class LlmPrompts {
       props[argOf(CardField.type)] = {
         'type': 'string',
         'enum': [for (final t in WatchType.values) t.name],
-        'description': 'What to watch: price, tickets, stock or page.',
+        'description':
+            'What to watch: price (a product price), tickets (an event), '
+            'stock (an item that is sold out) or page (new posts or updates).',
       };
     }
     if (ask.contains(CardField.title)) {
@@ -87,7 +89,10 @@ abstract final class LlmPrompts {
       props['condition_kind'] = {
         'type': 'string',
         'enum': [for (final k in kinds) k.name],
-        'description': 'When to alert.',
+        'description':
+            'When to alert: belowTarget (price under a number), goodDeal '
+            '(price drops), backInStock (available again), onSale (tickets '
+            'released), pageChange (new post or update).',
       };
     }
     if (ask.contains(CardField.threshold)) {
