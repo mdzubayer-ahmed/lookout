@@ -20,6 +20,53 @@ abstract final class LinkRules {
         : link;
   }
 
+  static final _trailing = RegExp('[.,;:!?)\\]}"\']+\$');
+  static final _leading = RegExp('^["\'`(\\[]+');
+  static final _word = RegExp(r'\S+');
+  static final _httpStart = RegExp(r'^https?://', caseSensitive: false);
+  static final _letters = RegExp(r'^[a-z]{2,}$');
+  static const _fileExtensions = {
+    'txt',
+    'pdf',
+    'jpg',
+    'jpeg',
+    'png',
+    'gif',
+    'doc',
+    'docx',
+    'csv',
+    'zip',
+    'html',
+    'md',
+    'json',
+    'js',
+  };
+
+  /// The first link typed in [text], with or without "https://" or "www."
+  /// ("costco.ca/p"). `raw` is the span as typed; `link` has the scheme put
+  /// in front. Words that only look like hosts (prices, "e.g.", file names,
+  /// e-mail addresses, IPs) and hosts [problem] refuses are not links.
+  static ({String raw, String link})? findLink(String text) {
+    for (final m in _word.allMatches(text)) {
+      var w = m.group(0)!.replaceFirst(_leading, '');
+      w = w.replaceFirst(_trailing, '');
+      if (w.isEmpty) continue;
+      if (_httpStart.hasMatch(w)) return (raw: w, link: w);
+      if (w.contains('@') || w.startsWith(r'$')) continue;
+      final lower = w.toLowerCase();
+      if (!_bareHost.hasMatch(lower)) continue;
+      final cut = lower.indexOf(RegExp(r'[/?#]'));
+      final host = cut < 0 ? lower : lower.substring(0, cut);
+      final last = host.split('.').last;
+      if (!_letters.hasMatch(last)) continue;
+      if (cut < 0 && _fileExtensions.contains(last)) continue;
+      final link = withScheme(w);
+      if (problem(link) != null) continue;
+      return (raw: w, link: link);
+    }
+    return null;
+  }
+
   /// True for characters a link must never contain: controls, spaces, bidi
   /// and zero-width marks.
   static bool badRune(int c) =>

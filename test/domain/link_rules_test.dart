@@ -134,6 +134,50 @@ void main() {
       expect(PriceText.parseAmount('12.5'), 12.5);
     });
   });
+
+  group('findLink', () {
+    final found = {
+      'bestbuy.ca/site/sony/123': 'https://bestbuy.ca/site/sony/123',
+      'costco.ca': 'https://costco.ca',
+      'here it is: costco.ca.': 'https://costco.ca',
+      'www.costco.ca': 'https://www.costco.ca',
+      'https://x.ca/p': 'https://x.ca/p',
+      '(costco.ca)': 'https://costco.ca',
+      'see "costco.ca/a?b=1", ok': 'https://costco.ca/a?b=1',
+    };
+    found.forEach((text, link) {
+      test('finds $text', () => expect(LinkRules.findLink(text)?.link, link));
+    });
+
+    test('raw is the span as typed', () {
+      expect(LinkRules.findLink('here it is: costco.ca.')?.raw, 'costco.ca');
+      expect(LinkRules.findLink('(Costco.CA)')?.raw, 'Costco.CA');
+    });
+
+    for (final text in [
+      r'$5.99',
+      'e.g. the sale one',
+      'it costs 3.50',
+      'i.e.',
+      'Thanks.',
+      'ok sure.',
+      'me@gmail.com',
+      'a@b.ca',
+      'U.S.',
+      'notes.txt',
+      '3.5mm jack',
+      '1.2.3.4',
+      '10.0.2.2',
+      'localhost/x',
+      '10.0.0.1/x',
+      'foo.local/x',
+    ]) {
+      test(
+        'does not find $text',
+        () => expect(LinkRules.findLink(text), isNull),
+      );
+    }
+  });
 }
 
 String? linkOf(String l) => IntentParser.parse('x', link: l).card.link;
