@@ -152,7 +152,12 @@ abstract final class ChangeFilter {
       final hits = goal.where(words.contains).toList();
       final needed = goal.length >= 3 ? goal.length - 1 : goal.length;
       if (hits.length >= needed) {
-        return PageChange(relevant: true, matched: hits.join(' '));
+        // The title's own words, not the folded ones ("exam hours").
+        final shown = [
+          for (final m in _word.allMatches(title.toLowerCase()))
+            if (hits.contains(_fold(m.group(0)!))) m.group(0)!,
+        ];
+        return PageChange(relevant: true, matched: shown.toSet().join(' '));
       }
     }
     return const PageChange(relevant: false);

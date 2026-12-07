@@ -22,7 +22,13 @@ sealed class SourceRead {
 
 /// The value was found again.
 final class ValueRead extends SourceRead {
-  const ValueRead({this.value, this.inStock, this.hash, this.pageChange});
+  const ValueRead({
+    this.value,
+    this.inStock,
+    this.hash,
+    this.pageChange,
+    this.fingerprints,
+  });
 
   final double? value;
   final bool? inStock;
@@ -33,6 +39,10 @@ final class ValueRead extends SourceRead {
   /// Page watches: whether what is new on the page is about the goal
   /// (the change filter). Null when there is nothing to compare yet.
   final PageChange? pageChange;
+
+  /// Page watches: fingerprints of the section's blocks at this read, saved
+  /// on the phone after the check is saved. Never page text.
+  final Set<String>? fingerprints;
 }
 
 /// The value could not be read: the watch needs attention.

@@ -181,6 +181,7 @@ void main() {
         'When did my AirPods last change?',
         'show me my watches',
         'any deals on my watches?',
+        'any deals on my amazon.ca watches?',
       ]) {
         final (vm, ai, _) = chatAlone();
         await vm.send(q);

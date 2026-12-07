@@ -131,6 +131,7 @@ class CascadeAiRepository implements AiRepository {
         parse.card,
         ask,
         parse.currencyNamed,
+        parse.kindByKeyword,
       ).timeout(
         fillBudget,
         // Out of time: the Tier 0 card; with no type it is the error text.
@@ -148,6 +149,7 @@ class CascadeAiRepository implements AiRepository {
     WatchCard tier0,
     Set<CardField> ask,
     bool currencyNamed,
+    bool kindByKeyword,
   ) async {
     // The model answers the type and kind on its own: it does not see
     // Tier 0's guess for them. Tier 0's keywords are applied after.
@@ -200,7 +202,11 @@ class CascadeAiRepository implements AiRepository {
       ].join(', ');
     }
     // A retry that failed keeps whatever passed; the rest stays blank.
-    final merged = ModelCardMerge.merge(tier0, card);
+    final merged = ModelCardMerge.merge(
+      tier0,
+      card,
+      kindByKeyword: kindByKeyword,
+    );
     final out = merged.card;
     return out.type == null
         ? DraftFailed(out)

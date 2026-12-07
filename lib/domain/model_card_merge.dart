@@ -30,10 +30,14 @@ abstract final class ModelCardMerge {
   /// The final card from the Tier 0 card [tier0] and the screened model
   /// card [model] (title and threshold already filled only where Tier 0
   /// left them blank).
+  ///
+  /// [kindByKeyword] says a word in the request chose Tier 0's kind; then
+  /// the model may not change it, only a default kind.
   static ({WatchCard card, bool modelDecided}) merge(
     WatchCard tier0,
-    WatchCard model,
-  ) {
+    WatchCard model, {
+    bool kindByKeyword = false,
+  }) {
     final m = withDerivedType(model, hint: tier0.type);
     final keywordType = tier0.type;
     final type = keywordType ?? m.type;
@@ -49,6 +53,10 @@ abstract final class ModelCardMerge {
     var modelDecided = keywordType == null;
     if (tier0Kind == ConditionKind.belowTarget) {
       kind = ConditionKind.belowTarget;
+      modelDecided = modelDecided || modelKind == kind;
+    } else if (kindByKeyword && tier0Kind != null) {
+      // A word in the request chose the kind ("go on sale", "cheaper").
+      kind = tier0Kind;
       modelDecided = modelDecided || modelKind == kind;
     } else if (modelKind != null &&
         allowed.contains(modelKind) &&

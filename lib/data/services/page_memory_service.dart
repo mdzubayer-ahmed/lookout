@@ -10,26 +10,24 @@ abstract class PageMemoryService {
   Future<void> save(String watchId, Set<String> fingerprints);
 }
 
-/// [PageMemoryService] in SharedPreferences, one string list per watch.
+/// [PageMemoryService] on SharedPreferencesAsync, one string list per
+/// watch. It reads from disk each time, so the app and the background task
+/// (another isolate) never see a stale copy.
 class PrefsPageMemoryService implements PageMemoryService {
-  const PrefsPageMemoryService();
+  PrefsPageMemoryService({SharedPreferencesAsync? prefs})
+    : _prefs = prefs ?? SharedPreferencesAsync();
+
+  final SharedPreferencesAsync _prefs;
 
   static String keyOf(String watchId) => 'pageBlocks.$watchId';
 
   @override
-  Future<Set<String>?> load(String watchId) async {
-    final list = (await SharedPreferences.getInstance()).getStringList(
-      keyOf(watchId),
-    );
-    return list?.toSet();
-  }
+  Future<Set<String>?> load(String watchId) async =>
+      (await _prefs.getStringList(keyOf(watchId)))?.toSet();
 
   @override
-  Future<void> save(String watchId, Set<String> fingerprints) async =>
-      (await SharedPreferences.getInstance()).setStringList(
-        keyOf(watchId),
-        fingerprints.toList(),
-      );
+  Future<void> save(String watchId, Set<String> fingerprints) =>
+      _prefs.setStringList(keyOf(watchId), fingerprints.toList());
 }
 
 /// [PageMemoryService] in memory, for the fake-data build and tests.

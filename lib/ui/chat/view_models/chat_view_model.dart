@@ -139,7 +139,12 @@ class ChatViewModel extends Notifier<ChatState> {
         _reply(id, [CardMessage(card, WatchDraftValidator.errorsOf(card))]);
         return;
       }
-      if (link == null &&
+      // A bare host in a question ("deals on my amazon.ca watches?") is
+      // not a page to watch; only an https or www link turns it into one.
+      final explicit =
+          link != null &&
+          (link.contains('://') || link.toLowerCase().startsWith('www.'));
+      if (!explicit &&
           _aboutMine.hasMatch(text) &&
           !_wantsWatch.hasMatch(text)) {
         _reply(id, [LookoutMessage(await _answer(text))]);

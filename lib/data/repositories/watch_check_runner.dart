@@ -9,6 +9,7 @@ import './source_repository.dart';
 import './watch_repository.dart';
 import 'alert_center.dart';
 import 'first_value.dart';
+import '../services/page_memory_service.dart';
 
 /// Why a watch was not checked.
 enum SkipReason { paused, notDue, missing }
@@ -85,6 +86,7 @@ class WatchCheckRunner {
     this.dueAfter = AlertPolicy.dailyDueAfter,
     this.readTimeout = const Duration(seconds: 25),
     this.watchTimeout = const Duration(seconds: 60),
+    this.pageMemory,
   });
 
   final WatchRepository watches;
@@ -92,6 +94,9 @@ class WatchCheckRunner {
   final SourceRepository source;
   final AlertCenter alerts;
   final DateTime Function() clock;
+
+  /// The change filter's memory (page watches); null keeps no memory.
+  final PageMemoryService? pageMemory;
 
   /// No new check starts after this long into a run.
   final Duration startCutoff;
@@ -299,6 +304,15 @@ class WatchCheckRunner {
     );
     if (_late(deadline)) return const CheckFailed(SourceFailure.timeout);
     await checks.add(check);
+    // The change filter compares the next read with this saved check.
+    final prints = read.fingerprints;
+    if (prints != null) {
+      try {
+        await pageMemory?.save(watch.id, prints);
+      } on Object {
+        // The check is saved; the next read compares with older prints.
+      }
+    }
     final changed =
         watch.type == WatchType.page &&
         previous?.hash != null &&

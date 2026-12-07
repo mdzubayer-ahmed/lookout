@@ -56,6 +56,10 @@ void main() {
     test('goal words skip how-to-watch words and fold plurals', () {
       expect(ChangeFilter.goalWords('New Mac mini posts'), {'mac', 'mini'});
       expect(ChangeFilter.goalWords('Exam hours'), {'exam', 'hour'});
+      expect(
+        ChangeFilter.judge('Exam hours', ['Exam hours for April']).matched,
+        'exam hours',
+      );
       expect(ChangeFilter.goalWords('City events page'), isEmpty);
     });
 
@@ -92,7 +96,7 @@ void main() {
               'kijiji.ca/b-desktop-computers/st-johns/k0c772',
           'Mac mini',
         ),
-        ('new mac mini listings on kijiji.ca/b-desktop', 'Mac mini'),
+        ('New Mac mini listings on kijiji.ca/b-desktop', 'Mac mini'),
         (
           'let me know when the library page posts about exam hours '
               'https://www.library.mun.ca/news/',
@@ -107,29 +111,29 @@ void main() {
   });
 
   group('page reads with the filter', () {
-    test(
-      'first read saves fingerprints only; then only goal posts count',
-      () async {
-        final memory = MemoryPageMemoryService();
-        final w = pageWatch('Mac mini');
-        html = page(['Gaming PC', 'Dell monitor']);
-        final first = await repo(memory).read(w) as ValueRead;
-        expect(first.pageChange, isNull);
-        expect(memory.saved['w1'], isNotEmpty);
-        // Page text is never saved, only 16-hex fingerprints.
-        expect(memory.saved['w1']!.every((f) => f.length == 16), isTrue);
+    test('reads only compare; the goal posts count, others do not', () async {
+      final memory = MemoryPageMemoryService();
+      final w = pageWatch('Mac mini');
+      html = page(['Gaming PC', 'Dell monitor']);
+      final first = await repo(memory).read(w) as ValueRead;
+      expect(first.pageChange, isNull);
+      // The read never saves; the runner saves after the check is saved.
+      expect(memory.saved, isEmpty);
+      memory.saved['w1'] = first.fingerprints!;
+      // Page text is never saved, only 16-hex fingerprints.
+      expect(memory.saved['w1']!.every((f) => f.length == 16), isTrue);
 
-        html = page(['Gaming PC', 'Dell monitor', 'Office chair']);
-        final other = await repo(memory).read(w) as ValueRead;
-        expect(other.hash, isNot(first.hash));
-        expect(other.pageChange!.relevant, isFalse);
+      html = page(['Gaming PC', 'Dell monitor', 'Office chair']);
+      final other = await repo(memory).read(w) as ValueRead;
+      expect(other.hash, isNot(first.hash));
+      expect(other.pageChange!.relevant, isFalse);
+      memory.saved['w1'] = other.fingerprints!;
 
-        html = page(['Gaming PC', 'Mac mini M2, 16 GB', 'Office chair']);
-        final hit = await repo(memory).read(w) as ValueRead;
-        expect(hit.pageChange!.relevant, isTrue);
-        expect(hit.pageChange!.matched, 'mac mini');
-      },
-    );
+      html = page(['Gaming PC', 'Mac mini M2, 16 GB', 'Office chair']);
+      final hit = await repo(memory).read(w) as ValueRead;
+      expect(hit.pageChange!.relevant, isTrue);
+      expect(hit.pageChange!.matched, 'mac mini');
+    });
 
     test('without a memory every change counts, as before', () async {
       html = page(['A']);

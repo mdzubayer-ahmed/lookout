@@ -79,17 +79,51 @@ void main() {
       expect(result.modelDecided, isFalse);
     });
 
-    test('the model picks between the kinds a keyword type allows', () async {
+    test(
+      'the model picks the kind only where Tier 0 had no kind word',
+      () async {
+        final llm = FakeLlmService(
+          answers: [
+            {'condition_kind': 'goodDeal'},
+          ],
+        );
+        final result = await CascadeAiRepository(llm).draftWatch(
+          'cheaper tickets for the Hozier concert',
+          link: _link,
+        ) as DraftFilled;
+        expect(result.card.type, WatchType.tickets);
+        expect(result.card.conditionKind, ConditionKind.goodDeal);
+        expect(result.modelDecided, isTrue);
+      },
+    );
+
+    test('a kind word in the request wins over the model (review)', () async {
+      for (final (request, kind) in [
+        ('Tell me when Hozier tickets go on sale', ConditionKind.onSale),
+        ('Hozier tickets get cheaper', ConditionKind.goodDeal),
+      ]) {
+        final wrong = kind == ConditionKind.onSale ? 'goodDeal' : 'onSale';
+        final llm = FakeLlmService(
+          answers: [
+            {'condition_kind': wrong},
+          ],
+        );
+        final result = await CascadeAiRepository(
+          llm,
+        ).draftWatch(request, link: _link) as DraftFilled;
+        expect(result.card.type, WatchType.tickets, reason: request);
+        expect(result.card.conditionKind, kind, reason: request);
+        expect(result.modelDecided, isFalse, reason: request);
+      }
+      // No kind word: Tier 0's default (on sale) gives way to the model.
       final llm = FakeLlmService(
         answers: [
           {'condition_kind': 'goodDeal'},
         ],
       );
-      final result = await CascadeAiRepository(llm).draftWatch(
-        'cheaper tickets for the Hozier concert',
-        link: _link,
-      ) as DraftFilled;
-      expect(result.card.type, WatchType.tickets);
+      final result = await CascadeAiRepository(
+        llm,
+      ).draftWatch('Hozier concert tickets', link: _link) as DraftFilled;
       expect(result.card.conditionKind, ConditionKind.goodDeal);
       expect(result.modelDecided, isTrue);
     });

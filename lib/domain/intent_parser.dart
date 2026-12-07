@@ -11,7 +11,12 @@ import 'models/watch_card.dart';
 
 /// What Tier 0 understood: [card] plus the fields it could not fill.
 class IntentParse {
-  const IntentParse(this.card, this.unresolved, {this.currencyNamed = false});
+  const IntentParse(
+    this.card,
+    this.unresolved, {
+    this.currencyNamed = false,
+    this.kindByKeyword = false,
+  });
 
   final WatchCard card;
 
@@ -20,6 +25,11 @@ class IntentParse {
 
   /// True when the request itself named a currency (symbol or word).
   final bool currencyNamed;
+
+  /// True when a word in the request chose the alert kind (a target, "go
+  /// on sale", "cheaper"); false when Tier 0 only fell back to a default
+  /// (tickets with no such word). The model may change only a default.
+  final bool kindByKeyword;
 }
 
 /// Tier 0 of the cascade (ADR-0001, SPEC 5): a deterministic parser for the
@@ -234,6 +244,12 @@ abstract final class IntentParser {
     }
 
     ConditionKind? kind;
+    // Only tickets have a default kind the model may change (option (c)).
+    final kindByKeyword =
+        type != WatchType.tickets ||
+        asked ||
+        _onSale.hasMatch(t) ||
+        _dealWords.hasMatch(t);
     switch (type) {
       case WatchType.price:
         kind = asked ? ConditionKind.belowTarget : ConditionKind.goodDeal;
@@ -275,7 +291,7 @@ abstract final class IntentParser {
             (f != CardField.threshold ||
                 card.conditionKind == ConditionKind.belowTarget))
           f,
-    }, currencyNamed: _currencyNamed(t));
+    }, currencyNamed: _currencyNamed(t), kindByKeyword: kindByKeyword);
   }
 
   static double? _toValue(String digits) {
@@ -490,6 +506,7 @@ abstract final class IntentParser {
     r"\bnew\s+([\p{L}\p{N}][\p{L}\p{N}'\- ]{1,30}?)\s+"
     r"(?:posts?|listings?|ads?|articles?|announcements?)\b",
     unicode: true,
+    caseSensitive: false,
   );
 
   static String? _topicTitle(String text) {

@@ -73,6 +73,10 @@ class PageSourceRepository implements SourceRepository {
         return ValueRead(
           hash: hash,
           pageChange: await _filter(watch, r.blocks),
+          fingerprints: {
+            for (final b in r.blocks.take(ChangeFilter.maxFingerprints))
+              ChangeFilter.fingerprint(b),
+          },
         );
       }
       final found = r.found;
@@ -101,17 +105,15 @@ class PageSourceRepository implements SourceRepository {
     }
   }
 
-  /// Compares the section's blocks with the ones saved at the last read
-  /// and judges the new ones against the watch's goal (ChangeFilter).
+  /// Compares the section's blocks with the ones saved at the last saved
+  /// check and judges the new ones against the watch's goal (ChangeFilter).
+  /// Reading only: the check runner saves the new fingerprints once the
+  /// check itself is saved, so a dropped check cannot hide a change.
   Future<PageChange?> _filter(Watch watch, List<String> blocks) async {
     final store = memory;
     if (store == null) return null;
     try {
       final before = await store.load(watch.id);
-      await store.save(watch.id, {
-        for (final b in blocks.take(ChangeFilter.maxFingerprints))
-          ChangeFilter.fingerprint(b),
-      });
       // The first read after the filter arrived has nothing to compare.
       if (before == null) return null;
       return ChangeFilter.judge(
