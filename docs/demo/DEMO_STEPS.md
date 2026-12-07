@@ -88,11 +88,11 @@ The full procedure, with adb commands for the background run, is in [T09-emulato
 ## 11. Rules and tests (for the video requirements)
 1. `flutter test`. Expected: "All tests passed!".
 2. `firebase emulators:exec --only firestore --project demo-lookout "npm --prefix test/rules test"` (run `npm --prefix test/rules ci` once first). Expected: all rules tests passing, including denied requests.
-3. Firebase console data changing while the app runs: **pending** (needs the live Firebase backend and the owner's rules deploy, T12b; the default build does not use Firebase).
+3. Firebase console data changing while the app runs: run the default build (`flutter run -d emulator-5554` or the release APK, Firebase project `your-firebase-project`), create a watch, and watch `users/{uid}/watches` in the Firestore console.
 
 ## 12. Firebase repositories (T12a)
-Default (fake backend):
-1. `flutter run -d emulator-5554`. Expected: the app starts as before; sign in shows the sample watches and boards.
+Fake backend:
+1. `flutter run -d emulator-5554 --dart-define=LOOKOUT_BACKEND=fake`. Expected: sign in shows the sample watches and boards.
 
 Emulator backend (needs Node, Java and the Firebase CLI):
 1. In a terminal: `firebase emulators:start --only firestore,auth --project demo-lookout`. Wait for "All emulators ready".
@@ -112,7 +112,7 @@ Emulator backend (needs Node, Java and the Firebase CLI):
 
 ## 14. Live page on Confirm value (B84, B85)
 Needs internet on the emulator. The default build uses the live Firebase project (T12b).
-1. `flutter run -d emulator-5554` (or install the release APK). Expected: Sign in.
+1. `flutter run -d emulator-5554` (or install the release APK; the first sign-in needs internet). Expected: Sign in.
 2. Sign in or create an account. Expected: the Watches tab opens.
 3. Tap New watch. Type "Tell me when the price drops under $50", leave the Link field empty and tap "Create watch with on-device AI". Expected: the card's Source row reads "Fill this in" with "Add the link of the page to watch. For events, use the venue, Ticketmaster or city events page." under it, and Next is disabled.
 4. Paste the https link of a real product page that shows a price, tap "Create watch with on-device AI" (or the manual path if the model is not downloaded). Expected: a watch card.

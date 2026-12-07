@@ -82,7 +82,9 @@ Future<BackgroundSession> startBackgroundSession(AppConfig config) async {
 
 /// A fresh container with the real phone-local services. Throws
 /// [BackgroundSignedOut] (before anything else is started) when nobody is
-/// signed in, so a signed-out run does nothing.
+/// signed in, so a signed-out run does nothing. [config] defaults to
+/// [AppConfig.fromEnvironment] (fake) for tests; the WorkManager entry point
+/// passes [AppConfig.forApp] so real runs use Firebase.
 Future<ProviderContainer> buildBackgroundContainer({
   AppConfig? config,
   Future<BackgroundSession> Function(AppConfig config) session =

@@ -19,7 +19,7 @@ lib/
       auth_repository.dart, watch_repository.dart, check_repository.dart, board_repository.dart,
       settings_repository.dart, ai_repository.dart (CascadeAiRepository), source_repository.dart
       firebase_auth_repository.dart, firestore_watch_repository.dart, firestore_check_repository.dart,
-      firestore_board_repository.dart, firestore_mappers.dart      (T12a; default backend stays fake)
+      firestore_board_repository.dart, firestore_mappers.dart      (T12a; the app default since T12b)
       notice_cleaner.dart                (NoticeCleaner: cancel held and shown notices on sign-out; noticeCleanupProvider watched in app.dart, retry at start in main.dart)
     services/                    thin wrappers, the only place with platform imports
       app_config.dart                                    (LOOKOUT_BACKEND / LOOKOUT_LIVE_SOURCES / LOOKOUT_EMULATOR_HOST)
