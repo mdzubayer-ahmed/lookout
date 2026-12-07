@@ -89,6 +89,7 @@ Future<ProviderContainer> buildBackgroundContainer({
   makeNotifications,
   SettingsRepository Function()? makeSettings,
   Future<void> Function()? cancelHeldNotices,
+  DateTime Function()? clock,
 }) async {
   final cfg = config ?? AppConfig.fromEnvironment();
   final started = await session(cfg);
@@ -124,6 +125,7 @@ Future<ProviderContainer> buildBackgroundContainer({
       authRepositoryProvider.overrideWithValue(started.auth),
       settingsRepositoryProvider.overrideWithValue(settings),
       notificationRepositoryProvider.overrideWithValue(notifications),
+      if (clock != null) clockProvider.overrideWithValue(clock),
     ],
   );
 }

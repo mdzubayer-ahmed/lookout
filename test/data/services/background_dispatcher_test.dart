@@ -132,6 +132,8 @@ void main() {
           session: (_) async => (auth: auth, firebase: null),
           makeNotifications: (_) async => notes,
           makeSettings: FakeSettingsRepository.new,
+          // Midday, so the default quiet hours never defer the notice.
+          clock: () => DateTime(2026, 12, 7, 12),
         );
         addTearDown(container.dispose);
         const notice = AlertNotice(
