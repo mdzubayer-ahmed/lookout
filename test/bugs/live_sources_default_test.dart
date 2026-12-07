@@ -70,6 +70,22 @@ void main() {
       }
     });
 
+    test('an events listing gets a title from the request (B87)', () {
+      expect(
+        IntentParser.parse(
+          "events going on in the Christmas eve at St. John's, NL downtown",
+        ).card.title,
+        startsWith("Events: Christmas eve at St. John's"),
+      );
+      expect(
+        IntentParser.parse('upcoming events at the Majestic theatre')
+            .card
+            .title,
+        'Events: Majestic theatre',
+      );
+      expect(IntentParser.parse("what's on?").card.title, 'Events');
+    });
+
     test('ticket words keep a ticket watch even for listings (B87)', () {
       for (final r in [
         'tickets for events going on this week',

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../domain/models/enums.dart';
 import '../../domain/models/source_read.dart';
 import '../../domain/models/watch.dart';
@@ -30,6 +32,9 @@ class PageSourceRepository implements SourceRepository {
         return const CandidatesFailed(SourceFailure.noCandidates);
       }
       return CandidatesFound(found.candidates);
+    } on TimeoutException {
+      // A big page on a busy phone: offer Try again, not "No values found".
+      return const CandidatesFailed(SourceFailure.timeout);
     } on Object {
       // A hostile page must end in a typed failure, never an exception.
       return const CandidatesFailed(SourceFailure.noCandidates);

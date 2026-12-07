@@ -196,6 +196,7 @@ abstract final class IntentParser {
     final money = _money(t);
     final host = _host(link);
     WatchType? type;
+    var listing = false;
     if (_stockCue.hasMatch(t) ||
         (_comesBack.hasMatch(t) && money == null && !_dealWords.hasMatch(t))) {
       type = WatchType.stock;
@@ -209,6 +210,7 @@ abstract final class IntentParser {
         !_dealWords.hasMatch(t) &&
         !_ticketStrong.hasMatch(t)) {
       type = WatchType.page;
+      listing = true;
     } else if (_ticketStrong.hasMatch(t) ||
         (_ticketCue.hasMatch(t) && money == null && !_dealWords.hasMatch(t)) ||
         host.contains('ticketmaster') ||
@@ -250,7 +252,9 @@ abstract final class IntentParser {
         kind = null;
     }
 
-    final title = _slugTitle(link) ?? _requestTitle(text) ?? _hostTitle(host);
+    final title = listing
+        ? _eventsTitle(text)
+        : _slugTitle(link) ?? _requestTitle(text) ?? _hostTitle(host);
     final card = WatchCard(
       type: type,
       title: title,
@@ -445,6 +449,24 @@ abstract final class IntentParser {
   /// Anything but a letter, digit, mark or apostrophe ends a title word, so
   /// "Pokémon" and non-Latin scripts stay whole (B72).
   static final _titleBreak = RegExp(r"[^\p{L}\p{M}\p{N}']+", unicode: true);
+
+  static final _listingLead = RegExp(
+    r"^.*?(?:events?\s+(?:going on|happening)|going on|happening|"
+    r"what'?s on|things to do|upcoming events?|new events?)\s*"
+    r"(?:(?:in|at|on|for|during|around|near)\s+)*(?:the\s+)?",
+    caseSensitive: false,
+  );
+
+  /// "Events: Christmas eve at St. John's, NL downtown" for a request that
+  /// asks what is going on (B87), from the request only (D15).
+  static String _eventsTitle(String text) {
+    final rest = text
+        .replaceAll(_url, ' ')
+        .replaceFirst(_listingLead, '')
+        .replaceAll(RegExp(r'[\s?.!]+$'), '')
+        .trim();
+    return rest.isEmpty ? 'Events' : _cut('Events: $rest');
+  }
 
   /// A short noun phrase from the request, never from a page (D15).
   static String? _requestTitle(String text) {
