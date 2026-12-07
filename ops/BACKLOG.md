@@ -147,6 +147,7 @@ Part 23 (D53 rate-limit Sign-in message: Firebase `too-many-requests` -> `AuthFa
 Part 24 (B78 last-alert keys stored per account as `alert.u.<uid>.<key>`; B80 board reads in the daily run stop at the shared 7:30 cutoff; watch-list account-switch regression guard) on feature/hardening-24.
 Part 25 (B81 "or less" no longer starts inside a model number, so "ps5 400 or less" gives 400; B82 a bare link without https:// is accepted after Create and in the card Link field; S24 retro rules in the runbook) on feature/hardening-25.
 Part 26 (B83 a page-change watch's first check stores the section hash, so a change before the first daily check is alerted; malformed hashes rejected before writing) on feature/hardening-26.
+- todo L4: global end-tag cap (bounds the unmatched-end-tag stack walk and uncounted adoption-agency clones; ADR-0006 describes the adoption bound as measured). Part of T14.
 **T15 optional.** Ask Lookout (on-device Q&A over the user's own checks via tools like
 `lowest_price(watchId, days)`), then change filter. Only if T00–T14 are done by Sat Dec 5.
 
