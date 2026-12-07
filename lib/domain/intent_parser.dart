@@ -285,13 +285,18 @@ abstract final class IntentParser {
       threshold: kind == ConditionKind.belowTarget ? threshold : null,
       currency: _currency(t),
     );
-    return IntentParse(card, {
-      for (final f in CardField.values)
-        if (card.isBlank(f) &&
-            (f != CardField.threshold ||
-                card.conditionKind == ConditionKind.belowTarget))
-          f,
-    }, currencyNamed: _currencyNamed(t), kindByKeyword: kindByKeyword);
+    return IntentParse(
+      card,
+      {
+        for (final f in CardField.values)
+          if (card.isBlank(f) &&
+              (f != CardField.threshold ||
+                  card.conditionKind == ConditionKind.belowTarget))
+            f,
+      },
+      currencyNamed: _currencyNamed(t),
+      kindByKeyword: kindByKeyword,
+    );
   }
 
   static double? _toValue(String digits) {
