@@ -1,20 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../services/extraction_service.dart';
-import '../services/page_fetch_service.dart';
 import 'check_runner_providers.dart' show runnerSourceProvider;
 import 'fake_source_repository.dart';
 import 'repository_providers.dart';
 import 'source_repository.dart';
-
-/// The safe page downloader (ADR-0006).
-final pageFetchServiceProvider = Provider<PageFetchService>(
-  (ref) => PageFetchService(),
-);
-
-final extractionServiceProvider = Provider<ExtractionService>(
-  (ref) => const ExtractionService(),
-);
 
 /// The [SourceRepository] Confirm value reads candidates with.
 ///
