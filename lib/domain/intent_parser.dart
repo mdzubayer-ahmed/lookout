@@ -151,10 +151,6 @@ abstract final class IntentParser {
     return d == null ? null : (digits: d, marked: false);
   }
 
-  static final _url = RegExp(
-    r'''https?://[^\s<>"']{1,2048}''',
-    caseSensitive: false,
-  );
   static final _stockCue = RegExp(
     r'back in stock|in stock|restock|available again|sold out|out of stock|'
     r'\bstok\b',
@@ -317,9 +313,10 @@ abstract final class IntentParser {
   static String? _link(String? param, String text) {
     var raw = param == null ? null : _clip(unorm.nfkc(param)).trim();
     if (raw == null || raw.isEmpty) {
-      final m = _url.firstMatch(text);
+      // With or without "https://" or "www." (D56).
+      final m = LinkRules.findInText(text);
       if (m == null) return null;
-      raw = m.group(0)!.replaceFirst(RegExp(r'[.,;:!?)\]}]+$'), '');
+      raw = LinkRules.withScheme(m);
     } else {
       raw = LinkRules.withScheme(raw);
     }
@@ -468,7 +465,7 @@ abstract final class IntentParser {
     // At most six plain words: no emails, numbers or other personal detail
     // from the request reaches the synced title.
     final rest = text
-        .replaceAll(_url, ' ')
+        .replaceAll(LinkRules.textLinks, ' ')
         .replaceFirst(_listingLead, '')
         .split(RegExp(r'\s+'))
         .where((w) => !w.contains('@'))
@@ -483,7 +480,7 @@ abstract final class IntentParser {
   static String? _requestTitle(String text) {
     final words = text
         .toLowerCase()
-        .replaceAll(_url, ' ')
+        .replaceAll(LinkRules.textLinks, ' ')
         .split(_titleBreak)
         .where((w) => w.isNotEmpty)
         .toList();

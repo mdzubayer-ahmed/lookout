@@ -87,11 +87,6 @@ class ChatState {
 class ChatViewModel extends Notifier<ChatState> {
   int _generation = 0;
 
-  static final _url = RegExp(
-    r'''https?://[^\s<>"']{1,2048}|\bwww\.[^\s<>"']{1,2048}''',
-    caseSensitive: false,
-  );
-
   static final _aboutMine = RegExp(
     r"\bmy\b|\bmine\b|\bam i\b|\bi'?m watching\b|\bi am watching\b|"
     r'\bany deals\b|\bdeals?\b.*\?|\bwhat.*\bwatching\b|'
@@ -111,9 +106,6 @@ class ChatViewModel extends Notifier<ChatState> {
     r'\$\s*\d|\d\s*(?:\$|dollars?\b|cad\b)',
     caseSensitive: false,
   );
-
-  /// Punctuation that ends a sentence, not a link ("here: https://x.ca/p.").
-  static final _linkTail = RegExp(r'[.,;:!?)\]]+$');
 
   @override
   ChatState build() {
@@ -135,7 +127,8 @@ class ChatViewModel extends Notifier<ChatState> {
     _say(UserMessage(text), working: true);
 
     try {
-      final link = _url.firstMatch(text)?.group(0)?.replaceFirst(_linkTail, '');
+      // A link with or without "https://" or "www." (D56).
+      final link = LinkRules.findInText(text);
       final rest = link == null ? text : text.replaceFirst(link, '').trim();
       if (open != null &&
           open.needsLinkOnly &&

@@ -201,6 +201,28 @@ void main() {
     expect(card.card.link, 'https://shop.example.ca/p');
   });
 
+  test(
+    'a follow-up link without https:// or www. fills the card (D56)',
+    () async {
+      for (final (typed, stored) in [
+        ('kijiji.ca/b-desktop/k0', 'https://kijiji.ca/b-desktop/k0'),
+        ('www.bestbuy.ca/p/1', 'https://www.bestbuy.ca/p/1'),
+        ('it is costco.ca/watch.html', 'https://costco.ca/watch.html'),
+      ]) {
+        final (vm, ai, container) = chatAlone();
+        await vm.send(r'Sony headphones below $300');
+        await vm.send(typed);
+        final card = container
+            .read(chatViewModelProvider)
+            .messages
+            .whereType<CardMessage>()
+            .last;
+        expect(card.card.link, stored, reason: typed);
+        expect(ai.calls, hasLength(1), reason: 'no second draft for $typed');
+      }
+    },
+  );
+
   test('a link with a long new request drafts a new card', () async {
     final (vm, ai, _) = chatAlone();
     await vm.send(r'Sony headphones below $300');
