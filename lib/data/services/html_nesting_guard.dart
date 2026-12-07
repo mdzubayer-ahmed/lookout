@@ -25,7 +25,11 @@ import 'package:html/src/tokenizer.dart';
 ///  * when the parser's list of active formatting elements reaches
 ///    `maxFormatting`, every later formatting start and end tag is rewritten
 ///    to `span`, so nothing is rebuilt any more. Text, scripts and other
-///    markup survive.
+///    markup survive;
+///  * every start tag keeps at most `maxAttributesPerTag` attributes (the
+///    first ones in document order), and formatting start tags keep only
+///    `formattingAttributes`, because the parser copies a formatting
+///    element's whole attribute map each time it reconstructs it.
 abstract final class HtmlNestingGuard {
   /// Parses [html] under the guard's limits.
   static Document parse(
@@ -43,6 +47,16 @@ abstract final class HtmlNestingGuard {
     return HtmlParser(tokenizer).parse();
   }
 }
+
+/// Most attributes any start tag keeps (first ones in document order).
+const maxAttributesPerTag = 32;
+
+/// The only attributes a formatting start tag keeps. Extractors read
+/// itemprop/content/itemscope/itemtype from microdata on `<b>` etc., and
+/// `href` from `<a itemprop="availability" href="schema.org/InStock">`.
+const formattingAttributes = {
+  'itemprop', 'content', 'itemscope', 'itemtype', 'href', //
+};
 
 const _formatting = {
   'a', 'b', 'big', 'code', 'em', 'font', 'i', 'nobr', 's', 'small', //
@@ -87,11 +101,24 @@ class _BoundedTokenizer extends HtmlTokenizer {
     if (token is StartTagToken && ++_startTags > maxStartTags) {
       return _stop();
     }
+    if (token is StartTagToken) _capAttributes(token);
     if (_neutralise && token is TagToken && _formatting.contains(token.name)) {
       token.name = 'span';
       token.selfClosing = false;
       if (token is StartTagToken) token.data.clear();
     }
     return true;
+  }
+
+  void _capAttributes(StartTagToken token) {
+    final data = token.data;
+    if (data.isEmpty) return;
+    if (_formatting.contains(token.name)) {
+      data.removeWhere((k, _) => !formattingAttributes.contains(k));
+    }
+    if (data.length > maxAttributesPerTag) {
+      final drop = data.keys.skip(maxAttributesPerTag).toList();
+      drop.forEach(data.remove);
+    }
   }
 }
