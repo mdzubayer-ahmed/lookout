@@ -20,7 +20,9 @@ import 'notification_service.dart';
 @pragma('vm:entry-point')
 void callbackDispatcher() {
   Workmanager().executeTask(
-    (task, inputData) => runDailyTask(buildBackgroundContainer),
+    (task, inputData) => runDailyTask(
+      () => buildBackgroundContainer(config: AppConfig.forApp()),
+    ),
   );
 }
 

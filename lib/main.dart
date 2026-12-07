@@ -18,7 +18,7 @@ import 'data/services/notification_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final config = AppConfig.fromEnvironment();
+  final config = AppConfig.forApp();
   final FirebaseHandles? firebase;
   try {
     firebase = await bootstrapFirebase(config);
