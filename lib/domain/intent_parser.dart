@@ -11,7 +11,12 @@ import 'models/watch_card.dart';
 
 /// What Tier 0 understood: [card] plus the fields it could not fill.
 class IntentParse {
-  const IntentParse(this.card, this.unresolved, {this.currencyNamed = false});
+  const IntentParse(
+    this.card,
+    this.unresolved, {
+    this.currencyNamed = false,
+    this.kindHint,
+  });
 
   final WatchCard card;
 
@@ -20,6 +25,12 @@ class IntentParse {
 
   /// True when the request itself named a currency (symbol or word).
   final bool currencyNamed;
+
+  /// The kind the request's words point to: the card's kind, or a cue-only
+  /// guess when Tier 0 could not type the card. It wins over a different
+  /// model kind (issue #67, ADR-0001 addendum 2026-12-07); it never fills
+  /// the Tier 0 card itself.
+  final ConditionKind? kindHint;
 }
 
 /// Tier 0 of the cascade (ADR-0001, SPEC 5): a deterministic parser for the
@@ -268,13 +279,30 @@ abstract final class IntentParser {
       threshold: kind == ConditionKind.belowTarget ? threshold : null,
       currency: _currency(t),
     );
-    return IntentParse(card, {
-      for (final f in CardField.values)
-        if (card.isBlank(f) &&
-            (f != CardField.threshold ||
-                card.conditionKind == ConditionKind.belowTarget))
-          f,
-    }, currencyNamed: _currencyNamed(t));
+    return IntentParse(
+      card,
+      {
+        for (final f in CardField.values)
+          if (card.isBlank(f) &&
+              (f != CardField.threshold ||
+                  card.conditionKind == ConditionKind.belowTarget))
+            f,
+      },
+      currencyNamed: _currencyNamed(t),
+      kindHint: kind ?? _kindCue(t, money),
+    );
+  }
+
+  /// A kind from the cues alone, for a request Tier 0 could not type.
+  static ConditionKind? _kindCue(String t, Object? money) {
+    if (_stockCue.hasMatch(t) || _comesBack.hasMatch(t)) {
+      return ConditionKind.backInStock;
+    }
+    if (_onSale.hasMatch(t)) return ConditionKind.onSale;
+    if (money != null) return ConditionKind.belowTarget;
+    if (_dealWords.hasMatch(t)) return ConditionKind.goodDeal;
+    if (_pageCue.hasMatch(t)) return ConditionKind.pageChange;
+    return null;
   }
 
   static double? _toValue(String digits) {
