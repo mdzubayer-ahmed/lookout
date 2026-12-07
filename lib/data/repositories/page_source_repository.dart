@@ -71,7 +71,9 @@ class PageSourceRepository implements SourceRepository {
       final found = r.found;
       if (found == null) return const ValueLost(SourceFailure.locatorMissed);
       final value = found.value;
-      final structured = found.sourceKind.isStructured;
+      // Product data not written in the page is trusted only while it is
+      // the page's one product price (see ReadAnalysis.oneStructuredPrice).
+      final structured = found.sourceKind.isStructured && r.oneStructuredPrice;
       if (watch.type == WatchType.stock) {
         // Stock: the flag is the reading. A price is returned only while it
         // is still written in the page.

@@ -7,7 +7,7 @@ import 'package:lookout/app.dart';
 import 'package:lookout/data/repositories/ai_providers.dart';
 import 'package:lookout/data/repositories/fake_ai_repository.dart';
 import 'package:lookout/domain/models/model_status.dart';
-import 'package:lookout/ui/watches/view_models/model_prompt_view_model.dart';
+import 'package:lookout/ui/watches/watches_copy.dart';
 import 'package:lookout/ui/watches/widgets/watches_screen.dart';
 
 import '../../helpers/check_fakes.dart';
@@ -33,9 +33,7 @@ void main() {
     return (fakes, ai);
   }
 
-  testWidgets('no model: the first screen asks to download it', (
-    tester,
-  ) async {
+  testWidgets('no model: the first screen asks to download it', (tester) async {
     await pump(tester);
     expect(find.text(ModelPromptCopy.title), findsOneWidget);
     expect(find.byKey(WatchesScreen.modelDownloadKey), findsOneWidget);

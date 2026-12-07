@@ -9,6 +9,7 @@ import '../../../domain/models/model_status.dart';
 import '../../core/widgets/state_views.dart';
 import '../view_models/model_prompt_view_model.dart';
 import '../view_models/watches_view_model.dart';
+import '../watches_copy.dart';
 import 'watch_card.dart';
 import 'watch_filter_bar.dart';
 

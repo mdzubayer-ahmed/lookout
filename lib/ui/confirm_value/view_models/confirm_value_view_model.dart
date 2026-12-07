@@ -246,8 +246,6 @@ class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
     }
   }
 
-  /// Again mode (D30, D32): the candidate the on-device model says is the
-  /// watched value now. With no model or no answer it is the top one.
   /// The first highlight of a new watch. The shop's product data is the
   /// most reliable reading, so it stays first. A page with only text prices
   /// is the ambiguous case (savings, accessories, other products): there the
@@ -276,6 +274,8 @@ class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
     }
   }
 
+  /// Again mode (D30, D32): the candidate the on-device model says is the
+  /// watched value now. With no model or no answer it is the top one.
   Future<int> _refind(Watch watch, List<Candidate> shown) async {
     try {
       final i = await ref

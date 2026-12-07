@@ -177,8 +177,12 @@ abstract final class IntentParser {
   // new events are listed, so they watch an events page (owner, B87).
   static final _eventListing = RegExp(
     r"\bevents?\b.{0,40}(?:going on|happening|this week|tonight|near|around)|"
-    r"(?:going on|happening|what'?s on|things to do|upcoming|new)\b.{0,40}"
-    r"\bevents?\b|what'?s on\b|things to do\b",
+    r"(?:going on|happening|things to do|upcoming)\b.{0,40}\bevents?\b|"
+    r"\bnew events?\b|things to do\b|"
+    // "what's on" alone, or followed by a place or time; never "what's on
+    // sale" or "what's on Netflix".
+    r"what'?s on\s+(?:in|at|around|downtown|this|tonight|near)\b|"
+    r"what'?s on\W*$",
   );
   static final _priceCue = RegExp(
     r'price|cheaper|drop|deal|discount|less than|under|below|at most|cost|'
@@ -460,11 +464,17 @@ abstract final class IntentParser {
   /// "Events: Christmas eve at St. John's, NL downtown" for a request that
   /// asks what is going on (B87), from the request only (D15).
   static String _eventsTitle(String text) {
+    // At most six plain words: no emails, numbers or other personal detail
+    // from the request reaches the synced title.
     final rest = text
         .replaceAll(_url, ' ')
         .replaceFirst(_listingLead, '')
-        .replaceAll(RegExp(r'[\s?.!]+$'), '')
-        .trim();
+        .split(RegExp(r'\s+'))
+        .where((w) => !w.contains('@'))
+        .expand((w) => w.split(_titleBreak))
+        .where((w) => w.isNotEmpty && !w.contains(RegExp(r'\d')))
+        .take(6)
+        .join(' ');
     return rest.isEmpty ? 'Events' : _cut('Events: $rest');
   }
 

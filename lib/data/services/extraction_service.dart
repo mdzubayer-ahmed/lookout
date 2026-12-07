@@ -21,13 +21,24 @@ class PageAnalysis {
 
 /// One re-reading of a saved locator.
 class ReadAnalysis {
-  const ReadAnalysis({this.found, this.valueInPage = false, this.hash});
+  const ReadAnalysis({
+    this.found,
+    this.valueInPage = false,
+    this.hash,
+    this.oneStructuredPrice = false,
+  });
 
   /// The candidate the locator still points at, or null if it is gone.
   final Candidate? found;
 
   /// [found]'s value is written in the visible page text.
   final bool valueInPage;
+
+  /// The page's product data holds exactly one distinct price. A saved
+  /// product-data locator whose value is not written in the page is only
+  /// trusted then: with several products, an index path can drift to
+  /// another product.
+  final bool oneStructuredPrice;
 
   /// Section hash for page watches.
   final String? hash;
@@ -318,10 +329,22 @@ class ExtractionService {
     final found = _rereadFrom(doc, kind, locator);
     final v = found?.value;
     var inPage = false;
+    var one = false;
     if (v != null) {
       inPage = PriceText.centsIn(_pageText(doc)).contains(PriceText.toCents(v));
+      if (!inPage && kind.isStructured) {
+        final prices = {
+          for (final c in [..._jsonLd(doc), ..._microdata(doc)])
+            if (c.value != null) PriceText.toCents(c.value!),
+        };
+        one = prices.length == 1;
+      }
     }
-    return ReadAnalysis(found: found, valueInPage: inPage);
+    return ReadAnalysis(
+      found: found,
+      valueInPage: inPage,
+      oneStructuredPrice: one,
+    );
   }
 
   /// [analyzeRead], in a background isolate when the page is large.
@@ -373,12 +396,18 @@ class ExtractionService {
         }
       }
 
+      final textOk = checked(text).toList();
       found = [
         ...structured.where(shown),
-        ...checked(text),
+        ...textOk.take(1),
         // Product data the page draws with JavaScript (SourceKind.isStructured).
+        // Kept ahead of the remaining text so the candidate cap cannot drop
+        // it. An AggregateOffer low price that is not written on the page is
+        // a range end, not the product's price, so it is left out.
         for (final c in structured)
-          if (!shown(c)) c.copyWith(inPage: false),
+          if (!shown(c) && !c.locator.path.endsWith('/lowPrice'))
+            c.copyWith(inPage: false),
+        ...textOk.skip(1),
         ...checked(promo),
       ];
     }
@@ -610,11 +639,11 @@ class ExtractionService {
   static final _promoBefore = RegExp(
     r'(?:\bsave|\bsaving|\bsavings|\boff|\bdiscount|\brebate|\bless|'
     r'\bwas|\breg\.?|\bregular(?: price)?|\bcompare(?: at)?|\bbefore|'
-    r'\bup to|\bextra)\W*$',
+    r'\bup to|\bextra|\b(?:less|more) than|\bunder|\bover)\W*$',
     caseSensitive: false,
   );
   static final _promoAfter = RegExp(
-    r'^\W*(?:off\b|savings?\b|discount\b|rebate\b|less\b)',
+    r'^\W*(?:off\b|savings?\b|discount\b|rebate\b)',
     caseSensitive: false,
   );
 

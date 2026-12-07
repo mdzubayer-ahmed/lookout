@@ -75,7 +75,15 @@ void main() {
         IntentParser.parse(
           "events going on in the Christmas eve at St. John's, NL downtown",
         ).card.title,
-        startsWith("Events: Christmas eve at St. John's"),
+        "Events: Christmas eve at St John's NL",
+      );
+      // Six words at most, and no email or number from the request.
+      expect(
+        IntentParser.parse(
+          'upcoming events near me@mail.ca 709 555 0101 Water street '
+          'east end downtown area',
+        ).card.title,
+        'Events: Water street east end downtown area',
       );
       expect(
         IntentParser.parse('upcoming events at the Majestic theatre')
@@ -84,6 +92,20 @@ void main() {
         'Events: Majestic theatre',
       );
       expect(IntentParser.parse("what's on?").card.title, 'Events');
+    });
+
+    test('"what\'s on sale" and "what\'s on Netflix" are not listings', () {
+      for (final r in [
+        "what's on sale at Costco",
+        "what's on Netflix tonight",
+        'a new phone with events app',
+      ]) {
+        expect(
+          IntentParser.parse(r).card.type,
+          isNot(WatchType.page),
+          reason: r,
+        );
+      }
     });
 
     test('ticket words keep a ticket watch even for listings (B87)', () {
