@@ -109,3 +109,14 @@ Emulator backend (needs Node, Java and the Firebase CLI):
 3. Settings, tap "Sign out". Expected: Sign in.
 4. Wait until the quiet-hours end. Expected: no Lookout notification appears.
 5. Control: repeat steps 1-2 without signing out. Expected: the Sony notification appears at the quiet-hours end.
+
+## 14. Live page on Confirm value (B84, B85)
+Needs the live Firebase project (owner's rules deployed, T12b) and internet on the emulator.
+1. `flutter run -d emulator-5554 --dart-define=LOOKOUT_BACKEND=firebase`. Expected: Sign in.
+2. Sign in or create an account. Expected: the Watches tab opens.
+3. Tap New watch. Leave the Link field empty and tap Create. Expected: the Link field shows "Add the link of the page to watch. For events, use the venue, Ticketmaster or city events page."
+4. Type "Tell me when the price drops under $50", paste the https link of a real product page that shows a price, tap "Create watch with on-device AI" (or the manual path if the model is not downloaded). Expected: a watch card.
+5. Tap Next. Expected: Confirm value highlights the price that is on the real page (not a sample price); "Pick another value" lists other numbers found on that page.
+6. Tap Confirm. Expected: the watch appears in Watches with that value.
+7. New watch, type "Tell me when the city events page updates", paste a real https page link. Expected: the card type is Page, not Tickets.
+8. Same screen, type "Concert tickets under $80". Expected: the card type is Tickets.
