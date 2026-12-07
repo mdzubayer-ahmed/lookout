@@ -80,12 +80,13 @@ default `fake` backend skips it, so start-up is unaffected there.
 ## Addendum (owner-approved 2026-12-07, issue #67 c): type derived from kind
 - Measured: in the on-device eval (n=24) FunctionGemma 270M filled `condition_kind` but never `watch_type`,
   and often picked a wrong kind, so the cascade ended in DraftFailed.
-- Rule 1: when neither Tier 0 nor the model names a type, the type is derived from the kind
-  (`ConditionKind.impliedType`: belowTarget/goodDeal -> price, backInStock -> stock, onSale -> tickets,
-  pageChange -> page). An explicit model type is never replaced, so a model type that does not allow the
-  model's kind is still rejected (`kindNotAllowed`).
-- Rule 2: a Tier 0 keyword cue wins over a conflicting model kind. `IntentParse.kindHint` holds the card's
-  kind, or a cue-only kind when Tier 0 cannot type the card; `screenModelOutput(tier0Kind:)` uses it in
-  place of the model's kind, and drops a model type that cannot hold it.
+- Rule: `screenModelOutput` derives the type from the kind (`ConditionKind.impliedType`:
+  belowTarget/goodDeal -> price, backInStock -> stock, onSale -> tickets, pageChange -> page) only when the
+  model's answer has no `type` key at all, Tier 0 has no type, and the kind is a valid enum value. An
+  explicit model type is never replaced: a type that does not allow the kind still gives `kindNotAllowed`,
+  and a garbled type string stays a `type` error and is retried.
+- Tier 0 values always win over the model: Tier 0 sets type and kind together, and a field Tier 0 filled is
+  not asked of the model and is never overwritten (`base.conditionKind ?? kind`). No separate keyword hint
+  is passed to the model step.
 - Unchanged: no prompt or tool-schema change, Tier 0 card output is the same, the model never overwrites
-  the user's link or a Tier 0 field, and nothing leaves the device.
+  the user's link, and nothing leaves the device.
