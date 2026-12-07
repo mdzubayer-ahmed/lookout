@@ -4,6 +4,7 @@ abstract final class Routes {
   static const signIn = '/sign-in';
   static const watches = '/watches';
   static const newWatch = '/watches/new';
+  static const chat = '/watches/ask';
   static const confirmValue = '/watches/new/confirm';
   static const watchDetails = '/watches/:id';
   static const boards = '/boards';
