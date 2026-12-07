@@ -8,6 +8,8 @@ import 'package:html/parser.dart' show HtmlParser;
 import 'package:html/src/token.dart';
 // ignore: implementation_imports
 import 'package:html/src/tokenizer.dart';
+// ignore: implementation_imports
+import 'package:html/src/treebuilder.dart' show TreeBuilder;
 
 /// Bounds the work package:html does on hostile pages (SEC-2). The parser
 /// takes time quadratic in nesting depth and its selectors recurse, and each
@@ -98,7 +100,7 @@ class _BoundedTokenizer extends HtmlTokenizer {
     if (!super.moveNext()) return false;
     final token = current;
     if (token is ParseErrorToken) return true;
-    if (token is StartTagToken && ++_startTags > maxStartTags) {
+    if (_createsElement(token, tree) && ++_startTags > maxStartTags) {
       return _stop();
     }
     if (token is StartTagToken) _capAttributes(token);
@@ -108,6 +110,20 @@ class _BoundedTokenizer extends HtmlTokenizer {
       if (token is StartTagToken) token.data.clear();
     }
     return true;
+  }
+
+  /// Start tags create elements, and so do `</br>` (becomes a `<br>`) and a
+  /// `</p>` with no `p` in button scope (becomes an empty `<p>`).
+  bool _createsElement(Token token, TreeBuilder tree) {
+    if (token is StartTagToken) return true;
+    if (token is! EndTagToken) return false;
+    if (token.name == 'br') return true;
+    if (token.name != 'p') return false;
+    try {
+      return !tree.elementInScope('p', variant: 'button');
+    } on StateError {
+      return true; // the parser throws when the scope walk finds no root
+    }
   }
 
   void _capAttributes(StartTagToken token) {
