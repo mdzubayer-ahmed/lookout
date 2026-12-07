@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- #67 (c): When the on-device model names only the condition (for example "page changes"), the watch card now gets its type from it (price, stock, tickets or page) instead of the draft failing; a wrong model pick is corrected with Edit.
 - The app now has its own icon (the word "lookout" in Poppins SemiBold, white on Lookout blue, with the two o's of "look" drawn as oval eyes) instead of the Flutter logo, also on the Android 12+ splash screen, and the home screen name reads "Lookout".
 - T12b: The app now uses the real Firebase project by default, so the release APK signs in with Firebase Auth and stores watches and boards in Firestore. In-memory sample data needs `--dart-define=LOOKOUT_BACKEND=fake`; `flutter test` still runs on fakes.
 - T14: Hardening part 27: hostile pages with huge attribute lists or floods of stray end tags can no longer exhaust memory or slow the check; normal pages read the same (D21).
