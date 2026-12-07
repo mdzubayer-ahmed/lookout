@@ -94,22 +94,33 @@ class ChatViewModel extends Notifier<ChatState> {
 
   static final _aboutMine = RegExp(
     r"\bmy\b|\bmine\b|\bam i\b|\bi'?m watching\b|\bi am watching\b|"
-    r'\bany deals\b|\bdeals?\b.*\?|\bwhat.*\bwatching\b|^(?:list|show)\b',
+    r'\bany deals\b|\bdeals?\b.*\?|\bwhat.*\bwatching\b|'
+    r'^(?:list|show)(?: me)? (?:my|all)\b',
     caseSensitive: false,
   );
 
   /// Words that ask for a new watch ("tell me when my headphones drop below
-  /// $100"): such a message is drafted even when it says "my".
+  /// $100", "track my Nike shoes price"): such a message is drafted even
+  /// when it says "my". Bare "when" or "if" are not here, so "when did my
+  /// AirPods last change?" is still answered.
   static final _wantsWatch = RegExp(
     r'\btell me\b|\blet me know\b|\bnotify\b|\balert me\b|\bremind\b|'
-    r'\bwatch for\b|\bkeep an eye\b|\bwhen\b|\bonce\b|\bif\b|\$\s*\d|'
-    r'\d\s*(?:\$|dollars?\b|cad\b)',
+    r'^\s*(?:watch|track)\b|\btrack\b|\bwatch\b.{0,40}\bfor\b|'
+    r'\bkeep an eye\b|\bin stock\b|\brestock|\bdrops?\b|\bbelow\b|'
+    r'\bunder\b|\bcheaper\b|\btickets?\b|\bdeals? (?:on|for) (?!my\b)|'
+    r'\$\s*\d|\d\s*(?:\$|dollars?\b|cad\b)',
     caseSensitive: false,
   );
+
+  /// Punctuation that ends a sentence, not a link ("here: https://x.ca/p.").
+  static final _linkTail = RegExp(r'[.,;:!?)\]]+$');
 
   @override
   ChatState build() {
     ref.watch(currentUidProvider);
+    // A new account starts a new chat: late replies for the old one are
+    // dropped.
+    _generation++;
     return const ChatState();
   }
 
@@ -124,7 +135,7 @@ class ChatViewModel extends Notifier<ChatState> {
     _say(UserMessage(text), working: true);
 
     try {
-      final link = _url.firstMatch(text)?.group(0);
+      final link = _url.firstMatch(text)?.group(0)?.replaceFirst(_linkTail, '');
       final rest = link == null ? text : text.replaceFirst(link, '').trim();
       if (open != null &&
           open.needsLinkOnly &&

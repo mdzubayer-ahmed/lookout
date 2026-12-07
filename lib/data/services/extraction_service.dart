@@ -332,6 +332,9 @@ class ExtractionService {
     var one = false;
     if (v != null) {
       inPage = PriceText.centsIn(_pageText(doc)).contains(PriceText.toCents(v));
+      // Meta tags are left out: a meta locator is never a hidden
+      // product-data value (SourceKind.isStructured is JSON-LD and
+      // microdata only).
       if (!inPage && kind.isStructured) {
         final prices = {
           for (final c in [..._jsonLd(doc), ..._microdata(doc)])

@@ -149,6 +149,76 @@ void main() {
     expect(appBarTitle('New watch'), findsOneWidget);
   });
 
+  (ChatViewModel, FakeAiRepository, ProviderContainer) chatAlone() {
+    final ai = FakeAiRepository(status: const ModelStatus(ModelState.ready));
+    final container = ProviderContainer(
+      overrides: [
+        ...WatchFakes().overrides,
+        aiRepositoryProvider.overrideWithValue(ai),
+      ],
+    );
+    addTearDown(container.dispose);
+    final sub = container.listen(chatViewModelProvider, (_, _) {});
+    addTearDown(sub.close);
+    return (container.read(chatViewModelProvider.notifier), ai, container);
+  }
+
+  test(
+    'watch requests are drafted, questions about my watches answered',
+    () async {
+      for (final r in [
+        'Watch my Sony headphones for a price drop',
+        'Track my Nike shoes price',
+        'Show me Taylor Swift tickets in Toronto',
+        'Any deals on Sony headphones?',
+      ]) {
+        final (vm, ai, _) = chatAlone();
+        await vm.send(r);
+        expect(ai.calls, hasLength(1), reason: r);
+      }
+      for (final q in [
+        'any deals?',
+        'When did my AirPods last change?',
+        'show me my watches',
+        'any deals on my watches?',
+      ]) {
+        final (vm, ai, _) = chatAlone();
+        await vm.send(q);
+        expect(ai.calls, isEmpty, reason: q);
+      }
+    },
+  );
+
+  test('a link ending a sentence loses its trailing punctuation', () async {
+    final (vm, _, container) = chatAlone();
+    await vm.send(r'Sony headphones below $300');
+    await vm.send('here: https://shop.example.ca/p.');
+    final card = container
+        .read(chatViewModelProvider)
+        .messages
+        .whereType<CardMessage>()
+        .last;
+    expect(card.card.link, 'https://shop.example.ca/p');
+  });
+
+  test('a link with a long new request drafts a new card', () async {
+    final (vm, ai, _) = chatAlone();
+    await vm.send(r'Sony headphones below $300');
+    await vm.send(
+      r'Nintendo Switch OLED below $250 https://shop.example.ca/switch',
+    );
+    expect(ai.calls, hasLength(2));
+  });
+
+  test('a failed draft with a link asks to check the card', () async {
+    final (vm, ai, container) = chatAlone();
+    ai.failWith = StateError('model');
+    await vm.send('headphones https://shop.example.ca/p');
+    final last = container.read(chatViewModelProvider).messages.last;
+    expect(last, isA<LookoutMessage>());
+    expect((last as LookoutMessage).text, ChatCopy.checkCard);
+  });
+
   test('a long message is cut to the request limit before drafting', () async {
     final ai = FakeAiRepository(status: const ModelStatus(ModelState.ready));
     final container = ProviderContainer(

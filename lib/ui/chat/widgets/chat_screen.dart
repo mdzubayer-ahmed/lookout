@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../domain/intent_parser.dart';
 import '../../../domain/models/watch_card.dart';
 import '../../../routing/routes.dart';
 import '../../core/theme/tokens.dart';
@@ -307,7 +308,7 @@ class _InputBar extends StatelessWidget {
               controller: controller,
               minLines: 1,
               maxLines: 4,
-              maxLength: 300,
+              maxLength: IntentParser.maxLength,
               textInputAction: TextInputAction.send,
               onSubmitted: enabled ? (_) => onSend() : null,
               decoration: const InputDecoration(
