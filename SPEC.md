@@ -57,11 +57,22 @@ are no other routes.
   sale" / "Not on sale yet"; stock "In stock" / "Back in stock" / "Out of stock"; page "No change · 6 h ago"
   / "Changed · 2 h ago"; any type "! Needs attention", "Paused".
 - Deals = watches that are a good deal or whose target is met now. Needs attention = status needsAttention.
-- Actions: tap card -> `/watches/:id`; "+ Ask" -> `/watches/new`; tap chip -> filter.
+- Actions: tap card -> `/watches/:id`; "+ Ask" -> `/watches/ask` (Ask Lookout, 3a); tap chip -> filter.
+- First run (owner decision 2026-12-07): right after sign-in, when no model is installed, a dialog
+  "Set up on-device AI" offers "Download now" / "Not now", at most once per sign-in.
 - States: loading (placeholder cards); empty All "No watches yet. Tap + Ask and tell Lookout what you are
   waiting for."; empty Deals "No deals right now."; empty Needs attention "Every watch is working.";
   error "Could not load your watches." + Retry; banner "Notifications are off, so Lookout cannot alert
   you." + "Turn on" only while Android notification permission is denied.
+
+### 3a Ask Lookout `/watches/ask` (owner decision 2026-12-07)
+- Elements: back + "Ask Lookout"; "Use the form" (-> `/watches/new`); chat bubbles; a message box
+  (max 300 chars) and Send.
+- A request is drafted by the same on-device cascade as New watch and shown as a watch card in the chat
+  (Type, Source, Alert, Checks) with **Next** (-> Confirm value). If only the link is missing, Lookout asks
+  for it and a link in the next message fills the card. A question about "my" watches ("any deals?",
+  "how much is my Sony?") is answered from saved numbers only.
+- Messages live only in memory on the phone (ADR-0003); nothing in the chat is stored or sent.
 
 ### 3 New watch `/watches/new`
 - Elements: back + "New watch" ("New target" with `?board=`); "What are you waiting for?" multi-line box
@@ -189,7 +200,13 @@ real deal"). Currency defaults to CAD.
   JSON-LD (Product, Offer, AggregateOffer, Event) -> microdata -> learned page location (chosen on Confirm).
 - Fetch: https only; resolved IP must not be private, loopback, link-local or multicast; 10 s timeout; 2 MB
   cap; at most 3 redirects, each re-checked; no cookies.
-- A value is saved only if its exact text appears in the fetched page (API values excepted).
+- A value is saved only if its exact text appears in the fetched page (API values excepted). Owner decision
+  2026-12-07: a JSON-LD or microdata price (the shop's own product data) also counts, because many shops
+  draw the price with JavaScript; it is labelled "in the shop's product data", and the daily read keeps
+  it only while the page has one distinct product price. An unshown AggregateOffer lowPrice is never used.
+- Amounts that read as savings or old prices ("save $50", "$56 off", "was $95", "up to $200") rank after
+  real prices. On a text-only page the on-device model picks the first highlight among the numbered
+  candidates (ADR-0001).
 - Page change: the watched section is normalised (whitespace, no scripts or styles) and hashed on the
   phone; only the hash leaves the phone.
 
@@ -307,9 +324,8 @@ Signed-in user: owner of "Concerts in St. John's", member of the other two board
 ## 7. Optional features (only after every core slice is merged; cut first)
 1. **Change filter** (optional): on-device embeddings (EmbeddingGemma on arm64; keyword overlap on x86_64)
    ignore page changes that do not match the request; request keywords stay on the phone.
-2. **Ask Lookout** (optional): the "+ Ask" box also takes a question about the user's own data ("lowest
-   price this month?"); the on-device model answers through tools over the user's checks, numbers only,
-   shown where the watch card would be. No new screen.
+2. **Ask Lookout** (optional; built as screen 3a by owner decision 2026-12-07): a chat that drafts watch
+   cards and answers questions about the user's own watches, numbers only.
 3. **Flight fares** (optional): one fare adapter fed by bundled test data, because free flight APIs are
    limited in 2026.
 
@@ -317,4 +333,6 @@ Signed-in user: owner of "Concerts in St. John's", member of the other two board
 iOS and web builds; Firebase Storage; Cloud Functions and server-side checks; push (FCM) notifications;
 any cloud AI; storing the request text remotely; checks more often than about once a day; pages behind a
 login or needing cookies; buying anything; currency conversion; board rename, delete, ownership transfer,
-code rotation or bans; editing a target; chat between members; showing members' emails.
+code rotation or bans; editing a target; chat between members; showing members' emails; searching the
+web or scraping search engines for the user (owner asked 2026-12-07; kept as a future idea because it would
+send request text off the phone, against ADR-0003).

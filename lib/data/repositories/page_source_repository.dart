@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../domain/models/enums.dart';
 import '../../domain/models/source_read.dart';
 import '../../domain/models/watch.dart';
@@ -30,6 +32,9 @@ class PageSourceRepository implements SourceRepository {
         return const CandidatesFailed(SourceFailure.noCandidates);
       }
       return CandidatesFound(found.candidates);
+    } on TimeoutException {
+      // A big page on a busy phone: offer Try again, not "No values found".
+      return const CandidatesFailed(SourceFailure.timeout);
     } on Object {
       // A hostile page must end in a typed failure, never an exception.
       return const CandidatesFailed(SourceFailure.noCandidates);
@@ -66,6 +71,9 @@ class PageSourceRepository implements SourceRepository {
       final found = r.found;
       if (found == null) return const ValueLost(SourceFailure.locatorMissed);
       final value = found.value;
+      // Product data not written in the page is trusted only while it is
+      // the page's one product price (see ReadAnalysis.oneStructuredPrice).
+      final structured = found.sourceKind.isStructured && r.oneStructuredPrice;
       if (watch.type == WatchType.stock) {
         // Stock: the flag is the reading. A price is returned only while it
         // is still written in the page.
@@ -74,10 +82,10 @@ class PageSourceRepository implements SourceRepository {
         }
         return ValueRead(
           inStock: found.inStock,
-          value: value != null && r.valueInPage ? value : null,
+          value: value != null && (r.valueInPage || structured) ? value : null,
         );
       }
-      if (value == null || !r.valueInPage) {
+      if (value == null || !(r.valueInPage || structured)) {
         return const ValueLost(SourceFailure.locatorMissed);
       }
       return ValueRead(value: value, inStock: found.inStock);

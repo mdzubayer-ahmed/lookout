@@ -76,11 +76,11 @@ void main() {
     expect(find.text(WatchCopy.emptyDeals), findsOneWidget);
   });
 
-  testWidgets('+ Ask opens New watch', (tester) async {
+  testWidgets('+ Ask opens the Ask Lookout chat', (tester) async {
     await pumpApp(tester);
     await tester.tap(find.byKey(WatchesScreen.askKey));
     await tester.pumpAndSettle();
-    expect(appBarTitle('New watch'), findsOneWidget);
+    expect(appBarTitle('Ask Lookout'), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
   });
 

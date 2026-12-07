@@ -5,8 +5,11 @@ import 'package:go_router/go_router.dart';
 import '../../../routing/routes.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/watch_presentation.dart';
+import '../../../domain/models/model_status.dart';
 import '../../core/widgets/state_views.dart';
+import '../view_models/model_prompt_view_model.dart';
 import '../view_models/watches_view_model.dart';
+import '../watches_copy.dart';
 import 'watch_card.dart';
 import 'watch_filter_bar.dart';
 
@@ -16,6 +19,8 @@ class WatchesScreen extends ConsumerStatefulWidget {
 
   static const askKey = Key('watches-ask');
   static const notificationsBannerKey = Key('watches-notifications-banner');
+  static const modelDownloadKey = Key('watches-model-download');
+  static const modelLaterKey = Key('watches-model-later');
 
   @override
   ConsumerState<WatchesScreen> createState() => _WatchesScreenState();
@@ -33,6 +38,50 @@ class _WatchesScreenState extends ConsumerState<WatchesScreen> {
           .read(watchesViewModelProvider.notifier)
           .refreshNotifications,
     );
+    // First thing after sign-in: offer the on-device model if none is
+    // installed (owner request 2026-12-07).
+    WidgetsBinding.instance.addPostFrameCallback((_) => _askForModel());
+  }
+
+  Future<void> _askForModel() async {
+    final vm = ref.read(modelPromptViewModelProvider.notifier);
+    final info = await vm.takePrompt();
+    if (info == null || !mounted) return;
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text(ModelPromptCopy.title),
+        content: Text(ModelPromptCopy.body(info.sizeLabel)),
+        actions: [
+          TextButton(
+            key: WatchesScreen.modelLaterKey,
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text(ModelPromptCopy.later),
+          ),
+          FilledButton(
+            key: WatchesScreen.modelDownloadKey,
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text(ModelPromptCopy.download),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      const SnackBar(content: Text(ModelPromptCopy.started)),
+    );
+    final result = await vm.download();
+    final note = switch (result) {
+      ModelStatus(isReady: true) => ModelPromptCopy.ready,
+      ModelStatus(issue: ModelIssue.needsWifi) => ModelPromptCopy.needsWifi,
+      ModelStatus(state: ModelState.downloading) => null,
+      _ => ModelPromptCopy.failed,
+    };
+    if (note == null || !mounted) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(note)));
   }
 
   @override
@@ -50,7 +99,7 @@ class _WatchesScreenState extends ConsumerState<WatchesScreen> {
       appBar: AppBar(title: const Text(WatchCopy.watchesTitle)),
       floatingActionButton: FloatingActionButton.extended(
         key: WatchesScreen.askKey,
-        onPressed: () => context.push(Routes.newWatch),
+        onPressed: () => context.push(Routes.chat),
         label: const Text(WatchCopy.ask),
       ),
       body: Center(
