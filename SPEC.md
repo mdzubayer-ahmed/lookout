@@ -240,7 +240,8 @@ Inputs: the watch's checks with a value; v = the latest value; now.
 
 ### 4.5 Alert rules
 - belowTarget: v <= threshold. goodDeal: 4.3. backInStock / onSale: the previous check was out of stock /
-  not on sale and this one is in stock / on sale. pageChange: the hash differs from the previous check's.
+  not on sale and this one is in stock / on sale. pageChange: the hash differs from the previous check's and
+  the change filter (7.1) finds the goal in the new text (or the watch has no goal words).
 - Repeat alert after R days (default 3): after an alert for a watch or board target, no new alert for it
   for R days.
 - Quiet hours (default 10 p.m. to 8 a.m., may cross midnight): an alert raised inside them is delivered at
@@ -322,12 +323,18 @@ Signed-in user: owner of "Concerts in St. John's", member of the other two board
   Ticketmaster key "Saved securely"; the signed-in email; Sign out.
 
 ## 7. Optional features (only after every core slice is merged; cut first)
-1. **Change filter** (optional): on-device embeddings (EmbeddingGemma on arm64; keyword overlap on x86_64)
-   ignore page changes that do not match the request; request keywords stay on the phone.
+1. **Change filter** (optional; built by owner go 2026-12-07): a page watch alerts only when new text on
+   the page is about its goal. The goal is the watch title (Tier 0 names a page watch after the topic in the
+   request: "posts about exam hours" -> "Exam hours"); words the link already names, and general words
+   ("page", "events", "updates"), do not filter. New text = blocks of the watched section whose
+   fingerprint (16 hex characters of SHA-256, never the text) was not saved on this phone at the last read.
+   Matching is keyword overlap on the phone for every ABI (embeddings were cut: a second model download in
+   the background task was too heavy). The alert reads "New on the page: <goal words>". No goal words, or
+   nothing saved yet: every change alerts as before.
 2. **Ask Lookout** (optional; built as screen 3a by owner decision 2026-12-07): a chat that drafts watch
    cards and answers questions about the user's own watches, numbers only.
-3. **Flight fares** (optional): one fare adapter fed by bundled test data, because free flight APIs are
-   limited in 2026.
+3. **Flight fares** (optional; not built, owner 2026-12-07: build only if real fares can be read
+   reliably; no free, key-less flight-fare source is reliable in 2026).
 
 ## 8. Out of scope
 iOS and web builds; Firebase Storage; Cloud Functions and server-side checks; push (FCM) notifications;

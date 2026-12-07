@@ -7,8 +7,29 @@ abstract final class LinkRules {
   static final _numericLabel = RegExp(r'^(?:0x[0-9a-f]*|[0-9]+)$');
 
   static final _bareHost = RegExp(
-    r'^[a-z0-9-]{1,63}(?:\.[a-z0-9-]{1,63})+(?:/|$)',
+    r'^[a-z0-9-]{1,63}(?:\.[a-z0-9-]{1,63})+(?:[/?#]|$)',
   );
+
+  /// A link written in plain text: with a scheme, starting with www., or a
+  /// bare host on a common top-level domain ("kijiji.ca/b-desktop/...",
+  /// "costco.ca"). An e-mail address, a number ("3.5") or "St. John's" is
+  /// not one (owner, D56 on #67).
+  static final _inText = RegExp(
+    r'''https?://[^\s<>"']{1,2048}|'''
+    r'''(?<![\w@./-])www\.[^\s<>"']{1,2044}|'''
+    r'''(?<![\w@./-])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+'''
+    r'''(?:ca|com|org|net|io|co|us|uk|info|app|shop|store|me|tv|events|'''
+    r'''edu|gov|biz|ly|gg|ai)(?![\w-])(?:[/?#][^\s<>"']{0,2000})?''',
+    caseSensitive: false,
+  );
+
+  /// Links in a text (scheme, www. or a bare host on a common TLD), for
+  /// removing them from a request before a title is made from it.
+  static RegExp get textLinks => _inText;
+
+  /// The first link in [text] as written ([findLink]'s `raw`), or null.
+  /// [withScheme] turns a bare one into an https link.
+  static String? findInText(String text) => findLink(text)?.raw;
 
   /// [link] with "https://" put in front when it is a bare host such as
   /// "bestbuy.ca/en-ca/..." (the wireframe form). Anything else, including

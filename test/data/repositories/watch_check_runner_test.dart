@@ -4,6 +4,7 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lookout/data/repositories/alert_center.dart';
 import 'package:lookout/data/repositories/watch_check_runner.dart';
+import 'package:lookout/data/services/page_memory_service.dart';
 import 'package:lookout/data/repositories/fake_check_repository.dart';
 import 'package:lookout/data/repositories/fake_notification_repository.dart';
 import 'package:lookout/data/repositories/fake_settings_repository.dart';
@@ -106,7 +107,10 @@ void main() {
   late FakeNotificationRepository notes;
   late FakeSettingsRepository settings;
 
-  WatchCheckRunner build([List<Watch> list = const []]) {
+  WatchCheckRunner build([
+    List<Watch> list = const [],
+    PageMemoryService? memory,
+  ]) {
     checks = FakeCheckRepository();
     watches = FakeWatchRepository(checks: checks, watches: list);
     source = _Source();
@@ -124,6 +128,7 @@ void main() {
         clock: () => now,
       ),
       clock: () => now,
+      pageMemory: memory,
     );
   }
 
@@ -207,6 +212,26 @@ void main() {
     expect(saved.lastCheckedAt, now);
     expect(notes.shown.single.title, 'Sony: \$90');
     expect(notes.shown.single.route, '/watches/a');
+  });
+
+  test('page fingerprints are saved only with a saved check', () async {
+    final memory = MemoryPageMemoryService();
+    final r = build([w('a', title: 'Mac mini')], memory);
+    source.reads['a'] = const ValueRead(
+      hash: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      fingerprints: {'0123456789abcdef'},
+    );
+    await r.runDaily();
+    expect(checks.all, hasLength(1));
+    expect(memory.saved['a'], {'0123456789abcdef'});
+    // A second run the same day saves no check, so the prints stay.
+    source.reads['a'] = const ValueRead(
+      hash: 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
+      fingerprints: {'fedcba9876543210'},
+    );
+    await r.runDaily();
+    expect(checks.all, hasLength(1));
+    expect(memory.saved['a'], {'0123456789abcdef'});
   });
 
   test('two runs within 20 h add no second check', () async {

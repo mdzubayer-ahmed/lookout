@@ -87,11 +87,6 @@ class ChatState {
 class ChatViewModel extends Notifier<ChatState> {
   int _generation = 0;
 
-  static final _url = RegExp(
-    r'''https?://[^\s<>"']{1,2048}|\bwww\.[^\s<>"']{1,2048}''',
-    caseSensitive: false,
-  );
-
   static final _aboutMine = RegExp(
     r"\bmy\b|\bmine\b|\bam i\b|\bi'?m watching\b|\bi am watching\b|"
     r'\bany deals\b|\bdeals?\b.*\?|\bwhat.*\bwatching\b|'
@@ -111,9 +106,6 @@ class ChatViewModel extends Notifier<ChatState> {
     r'\$\s*\d|\d\s*(?:\$|dollars?\b|cad\b)',
     caseSensitive: false,
   );
-
-  /// Punctuation that ends a sentence, not a link ("here: https://x.ca/p.").
-  static final _linkTail = RegExp(r'[.,;:!?)\]]+$');
 
   @override
   ChatState build() {
@@ -135,7 +127,8 @@ class ChatViewModel extends Notifier<ChatState> {
     _say(UserMessage(text), working: true);
 
     try {
-      final link = _url.firstMatch(text)?.group(0)?.replaceFirst(_linkTail, '');
+      // A link with or without "https://" or "www." (D56).
+      final link = LinkRules.findInText(text);
       if (open != null && open.needsLinkOnly) {
         // "here it is: costco.ca" fills the waiting card's link, with or
         // without https:// or www.
@@ -147,7 +140,12 @@ class ChatViewModel extends Notifier<ChatState> {
           return;
         }
       }
-      if (link == null &&
+      // A bare host in a question ("deals on my amazon.ca watches?") is
+      // not a page to watch; only an https or www link turns it into one.
+      final explicit =
+          link != null &&
+          (link.contains('://') || link.toLowerCase().startsWith('www.'));
+      if (!explicit &&
           _aboutMine.hasMatch(text) &&
           !_wantsWatch.hasMatch(text)) {
         _reply(id, [LookoutMessage(await _answer(text))]);

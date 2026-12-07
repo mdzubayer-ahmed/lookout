@@ -26,7 +26,12 @@ class ReadAnalysis {
     this.valueInPage = false,
     this.hash,
     this.oneStructuredPrice = false,
+    this.blocks = const [],
   });
+
+  /// Page watches: the visible text of each block of the watched section,
+  /// for the change filter. Stays on the phone.
+  final List<String> blocks;
 
   /// The candidate the locator still points at, or null if it is gone.
   final Candidate? found;
@@ -324,7 +329,11 @@ class ExtractionService {
   ) {
     final doc = _parse(html);
     if (type == WatchType.page) {
-      return ReadAnalysis(hash: _sectionHashOf(doc, locator));
+      final root = _sectionRoot(doc, locator.path);
+      return ReadAnalysis(
+        hash: _sectionHashOf(doc, locator),
+        blocks: root == null ? const [] : _blocksOf(root),
+      );
     }
     final found = _rereadFrom(doc, kind, locator);
     final v = found?.value;
@@ -490,14 +499,34 @@ class ExtractionService {
   /// Visible text under [root], by an explicit stack (no recursion) and to
   /// at most [_maxDepth] levels. Block elements and <br> are separated by a
   /// space; inline elements run on into each other.
-  static String _visibleTextOf(Node root) {
+  static String _visibleTextOf(Node root) => _collapse(_visibleRaw(root, ' '));
+
+  /// The visible text of each block element under [root] (paragraphs, list
+  /// items, headings, ...), for the change filter: what is new on a page is
+  /// the blocks that were not there before. At most [maxBlocks] blocks of
+  /// at most [maxBlockLength] characters.
+  static const maxBlocks = 2000;
+  static const maxBlockLength = 300;
+  static const _blockMark = '\u{E000}';
+  static List<String> _blocksOf(Node root) {
+    final out = <String>[];
+    for (final part in _visibleRaw(root, _blockMark).split(_blockMark)) {
+      final t = _collapse(part);
+      if (t.isEmpty) continue;
+      out.add(t.length <= maxBlockLength ? t : t.substring(0, maxBlockLength));
+      if (out.length >= maxBlocks) break;
+    }
+    return out;
+  }
+
+  static String _visibleRaw(Node root, String sep) {
     final b = StringBuffer();
     // Entries are (node, depth); a null node is the end of a block element.
     final stack = <(Node?, int)>[(root, 0)];
     while (stack.isNotEmpty) {
       final (n, depth) = stack.removeLast();
       if (n == null) {
-        b.write(' ');
+        b.write(sep);
         continue;
       }
       if (n is Text) {
@@ -510,7 +539,7 @@ class ExtractionService {
         final tag = n.localName;
         if (_skipTags.contains(tag)) continue;
         block = !_inlineTags.contains(tag);
-        if (block) b.write(' ');
+        if (block) b.write(sep);
       }
       if (depth >= _maxDepth) continue;
       if (block) stack.add((null, 0));
@@ -519,7 +548,7 @@ class ExtractionService {
         stack.add((kids[i], depth + 1));
       }
     }
-    return _collapse(b.toString());
+    return b.toString();
   }
 
   static Element? _sectionRoot(Document doc, String path) => switch (path) {

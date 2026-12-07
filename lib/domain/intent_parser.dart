@@ -11,7 +11,12 @@ import 'models/watch_card.dart';
 
 /// What Tier 0 understood: [card] plus the fields it could not fill.
 class IntentParse {
-  const IntentParse(this.card, this.unresolved, {this.currencyNamed = false});
+  const IntentParse(
+    this.card,
+    this.unresolved, {
+    this.currencyNamed = false,
+    this.kindByKeyword = false,
+  });
 
   final WatchCard card;
 
@@ -20,6 +25,11 @@ class IntentParse {
 
   /// True when the request itself named a currency (symbol or word).
   final bool currencyNamed;
+
+  /// True when a word in the request chose the alert kind (a target, "go
+  /// on sale", "cheaper"); false when Tier 0 only fell back to a default
+  /// (tickets with no such word). The model may change only a default.
+  final bool kindByKeyword;
 }
 
 /// Tier 0 of the cascade (ADR-0001, SPEC 5): a deterministic parser for the
@@ -151,10 +161,6 @@ abstract final class IntentParser {
     return d == null ? null : (digits: d, marked: false);
   }
 
-  static final _url = RegExp(
-    r'''https?://[^\s<>"']{1,2048}''',
-    caseSensitive: false,
-  );
   static final _stockCue = RegExp(
     r'back in stock|in stock|restock|available again|sold out|out of stock|'
     r'\bstok\b',
@@ -163,7 +169,7 @@ abstract final class IntentParser {
   static final _pageCue = RegExp(
     r'page changes|site changes|content changes|any change|changes\b|updat(?:e|es|ed)\b|'
     r'new post|\bposts?\b|(?:is|was|gets|been) posted|posted (?:on|about|when|if)|announce|new article|'
-    r'new episode|blog',
+    r'new episode|blog|\bnew\b.{0,30}\b(?:listings?|ads)\b',
   );
   static final _ticketCue = RegExp(
     r'tickets?|concerts?|\bgigs?\b|festivals?|\bevents?\b|\btours?\b',
@@ -238,6 +244,12 @@ abstract final class IntentParser {
     }
 
     ConditionKind? kind;
+    // Only tickets have a default kind the model may change (option (c)).
+    final kindByKeyword =
+        type != WatchType.tickets ||
+        asked ||
+        _onSale.hasMatch(t) ||
+        _dealWords.hasMatch(t);
     switch (type) {
       case WatchType.price:
         kind = asked ? ConditionKind.belowTarget : ConditionKind.goodDeal;
@@ -259,7 +271,12 @@ abstract final class IntentParser {
 
     final title = listing
         ? _eventsTitle(text)
-        : _slugTitle(link) ?? _requestTitle(text) ?? _hostTitle(host);
+        // A page watch is named after what to look for on the page ("posts
+        // about exam hours"): the change filter uses the name as the goal.
+        : (type == WatchType.page ? _topicTitle(text) : null) ??
+              _slugTitle(link) ??
+              _requestTitle(text) ??
+              _hostTitle(host);
     final card = WatchCard(
       type: type,
       title: title,
@@ -268,13 +285,47 @@ abstract final class IntentParser {
       threshold: kind == ConditionKind.belowTarget ? threshold : null,
       currency: _currency(t),
     );
-    return IntentParse(card, {
-      for (final f in CardField.values)
-        if (card.isBlank(f) &&
-            (f != CardField.threshold ||
-                card.conditionKind == ConditionKind.belowTarget))
-          f,
-    }, currencyNamed: _currencyNamed(t));
+    return IntentParse(
+      card,
+      {
+        for (final f in CardField.values)
+          if (card.isBlank(f) &&
+              (f != CardField.threshold ||
+                  card.conditionKind == ConditionKind.belowTarget))
+            f,
+      },
+      currencyNamed: _currencyNamed(t),
+      kindByKeyword: kindByKeyword,
+    );
+  }
+
+  /// A shop's product page: /product/, /products/, /dp/ (Amazon), /ip/
+  /// (Walmart), /p/ or /site/.../SKU.p (Best Buy US), or a numeric
+  /// product .aspx page (Best Buy Canada).
+  static final _productPath = RegExp(
+    r'/(?:products?|dp|gp/product|ip|p)/|/\d{5,}\.(?:aspx|p)\b|\.p\?skuId=',
+  );
+
+  /// The last resort when nothing typed the card: a shop product link
+  /// ("Pixel 11" + store.google.com/ca/product/pixel_11) makes a price
+  /// watch with a good-deal alert. Used when no model is ready or it ran out
+  /// of time (owner bug 2026-12-07); the model is asked first, so the eval
+  /// requests still measure it.
+  static WatchCard productFallback(WatchCard card) =>
+      card.type == null && _productPage(card.link)
+      ? card.copyWith(
+          type: () => WatchType.price,
+          conditionKind: () => ConditionKind.goodDeal,
+          threshold: () => null,
+        )
+      : card;
+
+  static bool _productPage(String? link) {
+    final uri = link == null ? null : Uri.tryParse(link);
+    if (uri == null || !uri.hasAuthority) return false;
+    return _productPath.hasMatch(
+      uri.path.toLowerCase() + (uri.hasQuery ? '?${uri.query}' : ''),
+    );
   }
 
   static double? _toValue(String digits) {
@@ -317,9 +368,10 @@ abstract final class IntentParser {
   static String? _link(String? param, String text) {
     var raw = param == null ? null : _clip(unorm.nfkc(param)).trim();
     if (raw == null || raw.isEmpty) {
-      final m = _url.firstMatch(text);
+      // With or without "https://" or "www." (D56).
+      final m = LinkRules.findInText(text);
       if (m == null) return null;
-      raw = m.group(0)!.replaceFirst(RegExp(r'[.,;:!?)\]}]+$'), '');
+      raw = LinkRules.withScheme(m);
     } else {
       raw = LinkRules.withScheme(raw);
     }
@@ -468,7 +520,7 @@ abstract final class IntentParser {
     // At most six plain words: no emails, numbers or other personal detail
     // from the request reaches the synced title.
     final rest = text
-        .replaceAll(_url, ' ')
+        .replaceAll(LinkRules.textLinks, ' ')
         .replaceFirst(_listingLead, '')
         .split(RegExp(r'\s+'))
         .where((w) => !w.contains('@'))
@@ -479,11 +531,39 @@ abstract final class IntentParser {
     return rest.isEmpty ? 'Events' : _cut('Events: $rest');
   }
 
+  /// "posts about exam hours", "new mac mini listings", "mentions of the
+  /// Hozier concert": the topic a page watch waits for (change filter).
+  static final _topic = RegExp(
+    r"\b(?:about|mentions? of|mentioning|regarding|on the topic of)\s+"
+    r"((?:the\s+)?[\p{L}\p{N}][\p{L}\p{N}'\- ]{1,40}?)"
+    r"(?=\s+(?:on|at|in|from|to|is|are|gets?|appears?|comes?)\b|\s*[.,!?;:]|\s*$)|"
+    r"\bnew\s+([\p{L}\p{N}][\p{L}\p{N}'\- ]{1,30}?)\s+"
+    r"(?:posts?|listings?|ads?|articles?|announcements?)\b",
+    unicode: true,
+    caseSensitive: false,
+  );
+
+  static String? _topicTitle(String text) {
+    final m = _topic.firstMatch(
+      text.replaceAll(LinkRules.textLinks, ' ').replaceAll(_ws, ' ').trim(),
+    );
+    final t = (m?.group(1) ?? m?.group(2))?.trim();
+    if (t == null || t.isEmpty) return null;
+    final words = t.split(' ').where((w) => w.isNotEmpty).take(6).join(' ');
+    if (words.toLowerCase() == 'the' || RegExp(r'@').hasMatch(words)) {
+      return null;
+    }
+    final s = words.characters;
+    return _cut(s.first.toUpperCase() + s.skip(1).toString());
+  }
+
+  static final _ws = RegExp(r'\s+');
+
   /// A short noun phrase from the request, never from a page (D15).
   static String? _requestTitle(String text) {
     final words = text
         .toLowerCase()
-        .replaceAll(_url, ' ')
+        .replaceAll(LinkRules.textLinks, ' ')
         .split(_titleBreak)
         .where((w) => w.isNotEmpty)
         .toList();

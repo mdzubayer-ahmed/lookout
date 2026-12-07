@@ -14,15 +14,146 @@ const _wireframe =
     'Tell me when these headphones drop under \$150 or are a real deal';
 
 void main() {
-  test('a complete Tier 0 card never calls the model', () async {
-    final llm = FakeLlmService();
-    final result = await CascadeAiRepository(llm)
-        .draftWatch(_wireframe, link: _link);
-    expect(llm.calls, isEmpty);
-    expect(result, isA<DraftFilled>());
-    expect((result as DraftFilled).usedModel, isFalse);
-    expect(result.quickRulesOnly, isFalse);
-    expect(result.card.threshold, 150);
+  group('option (c): the model classifies every request', () {
+    test(
+      'a complete Tier 0 card still asks the model for type and kind',
+      () async {
+        final llm = FakeLlmService(
+          answers: [
+            {'condition_kind': 'belowTarget'},
+          ],
+        );
+        final result = await CascadeAiRepository(
+          llm,
+        ).draftWatch(_wireframe, link: _link) as DraftFilled;
+        expect(llm.calls, hasLength(1));
+        expect(llm.calls.single.ask, {CardField.type, CardField.conditionKind});
+        // The model answers on its own: Tier 0's guess is not in the prompt.
+        expect(llm.calls.single.known?.type, isNull);
+        expect(llm.calls.single.known?.conditionKind, isNull);
+        expect(result.usedModel, isTrue);
+        expect(result.modelDecided, isTrue);
+        expect(result.card.type, WatchType.price);
+        expect(result.card.conditionKind, ConditionKind.belowTarget);
+        expect(result.card.threshold, 150);
+      },
+    );
+
+    test(
+      'a kind alone gives the type (FunctionGemma names only the kind)',
+      () async {
+        for (final (kind, type) in [
+          ('backInStock', WatchType.stock),
+          ('pageChange', WatchType.page),
+          ('onSale', WatchType.tickets),
+          ('goodDeal', WatchType.price),
+        ]) {
+          final llm = FakeLlmService(
+            answers: [
+              {'condition_kind': kind},
+            ],
+          );
+          final result = await CascadeAiRepository(
+            llm,
+          ).draftWatch(_vague, link: _link) as DraftFilled;
+          expect(llm.calls, hasLength(1), reason: kind);
+          expect(result.card.type, type, reason: kind);
+          expect(result.card.conditionKind!.name, kind);
+          expect(result.modelDecided, isTrue);
+        }
+      },
+    );
+
+    test('a Tier 0 keyword wins over a conflicting model kind', () async {
+      final llm = FakeLlmService(
+        answers: [
+          {'type': 'page', 'condition_kind': 'pageChange'},
+        ],
+      );
+      final result = await CascadeAiRepository(llm).draftWatch(
+        'tell me when the switch is back in stock',
+        link: _link,
+      ) as DraftFilled;
+      expect(result.card.type, WatchType.stock);
+      expect(result.card.conditionKind, ConditionKind.backInStock);
+      expect(result.modelDecided, isFalse);
+    });
+
+    test(
+      'the model picks the kind only where Tier 0 had no kind word',
+      () async {
+        final llm = FakeLlmService(
+          answers: [
+            {'condition_kind': 'goodDeal'},
+          ],
+        );
+        final result = await CascadeAiRepository(llm).draftWatch(
+          'cheaper tickets for the Hozier concert',
+          link: _link,
+        ) as DraftFilled;
+        expect(result.card.type, WatchType.tickets);
+        expect(result.card.conditionKind, ConditionKind.goodDeal);
+        expect(result.modelDecided, isTrue);
+      },
+    );
+
+    test('a kind word in the request wins over the model (review)', () async {
+      for (final (request, kind) in [
+        ('Tell me when Hozier tickets go on sale', ConditionKind.onSale),
+        ('Hozier tickets get cheaper', ConditionKind.goodDeal),
+      ]) {
+        final wrong = kind == ConditionKind.onSale ? 'goodDeal' : 'onSale';
+        final llm = FakeLlmService(
+          answers: [
+            {'condition_kind': wrong},
+          ],
+        );
+        final result = await CascadeAiRepository(
+          llm,
+        ).draftWatch(request, link: _link) as DraftFilled;
+        expect(result.card.type, WatchType.tickets, reason: request);
+        expect(result.card.conditionKind, kind, reason: request);
+        expect(result.modelDecided, isFalse, reason: request);
+      }
+      // No kind word: Tier 0's default (on sale) gives way to the model.
+      final llm = FakeLlmService(
+        answers: [
+          {'condition_kind': 'goodDeal'},
+        ],
+      );
+      final result = await CascadeAiRepository(
+        llm,
+      ).draftWatch('Hozier concert tickets', link: _link) as DraftFilled;
+      expect(result.card.conditionKind, ConditionKind.goodDeal);
+      expect(result.modelDecided, isTrue);
+    });
+
+    test('a model "below target" without a number is not kept', () async {
+      final llm = FakeLlmService(
+        answers: [
+          {'type': 'price', 'condition_kind': 'belowTarget'},
+        ],
+      );
+      final result = await CascadeAiRepository(llm).draftWatch(
+        'tell me when the lamp price drops',
+        link: _link,
+      ) as DraftFilled;
+      expect(result.card.type, WatchType.price);
+      expect(result.card.conditionKind, ConditionKind.goodDeal);
+      expect(result.card.threshold, isNull);
+    });
+
+    test('no model answer keeps the Tier 0 card', () async {
+      final llm = FakeLlmService();
+      final result = await CascadeAiRepository(
+        llm,
+      ).draftWatch(_wireframe, link: _link) as DraftFilled;
+      expect(llm.calls, hasLength(2));
+      expect(result.card.type, WatchType.price);
+      expect(result.card.conditionKind, ConditionKind.belowTarget);
+      expect(result.card.threshold, 150);
+      expect(result.modelDecided, isFalse);
+    });
   });
 
   test('no model: Tier 0 card and "quick rules only"', () async {

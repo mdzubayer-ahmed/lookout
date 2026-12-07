@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../../domain/intent_parser.dart';
+import '../../domain/model_card_merge.dart';
 import '../../domain/models/candidate.dart';
 import '../../domain/models/model_status.dart';
 import '../../domain/models/watch_card.dart';
@@ -8,8 +9,11 @@ import '../../domain/watch_draft_validator.dart';
 import '../services/llm_service.dart';
 import 'ai_repository.dart';
 
-/// The real [AiRepository]: Tier 0 parser, then the model for the fields
-/// Tier 0 could not fill (ADR-0001). Nothing here touches the network.
+/// The real [AiRepository]: Tier 0 parser, then the on-device model
+/// (ADR-0001). The model classifies every request (watch type and condition
+/// kind) and fills the other fields Tier 0 left blank; [ModelCardMerge]
+/// joins the two (owner go on #67, option (c)). Nothing here touches the
+/// network.
 class CascadeAiRepository implements AiRepository {
   CascadeAiRepository(
     this._llm, {
@@ -26,6 +30,9 @@ class CascadeAiRepository implements AiRepository {
   final Duration refindBudget;
 
   static const maxRefind = 8;
+
+  /// What the model decides for every request (option (c)).
+  static const _classify = {CardField.type, CardField.conditionKind};
 
   /// Fields the model may be asked for. The link is the user's own.
   static const _askable = {
@@ -113,23 +120,28 @@ class CascadeAiRepository implements AiRepository {
   Future<DraftResult> draftWatch(String request, {String? link}) async {
     final parse = IntentParser.parse(request, link: link);
     try {
-      final ask = parse.unresolved.intersection(_askable);
       final ready = (await modelStatus()).isReady;
       if (!ready) {
-        return DraftFilled(parse.card, quickRulesOnly: true);
+        return DraftFilled(
+          IntentParser.productFallback(parse.card),
+          quickRulesOnly: true,
+        );
       }
-      if (ask.isEmpty) return DraftFilled(parse.card);
+      // The model always classifies; it also fills what Tier 0 left blank.
+      final ask = {...parse.unresolved.intersection(_askable), ..._classify};
       return await _askModel(
         IntentParser.normalize(request),
         parse.card,
         ask,
         parse.currencyNamed,
+        parse.kindByKeyword,
       ).timeout(
         fillBudget,
         // Out of time: the Tier 0 card; with no type it is the error text.
-        onTimeout: () => parse.card.type == null
-            ? DraftFailed(parse.card)
-            : DraftFilled(parse.card),
+        onTimeout: () {
+          final card = IntentParser.productFallback(parse.card);
+          return card.type == null ? DraftFailed(card) : DraftFilled(card);
+        },
       );
     } on Object {
       return DraftFailed(parse.card);
@@ -138,10 +150,14 @@ class CascadeAiRepository implements AiRepository {
 
   Future<DraftResult> _askModel(
     String request,
-    WatchCard base,
+    WatchCard tier0,
     Set<CardField> ask,
     bool currencyNamed,
+    bool kindByKeyword,
   ) async {
+    // The model answers the type and kind on its own: it does not see
+    // Tier 0's guess for them. Tier 0's keywords are applied after.
+    final base = tier0.copyWith(type: () => null, conditionKind: () => null);
     var card = base;
     var remaining = ask;
     String? previousError;
@@ -177,7 +193,8 @@ class CascadeAiRepository implements AiRepository {
       );
       // A retry is screened against what attempt 1 kept and asks only for
       // the fields that are still blank.
-      card = screened.kept;
+      // FunctionGemma often names only the kind: derive the type from it.
+      card = ModelCardMerge.withDerivedType(screened.kept, hint: tier0.type);
       remaining = {
         for (final f in remaining)
           if (card.isBlank(f)) f,
@@ -189,8 +206,14 @@ class CascadeAiRepository implements AiRepository {
       ].join(', ');
     }
     // A retry that failed keeps whatever passed; the rest stays blank.
-    return card.type == null
-        ? DraftFailed(card)
-        : DraftFilled(card, usedModel: true);
+    final merged = ModelCardMerge.merge(
+      tier0,
+      card,
+      kindByKeyword: kindByKeyword,
+    );
+    final out = merged.card;
+    return out.type == null
+        ? DraftFailed(out)
+        : DraftFilled(out, usedModel: true, modelDecided: merged.modelDecided);
   }
 }

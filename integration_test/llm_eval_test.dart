@@ -38,7 +38,7 @@ void main() {
     expect(status.state, ModelState.ready, reason: 'model not ready');
 
     final ms = <int>[];
-    var exact = 0, partial = 0, usedModel = 0, modelFilled = 0;
+    var exact = 0, partial = 0, usedModel = 0, modelFilled = 0, decided = 0;
     for (final (i, e) in llmEvalRequests.indexed) {
       final want = e['expect']! as Map<String, Object?>;
       final sw = Stopwatch()..start();
@@ -57,6 +57,8 @@ void main() {
       if (hits == 2) exact++;
       if (hits == 1) partial++;
       if (r is DraftFilled && r.usedModel) usedModel++;
+      // Option (c): the model's own answer chose the type or kind.
+      if (r is DraftFilled && r.modelDecided) decided++;
       // usedModel means the model was asked; filled means it changed the
       // Tier 0 card (a field the parser left blank now has a value).
       final tier0 = IntentParser.parse(
@@ -77,7 +79,7 @@ void main() {
     print(
       'EVAL SUMMARY n=$n exact=$exact partial=$partial '
       'miss=${n - exact - partial} usedModel=$usedModel '
-      'modelFilled=$modelFilled '
+      'modelFilled=$modelFilled modelDecided=$decided '
       'p50=${pct(0.5)}ms p95=${pct(0.95)}ms first=${ms.first}ms',
     );
   }, timeout: const Timeout(Duration(minutes: 30)));

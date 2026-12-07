@@ -11,6 +11,7 @@ typedef LlmCall = ({
   Set<CardField> ask,
   String? previousError,
   ModelTier tier,
+  WatchCard? known,
 });
 
 /// A scripted [LlmService] for tests and demos. Each call to
@@ -89,6 +90,7 @@ class FakeLlmService implements LlmService {
       ask: ask,
       previousError: previousError,
       tier: tier,
+      known: known,
     ));
     if (answers.isEmpty) return null;
     final next = answers.removeAt(0);

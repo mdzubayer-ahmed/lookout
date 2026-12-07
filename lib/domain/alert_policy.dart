@@ -6,6 +6,7 @@ import 'models/enums.dart';
 import 'models/source_read.dart';
 import 'models/watch.dart';
 import 'board_alert_policy.dart';
+import 'change_filter.dart';
 import 'money_text.dart';
 import 'off_sale.dart';
 import 'notice_text.dart';
@@ -33,6 +34,7 @@ abstract final class AlertPolicy {
     required Check? previous,
     required List<Check> history,
     required DateTime now,
+    PageChange? pageChange,
   }) {
     final c = watch.condition;
     String? reason;
@@ -67,9 +69,17 @@ abstract final class AlertPolicy {
       case ConditionKind.pageChange:
         final h = latest.hash;
         final p = previous?.hash;
-        if (h != null && p != null && h != p) {
-          reason = 'The page you watch has changed';
-          headline = 'page changed';
+        // The change filter: only new text about the goal alerts. With no
+        // judgement (nothing saved to compare) every change alerts.
+        final matched = pageChange?.matched;
+        if (h != null &&
+            p != null &&
+            h != p &&
+            (pageChange?.relevant ?? true)) {
+          reason = matched == null
+              ? 'The page you watch has changed'
+              : 'New on the page: ${NoticeText.clean(matched)}';
+          headline = matched == null ? 'page changed' : 'new match';
         }
     }
     // Price and tickets watches always also alert on a good deal (SPEC 4.1);

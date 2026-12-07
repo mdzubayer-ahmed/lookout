@@ -63,7 +63,9 @@ class FakeAiRepository implements AiRepository {
     if (error != null) throw error;
     return next ??
         DraftFilled(
-          IntentParser.parse(request, link: link).card,
+          IntentParser.productFallback(
+            IntentParser.parse(request, link: link).card,
+          ),
           quickRulesOnly: !status.isReady,
         );
   }

@@ -174,17 +174,19 @@ class PageFetchService {
           (type.startsWith('text/html') ||
               type.startsWith('application/xhtml+xml'));
       if (!isHtml) throw const _Stop(SourceFailure.notHtml);
-      final declared = response.contentLength;
-      if (declared != null && declared > maxBytes) {
-        throw const _Stop(SourceFailure.tooLarge);
-      }
+      // A page past [maxBytes] is read up to it and cut there (owner bug
+      // 2026-12-07: the Google Store product page is 3.3 MB and its price
+      // data sits at 1.9 MB). The analysis never sees more than [maxBytes],
+      // so the ADR-0006 bound holds; the rest is not downloaded.
       final bytes = BytesBuilder(copy: false);
       await for (final chunk in response.body) {
         alive();
-        bytes.add(chunk);
-        if (bytes.length > maxBytes) {
-          throw const _Stop(SourceFailure.tooLarge);
+        final room = maxBytes - bytes.length;
+        if (chunk.length >= room) {
+          bytes.add(chunk.sublist(0, room));
+          break; // Cancels the body stream.
         }
+        bytes.add(chunk);
       }
       return FetchOk(
         finalUrl: url,

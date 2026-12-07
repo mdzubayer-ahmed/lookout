@@ -376,7 +376,7 @@ void main() {
       );
     });
 
-    test('exactly the cap passes; one byte more is tooLarge', () async {
+    test('exactly the cap passes; a longer page is cut at the cap', () async {
       HopResponse sized(int n, List<void Function()> closed) => HopResponse(
         statusCode: 200,
         contentType: 'text/html',
@@ -401,7 +401,7 @@ void main() {
         isA<FetchOk>(),
       );
       final r = await h.service.fetch(Uri.parse('https://a.example/over'));
-      expect((r as FetchFailure).reason, SourceFailure.tooLarge);
+      expect((r as FetchOk).body.length, 2 * 1024 * 1024);
       expect(closed, isNotEmpty);
     });
 
@@ -429,7 +429,7 @@ void main() {
         maxBytes: 10 * 1024,
       );
       final r = await h.service.fetch(Uri.parse('https://a.example/'));
-      expect((r as FetchFailure).reason, SourceFailure.tooLarge);
+      expect((r as FetchOk).body.length, 10 * 1024);
       expect(pulled, lessThan(20));
     });
 
@@ -561,22 +561,28 @@ void main() {
     });
 
     test(
-      'a declared Content-Length over the cap aborts before reading',
+      'a declared Content-Length over the cap reads only up to the cap',
       () async {
-        var pulled = false;
+        var pulled = 0;
+        Stream<List<int>> chunks() async* {
+          for (var i = 0; i < 5; i++) {
+            pulled++;
+            yield List.filled(400, 0x61);
+          }
+        }
+
         final s = serviceWith((url, pinned, onCancel) async {
           return HopResponse(
             statusCode: 200,
             contentType: 'text/html',
-            contentLength: 5000,
-            body: (StreamController<List<int>>(onListen: () => pulled = true))
-                .stream,
+            contentLength: 2000,
+            body: chunks(),
             close: () {},
           );
         }, maxBytes: 1000);
         final r = await s.fetch(Uri.parse('https://a.example/'));
-        expect((r as FetchFailure).reason, SourceFailure.tooLarge);
-        expect(pulled, isFalse);
+        expect((r as FetchOk).body.length, 1000);
+        expect(pulled, 3);
       },
     );
 

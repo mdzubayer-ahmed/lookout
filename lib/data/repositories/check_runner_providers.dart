@@ -7,6 +7,7 @@ import './board_providers.dart';
 import './watch_check_runner.dart';
 import '../services/extraction_service.dart';
 import '../services/page_fetch_service.dart';
+import '../services/page_memory_service.dart';
 import '../services/ticketmaster_service.dart';
 import 'fake_notification_repository.dart';
 import 'fake_settings_repository.dart';
@@ -29,6 +30,13 @@ final notificationRepositoryProvider = Provider<NotificationRepository>(
   (ref) => FakeNotificationRepository(),
 );
 
+/// The change filter's memory: fingerprints on this phone.
+final pageMemoryProvider = Provider<PageMemoryService>(
+  (ref) => ref.watch(appConfigProvider).liveSources
+      ? PrefsPageMemoryService()
+      : MemoryPageMemoryService(),
+);
+
 /// What the check runner reads pages with (never the model).
 final runnerSourceProvider = Provider<SourceRepository>((ref) {
   if (!ref.watch(appConfigProvider).liveSources) {
@@ -36,7 +44,11 @@ final runnerSourceProvider = Provider<SourceRepository>((ref) {
   }
   // Ticketmaster first for event links with a saved key (SPEC 4.2, D28).
   return TicketmasterSourceRepository(
-    inner: PageSourceRepository(PageFetchService(), const ExtractionService()),
+    inner: PageSourceRepository(
+      PageFetchService(),
+      const ExtractionService(),
+      memory: ref.watch(pageMemoryProvider),
+    ),
     settings: ref.watch(settingsRepositoryProvider),
     service: TicketmasterService(),
   );
@@ -64,6 +76,7 @@ final watchCheckRunnerProvider = Provider<WatchCheckRunner>(
     source: ref.watch(runnerSourceProvider),
     alerts: ref.watch(alertCenterProvider),
     clock: ref.watch(clockProvider),
+    pageMemory: ref.watch(pageMemoryProvider),
   ),
 );
 

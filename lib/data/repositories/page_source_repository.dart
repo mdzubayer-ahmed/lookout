@@ -1,19 +1,24 @@
 import 'dart:async';
 
+import '../../domain/change_filter.dart';
 import '../../domain/models/enums.dart';
 import '../../domain/models/source_read.dart';
 import '../../domain/models/watch.dart';
 import '../services/extraction_service.dart';
 import '../services/page_fetch_service.dart';
+import '../services/page_memory_service.dart';
 import 'source_repository.dart';
 
 /// Reads real pages: [PageFetchService] downloads, [ExtractionService]
 /// finds values, and only values written in the visible text are kept.
 class PageSourceRepository implements SourceRepository {
-  PageSourceRepository(this._fetch, this._extract);
+  PageSourceRepository(this._fetch, this._extract, {this.memory});
 
   final PageFetchService _fetch;
   final ExtractionService _extract;
+
+  /// The change filter's memory; without it every page change alerts.
+  final PageMemoryService? memory;
 
   @override
   Future<SourceResult> candidates(String url, WatchType type) async {
@@ -64,9 +69,15 @@ class PageSourceRepository implements SourceRepository {
       );
       if (watch.type == WatchType.page) {
         final hash = r.hash;
-        return hash == null
-            ? const ValueLost(SourceFailure.locatorMissed)
-            : ValueRead(hash: hash);
+        if (hash == null) return const ValueLost(SourceFailure.locatorMissed);
+        return ValueRead(
+          hash: hash,
+          pageChange: await _filter(watch, r.blocks),
+          fingerprints: {
+            for (final b in r.blocks.take(ChangeFilter.maxFingerprints))
+              ChangeFilter.fingerprint(b),
+          },
+        );
       }
       final found = r.found;
       if (found == null) return const ValueLost(SourceFailure.locatorMissed);
@@ -91,6 +102,27 @@ class PageSourceRepository implements SourceRepository {
       return ValueRead(value: value, inStock: found.inStock);
     } on Object {
       return const ValueLost(SourceFailure.locatorMissed);
+    }
+  }
+
+  /// Compares the section's blocks with the ones saved at the last saved
+  /// check and judges the new ones against the watch's goal (ChangeFilter).
+  /// Reading only: the check runner saves the new fingerprints once the
+  /// check itself is saved, so a dropped check cannot hide a change.
+  Future<PageChange?> _filter(Watch watch, List<String> blocks) async {
+    final store = memory;
+    if (store == null) return null;
+    try {
+      final before = await store.load(watch.id);
+      // The first read after the filter arrived has nothing to compare.
+      if (before == null) return null;
+      return ChangeFilter.judge(
+        watch.title,
+        ChangeFilter.newBlocks(blocks, before),
+        link: watch.sourceUrl,
+      );
+    } on Object {
+      return null;
     }
   }
 }

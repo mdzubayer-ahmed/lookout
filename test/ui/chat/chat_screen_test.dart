@@ -184,6 +184,7 @@ void main() {
         'When did my AirPods last change?',
         'show me my watches',
         'any deals on my watches?',
+        'any deals on my amazon.ca watches?',
       ]) {
         final (vm, ai, _) = chatAlone();
         await vm.send(q);
@@ -203,6 +204,28 @@ void main() {
         .last;
     expect(card.card.link, 'https://shop.example.ca/p');
   });
+
+  test(
+    'a follow-up link without https:// or www. fills the card (D56)',
+    () async {
+      for (final (typed, stored) in [
+        ('kijiji.ca/b-desktop/k0', 'https://kijiji.ca/b-desktop/k0'),
+        ('www.bestbuy.ca/p/1', 'https://www.bestbuy.ca/p/1'),
+        ('it is costco.ca/watch.html', 'https://costco.ca/watch.html'),
+      ]) {
+        final (vm, ai, container) = chatAlone();
+        await vm.send(r'Sony headphones below $300');
+        await vm.send(typed);
+        final card = container
+            .read(chatViewModelProvider)
+            .messages
+            .whereType<CardMessage>()
+            .last;
+        expect(card.card.link, stored, reason: typed);
+        expect(ai.calls, hasLength(1), reason: 'no second draft for $typed');
+      }
+    },
+  );
 
   group('bare links fill a waiting card', () {
     Future<String?> afterReply(String reply) async {
@@ -255,11 +278,16 @@ void main() {
       }
     });
 
-    test('B3 with no card waiting a bare link is not passed on', () async {
-      final (vm, ai, _) = chatAlone();
-      await vm.send('tell me when bestbuy.ca/site/x drops');
-      expect(ai.calls.single.link, isNull);
-    });
+    test(
+      'B3 with no card waiting a bare link in the request is used',
+      () async {
+        // Owner on #67: a link without https:// or www. is still a link, also
+        // in the first message (the Tier 0 parser adds https://).
+        final (vm, ai, _) = chatAlone();
+        await vm.send('tell me when bestbuy.ca/site/x drops');
+        expect(ai.calls.single.link, 'bestbuy.ca/site/x');
+      },
+    );
 
     test('B4 a refused bare host does not fill the link', () async {
       expect(await afterReply('localhost/x'), isNull);
