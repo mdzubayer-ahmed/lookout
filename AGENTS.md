@@ -99,9 +99,10 @@ run after the limit resets. Owner-only tasks (Firebase console, emulator demo, v
 
 ## Run and test
 - Get packages: `flutter pub get`
-- Run on the Pixel 9a emulator: `flutter run -d emulator-5554` (see `flutter devices`). Main uses in-memory
-  fake data; sign in by creating an account with any email and a password of 6+ characters.
-- Emulator backend (T12a): `firebase emulators:start --only firestore,auth --project demo-lookout`, then `flutter run -d emulator-5554 --dart-define=LOOKOUT_BACKEND=emulator` (debug only; `LOOKOUT_EMULATOR_HOST` defaults to `10.0.2.2`). Default backend is `fake`.
+- Run on the Pixel 9a emulator: `flutter run -d emulator-5554` (see `flutter devices`). The app uses the real
+  Firebase project by default (T12b). Sample data: add `--dart-define=LOOKOUT_BACKEND=fake` and create an account
+  with any email and a password of 6+ characters.
+- Emulator backend (T12a): `firebase emulators:start --only firestore,auth --project demo-lookout`, then `flutter run -d emulator-5554 --dart-define=LOOKOUT_BACKEND=emulator` (debug only; `LOOKOUT_EMULATOR_HOST` defaults to `10.0.2.2`). The app defaults to `firebase`; tests (`AppConfig.fromEnvironment()`) default to `fake`.
 - Quality gate (what CI runs): `bash ops/scripts/gate.sh` (add `--rules` to also run the rules tests)
 - Unit and widget tests: `flutter test`
 - Performance budgets: `flutter test test/perf` (prints `PERF` median lines; part of the normal suite)

@@ -19,7 +19,7 @@ lib/
       auth_repository.dart, watch_repository.dart, check_repository.dart, board_repository.dart,
       settings_repository.dart, ai_repository.dart (CascadeAiRepository), source_repository.dart
       firebase_auth_repository.dart, firestore_watch_repository.dart, firestore_check_repository.dart,
-      firestore_board_repository.dart, firestore_mappers.dart      (T12a; default backend stays fake)
+      firestore_board_repository.dart, firestore_mappers.dart      (T12a; the app default since T12b)
       notice_cleaner.dart                (NoticeCleaner: cancel held and shown notices on sign-out; noticeCleanupProvider watched in app.dart, retry at start in main.dart)
     services/                    thin wrappers, the only place with platform imports
       app_config.dart                                    (LOOKOUT_BACKEND / LOOKOUT_LIVE_SOURCES / LOOKOUT_EMULATOR_HOST)
@@ -86,8 +86,9 @@ check, resumable, SHA-256 pin) -> files in the app support folder. `CascadeAiRep
 `draftWatch` (Tier 1, retry on Tier 2 on arm64) and `refind` (Confirm value again). Release builds refuse
 unpinned model files. Details: `docs/features/T08.md`, `docs/adr/0008-model-lifecycle-and-pins.md`.
 
-**7. Backend switch (T12a).** `AppConfig` (`--dart-define=LOOKOUT_BACKEND=fake|emulator|firebase`, default
-`fake`) is read in `main`. `bootstrapFirebase` starts nothing for `fake`, the demo project on the Firebase
+**7. Backend switch (T12a, T12b).** `AppConfig` (`--dart-define=LOOKOUT_BACKEND=fake|emulator|firebase`) is read
+in `main` and in the background isolate through `AppConfig.forApp()`, which defaults to `firebase` (T12b);
+`AppConfig.fromEnvironment()` defaults to `fake`, so tests never reach Firebase. `bootstrapFirebase` starts nothing for `fake`, the demo project on the Firebase
 emulators for `emulator` (never in release), or the owner's project for `firebase`; on failure the app shows
 a plain error screen. The repository providers pick `Fake*` or `Firestore*` from `AppConfig` only, keyed on
 the uid. Check reads are bounded (60-day window plus two one-document queries; up to 8-check probes when the ends have no value). Writes go through
