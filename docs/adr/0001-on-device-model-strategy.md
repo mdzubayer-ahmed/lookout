@@ -76,3 +76,16 @@ default `fake` backend skips it, so start-up is unaffected there.
   to another product). The model still only picks a numbered candidate; it never writes a number.
 - On pages with only text prices, the model now also picks the first highlight of a new watch, not only
   the re-find after a page change. No model, no answer or a bad answer keeps the first candidate.
+
+## Addendum (owner-approved 2026-12-07, issue #67 c): type derived from kind
+- Measured: in the on-device eval (n=24) FunctionGemma 270M filled `condition_kind` but never `watch_type`,
+  and often picked a wrong kind, so the cascade ended in DraftFailed.
+- Rule 1: when neither Tier 0 nor the model names a type, the type is derived from the kind
+  (`ConditionKind.impliedType`: belowTarget/goodDeal -> price, backInStock -> stock, onSale -> tickets,
+  pageChange -> page). An explicit model type is never replaced, so a model type that does not allow the
+  model's kind is still rejected (`kindNotAllowed`).
+- Rule 2: a Tier 0 keyword cue wins over a conflicting model kind. `IntentParse.kindHint` holds the card's
+  kind, or a cue-only kind when Tier 0 cannot type the card; `screenModelOutput(tier0Kind:)` uses it in
+  place of the model's kind, and drops a model type that cannot hold it.
+- Unchanged: no prompt or tool-schema change, Tier 0 card output is the same, the model never overwrites
+  the user's link or a Tier 0 field, and nothing leaves the device.
