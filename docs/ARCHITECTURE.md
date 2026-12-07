@@ -65,6 +65,10 @@ live sources are off (fake and emulator backends by default); otherwise it retur
 Ticketmaster-then-page chain as the daily check. The `firebase` backend is always live
 ([docs/features/live-sources.md](features/live-sources.md)).
 
+**Ask Lookout follow-up link (#67).** In `ChatViewModel.send`, a card that waits only for its link is filled by
+`LinkRules.findLink(text)` (`lib/domain/link_rules.dart`), which also finds links typed without `https://` or `www.`.
+First messages still use https:// or www. only. Details: [features/chat-bare-links.md](features/chat-bare-links.md).
+
 **3. Daily checks and alerts (core 3).** `BackgroundService` registers one periodic WorkManager task
 (~24 h, network required, battery not low). The top-level dispatcher builds its own `ProviderContainer` (Firebase from T12) and runs
 `WatchCheckRunner` with a time budget: fetch -> extract by locator -> verify -> write check -> evaluate

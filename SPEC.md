@@ -70,7 +70,7 @@ are no other routes.
   (max 300 chars) and Send.
 - A request is drafted by the same on-device cascade as New watch and shown as a watch card in the chat
   (Type, Source, Alert, Checks) with **Next** (-> Confirm value). If only the link is missing, Lookout asks
-  for it and a link in the next message fills the card. A question about "my" watches ("any deals?",
+  for it and a link in the next message fills the card (with or without https:// or www., e.g. costco.ca/product). A question about "my" watches ("any deals?",
   "how much is my Sony?") is answered from saved numbers only.
 - Messages live only in memory on the phone (ADR-0003); nothing in the chat is stored or sent.
 
@@ -87,7 +87,7 @@ are no other routes.
 - Entry points: "+ Ask"; a link shared to Lookout from the Android share sheet (opens with Link filled);
   "+ Add target" on Board details (`?board=<bid>`, types limited to price, tickets, stock).
 - States: card hidden until Create (or Edit) is tapped; working "Reading your request on this phone..."
-  (button disabled); fields the cascade could not fill are blank and marked "Fill this in"; error "Lookout
+  (button disabled); fields the cascade could not fill are blank and marked "Fill this in"; a blank Link also says, under "Fill this in", "Add the link to the page to watch. For events, use the venue, Ticketmaster or city events page." (D56, all watch types); error "Lookout
   could not understand that. Fill in the card yourself."; no model yet: "Using quick rules only. Download
   the model in Settings for better results."
 
