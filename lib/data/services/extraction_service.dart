@@ -232,27 +232,17 @@ class ExtractionService {
       _candidatesFrom(_parse(html), type);
 
   /// Parses [html] once and returns the candidates that are written in the
-  /// visible page text. The text is scanned for prices a single time.
+  /// visible page text, or in the shop's product data (B86). The text is
+  /// scanned for prices a single time. Order: product data shown in the
+  /// text, other text prices, product data the page only draws with
+  /// JavaScript (`inPage` false), then savings and old prices.
   PageAnalysis analyze(String html, WatchType type) {
     final doc = _parse(html);
-    final all = _candidatesFrom(doc, type);
-    if (type == WatchType.page) return PageAnalysis(all);
-    final cents = PriceText.centsIn(_pageText(doc));
-    final kept = <Candidate>[];
-    for (final c in all) {
-      final v = c.value;
-      if (v == null) {
-        kept.add(c);
-      } else if (cents.contains(PriceText.toCents(v))) {
-        kept.add(c);
-      } else if (type == WatchType.stock) {
-        // The stock flag is still real; only the price is not on the page.
-        kept.add(c.withoutValue());
-      }
+    if (type == WatchType.page) {
+      return PageAnalysis(_candidatesFrom(doc, type));
     }
-    return PageAnalysis([
-      for (var i = 0; i < kept.length; i++) kept[i].copyWith(number: i + 1),
-    ]);
+    final cents = PriceText.centsIn(_pageText(doc));
+    return PageAnalysis(_candidatesFrom(doc, type, inText: cents));
   }
 
   /// [analyze], in a background isolate when the page is large. Only the
@@ -355,14 +345,43 @@ class ExtractionService {
     );
   }
 
-  List<Candidate> _candidatesFrom(Document doc, WatchType type) {
+  /// With [inText] (the cents written in the visible text), values are
+  /// checked against it and ordered as [analyze] says; without, every
+  /// candidate is returned, product data first.
+  List<Candidate> _candidatesFrom(
+    Document doc,
+    WatchType type, {
+    Set<int>? inText,
+  }) {
     if (type == WatchType.page) return _pageSections(doc);
-    final found = <Candidate>[
-      ..._jsonLd(doc),
-      ..._microdata(doc),
-      ..._meta(doc),
-      ..._visibleText(doc),
-    ];
+    final structured = [..._jsonLd(doc), ..._microdata(doc), ..._meta(doc)];
+    final (text, promo) = _visibleText(doc);
+    bool shown(Candidate c) =>
+        c.value == null || inText!.contains(PriceText.toCents(c.value!));
+    final List<Candidate> found;
+    if (inText == null) {
+      found = [...structured, ...text, ...promo];
+    } else {
+      Iterable<Candidate> checked(List<Candidate> list) sync* {
+        for (final c in list) {
+          if (shown(c)) {
+            yield c;
+          } else if (type == WatchType.stock) {
+            // The stock flag is still real; only the price is not on the page.
+            yield c.withoutValue();
+          }
+        }
+      }
+
+      found = [
+        ...structured.where(shown),
+        ...checked(text),
+        // Product data the page draws with JavaScript (SourceKind.isStructured).
+        for (final c in structured)
+          if (!shown(c)) c.copyWith(inPage: false),
+        ...checked(promo),
+      ];
+    }
     final seen = <String>{};
     final out = <Candidate>[];
     for (final c in found) {
@@ -550,21 +569,25 @@ class ExtractionService {
   /// and the match's position inside that element's own text. Walks with an
   /// explicit stack, to [_maxDepth] levels; the path stops growing past
   /// [_maxPath] chars (the candidate is then dropped).
-  List<Candidate> _visibleText(Document doc) {
+  (List<Candidate>, List<Candidate>) _visibleText(Document doc) {
     final out = <Candidate>[];
+    // Savings, amounts off and old prices: offered after the real prices.
+    final promo = <Candidate>[];
     final root = doc.documentElement;
-    if (root == null) return out;
+    if (root == null) return (out, promo);
     var scanned = 0;
     // (element, path, depth)
     final stack = <(Element, String, int)>[(root, 'html', 0)];
     while (stack.isNotEmpty &&
-        out.length < _maxTextCandidates &&
+        out.length + promo.length < _maxTextCandidates &&
         scanned < _maxScanned) {
       final (el, path, depth) = stack.removeLast();
       final (text, matches) = _ownMatches(el);
       scanned += text.length;
       for (var i = 0; i < matches.length; i++) {
-        out.add(_textCandidate(text, matches[i], path, i));
+        final m = matches[i];
+        final c = _textCandidate(text, m, path, i);
+        (_isPromoAmount(text, m.start, m.end) ? promo : out).add(c);
       }
       if (depth >= _maxDepth) continue;
       final kids = <(Element, String, int)>[];
@@ -581,7 +604,28 @@ class ExtractionService {
         stack.add(kids[i]);
       }
     }
-    return out;
+    return (out, promo);
+  }
+
+  static final _promoBefore = RegExp(
+    r'(?:\bsave|\bsaving|\bsavings|\boff|\bdiscount|\brebate|\bless|'
+    r'\bwas|\breg\.?|\bregular(?: price)?|\bcompare(?: at)?|\bbefore|'
+    r'\bup to|\bextra)\W*$',
+    caseSensitive: false,
+  );
+  static final _promoAfter = RegExp(
+    r'^\W*(?:off\b|savings?\b|discount\b|rebate\b|less\b)',
+    caseSensitive: false,
+  );
+
+  /// True when the amount at [start]..[end] in [text] reads as a saving or
+  /// an old price ("save $50", "$50 off", "was $599") rather than the price
+  /// itself.
+  static bool _isPromoAmount(String text, int start, int end) {
+    final before = text.substring(start < 24 ? 0 : start - 24, start);
+    final stop = end + 12 > text.length ? text.length : end + 12;
+    return _promoBefore.hasMatch(before) ||
+        _promoAfter.hasMatch(text.substring(end, stop));
   }
 
   /// Follows a saved element chain straight to its element and reads the

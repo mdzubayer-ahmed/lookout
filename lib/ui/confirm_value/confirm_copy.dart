@@ -13,6 +13,7 @@ abstract final class ConfirmCopy {
   static const back = 'Back';
   static const noValues = 'No values found on this page.';
   static const appearsInPage = 'The number appears in the page.';
+  static const inProductData = "The number is in the shop's product data.";
   static const saveWatch = 'Yes, save watch';
   static const useValue = 'Yes, use this value';
   static const addTarget = 'Yes, add target';

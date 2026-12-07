@@ -66,6 +66,7 @@ class PageSourceRepository implements SourceRepository {
       final found = r.found;
       if (found == null) return const ValueLost(SourceFailure.locatorMissed);
       final value = found.value;
+      final structured = found.sourceKind.isStructured;
       if (watch.type == WatchType.stock) {
         // Stock: the flag is the reading. A price is returned only while it
         // is still written in the page.
@@ -74,10 +75,10 @@ class PageSourceRepository implements SourceRepository {
         }
         return ValueRead(
           inStock: found.inStock,
-          value: value != null && r.valueInPage ? value : null,
+          value: value != null && (r.valueInPage || structured) ? value : null,
         );
       }
-      if (value == null || !r.valueInPage) {
+      if (value == null || !(r.valueInPage || structured)) {
         return const ValueLost(SourceFailure.locatorMissed);
       }
       return ValueRead(value: value, inStock: found.inStock);

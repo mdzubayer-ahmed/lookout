@@ -205,10 +205,11 @@ class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
     switch (result) {
       case CandidatesFound(:final candidates):
         // A value not written in the page is never offered, let alone
-        // highlighted (SPEC 2.4).
+        // highlighted (SPEC 2.4), unless it is the shop's own product data
+        // (SourceKind.isStructured).
         final shown = [
           for (final c in candidates)
-            if (c.inPage) c,
+            if (c.inPage || c.sourceKind.isStructured) c,
         ].take(maxShownCandidates).toList();
         final selected = again == null || shown.isEmpty
             ? 0

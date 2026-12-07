@@ -63,17 +63,17 @@ void main() {
     },
   );
 
-  test(
-    'candidates: a JSON-LD price not shown in the page is dropped',
-    () async {
-      const html = '''<script type="application/ld+json">
+  test('candidates: a JSON-LD price not shown in the page ranks after the '
+      'shown price (B86)', () async {
+    const html = '''<script type="application/ld+json">
 {"@type":"Product","offers":{"@type":"Offer","price":"5.00"}}</script>
 <p>Now \$129.99</p>''';
-      final r = await repo({'/p': html})
-          .candidates('https://shop.example/p', WatchType.price);
-      expect((r as CandidatesFound).candidates.map((c) => c.value), [129.99]);
-    },
-  );
+    final r = await repo({'/p': html})
+        .candidates('https://shop.example/p', WatchType.price);
+    final c = (r as CandidatesFound).candidates;
+    expect(c.map((c) => c.value), [129.99, 5.0]);
+    expect(c.last.inPage, isFalse);
+  });
 
   test(
     'candidates: no prices -> noCandidates; fetch errors pass through',
@@ -229,21 +229,24 @@ void main() {
       expect(read.value, isNull);
     });
 
-    test('stock read: a price not in the page is dropped, flag kept', () async {
-      const html =
-          '<script type="application/ld+json">'
-          '{"@type":"Product","offers":{"@type":"Offer","price":"49.00",'
-          '"availability":"https://schema.org/InStock"}}</script><p>Hi</p>';
-      final read = await repoHtml(html).read(
-        watch(
-          WatchType.stock,
-          SourceKind.jsonld,
-          const Locator(path: 'jsonld/0/offers/price'),
-        ),
-      );
-      expect((read as ValueRead).inStock, isTrue);
-      expect(read.value, isNull);
-    });
+    test(
+      'stock read: a product-data price not in the text is kept (B86)',
+      () async {
+        const html =
+            '<script type="application/ld+json">'
+            '{"@type":"Product","offers":{"@type":"Offer","price":"49.00",'
+            '"availability":"https://schema.org/InStock"}}</script><p>Hi</p>';
+        final read = await repoHtml(html).read(
+          watch(
+            WatchType.stock,
+            SourceKind.jsonld,
+            const Locator(path: 'jsonld/0/offers/price'),
+          ),
+        );
+        expect((read as ValueRead).inStock, isTrue);
+        expect(read.value, 49.0);
+      },
+    );
 
     test('price read: the price removed is lost', () async {
       final read = await repoHtml(outOfStock).read(

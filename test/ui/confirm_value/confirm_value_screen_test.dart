@@ -129,17 +129,26 @@ void main() {
     expect(find.widgetWithText(OutlinedButton, 'Pick another value'), findsOne);
   });
 
-  testWidgets('never highlights a candidate that fails the in-page check', (
-    tester,
-  ) async {
-    final first = FakeSourceRepository.sony.first.copyWith(inPage: false);
+  testWidgets('never highlights a text candidate that fails the in-page '
+      'check', (tester) async {
+    final text = FakeSourceRepository.sony[2].copyWith(inPage: false);
     source.pages['https://shop.example/sony'] = [
-      first,
-      ...FakeSourceRepository.sony.skip(2),
+      text,
+      FakeSourceRepository.sony[3],
     ];
     await pump(tester);
-    expect(find.text(r'$129.99'), findsNothing);
-    expect(find.text(r'$139.00'), findsOneWidget);
+    expect(find.text(r'$139.00'), findsNothing);
+    expect(find.text(r'$24.99'), findsOneWidget);
+  });
+
+  testWidgets('a product-data price the page draws with JavaScript is shown '
+      'with its own note (B86)', (tester) async {
+    final first = FakeSourceRepository.sony.first.copyWith(inPage: false);
+    source.pages['https://shop.example/sony'] = [first];
+    await pump(tester);
+    expect(find.text(r'$129.99'), findsOneWidget);
+    expect(find.text(ConfirmCopy.inProductData), findsOneWidget);
+    expect(find.text(ConfirmCopy.appearsInPage), findsNothing);
   });
 
   testWidgets('Pick another value lists options and moves the highlight', (

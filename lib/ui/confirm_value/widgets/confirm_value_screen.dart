@@ -323,7 +323,8 @@ class _Ready extends StatelessWidget {
           style: theme.textTheme.bodyMedium,
         ),
         const SizedBox(height: LookoutSpacing.xs),
-        // Only a number the page really writes (SPEC 2.4).
+        // Only a number the page really writes, in its text or its product
+        // data (SPEC 2.4, SourceKind.isStructured).
         if (c.value != null)
           Row(
             children: [
@@ -333,7 +334,9 @@ class _Ready extends StatelessWidget {
               const SizedBox(width: LookoutSpacing.sm),
               Expanded(
                 child: Text(
-                  ConfirmCopy.appearsInPage,
+                  c.inPage
+                      ? ConfirmCopy.appearsInPage
+                      : ConfirmCopy.inProductData,
                   style: theme.textTheme.bodyMedium?.copyWith(color: p.success),
                 ),
               ),
