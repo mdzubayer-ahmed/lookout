@@ -161,7 +161,7 @@ abstract final class IntentParser {
   );
   static final _comesBack = RegExp(r'comes? back');
   static final _pageCue = RegExp(
-    r'page changes|site changes|content changes|any change|changes\b|updated?\b|'
+    r'page changes|site changes|content changes|any change|changes\b|updat(?:e|es|ed)\b|'
     r'new post|\bposts?\b|(?:is|was|gets|been) posted|posted (?:on|about|when|if)|announce|new article|'
     r'new episode|blog',
   );
