@@ -211,9 +211,11 @@ class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
           for (final c in candidates)
             if (c.inPage || c.sourceKind.isStructured) c,
         ].take(maxShownCandidates).toList();
-        final selected = again == null || shown.isEmpty
+        final selected = shown.isEmpty
             ? 0
-            : await _refind(again, shown);
+            : again != null
+            ? await _refind(again, shown)
+            : await _firstPick(title, type, shown);
         if (!ref.mounted || id != _loadId) return;
         state = shown.isEmpty
             ? state._with(
@@ -246,6 +248,34 @@ class ConfirmValueViewModel extends Notifier<ConfirmValueState> {
 
   /// Again mode (D30, D32): the candidate the on-device model says is the
   /// watched value now. With no model or no answer it is the top one.
+  /// The first highlight of a new watch. The shop's product data is the
+  /// most reliable reading, so it stays first. A page with only text prices
+  /// is the ambiguous case (savings, accessories, other products): there the
+  /// on-device model picks which numbered candidate is the item's price
+  /// (ADR-0001: it can only point at one). No model, no answer or a bad
+  /// answer keeps the first candidate.
+  Future<int> _firstPick(
+    String title,
+    WatchType type,
+    List<Candidate> shown,
+  ) async {
+    if (shown.length < 2 ||
+        type == WatchType.page ||
+        type == WatchType.stock ||
+        shown.first.sourceKind.isStructured ||
+        shown.first.sourceKind == SourceKind.ticketmaster) {
+      return 0;
+    }
+    try {
+      final i = await ref
+          .read(aiRepositoryProvider)
+          .refind(shown, oldTitle: title);
+      return i != null && i >= 0 && i < shown.length ? i : 0;
+    } on Object {
+      return 0;
+    }
+  }
+
   Future<int> _refind(Watch watch, List<Candidate> shown) async {
     try {
       final i = await ref

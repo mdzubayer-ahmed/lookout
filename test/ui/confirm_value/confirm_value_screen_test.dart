@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lookout/data/repositories/ai_providers.dart';
+import 'package:lookout/data/repositories/fake_ai_repository.dart';
 import 'package:lookout/data/repositories/fake_source_repository.dart';
 import 'package:lookout/data/repositories/sample_data.dart';
 import 'package:lookout/data/repositories/source_providers.dart';
@@ -22,6 +24,7 @@ import '../../helpers/watch_fakes.dart';
 void main() {
   late WatchFakes fakes;
   late FakeSourceRepository source;
+  late FakeAiRepository ai;
 
   const draft = WatchDraft(
     title: 'Sony WH-1000XM5',
@@ -37,11 +40,13 @@ void main() {
   setUp(() {
     fakes = WatchFakes();
     source = FakeSourceRepository(latency: const Duration(milliseconds: 50));
+    ai = FakeAiRepository();
   });
 
   List<Override> overrides() => [
     ...fakes.overrides,
     sourceRepositoryProvider.overrideWithValue(source),
+    aiRepositoryProvider.overrideWithValue(ai),
   ];
 
   /// Hosts the screen at /confirm, reached by push from /watches so that
@@ -139,6 +144,40 @@ void main() {
     await pump(tester);
     expect(find.text(r'$139.00'), findsNothing);
     expect(find.text(r'$24.99'), findsOneWidget);
+  });
+
+  testWidgets('text-only page: the on-device model picks the price (B86)', (
+    tester,
+  ) async {
+    source.pages['https://shop.example/sony'] = [
+      FakeSourceRepository.sony[3],
+      FakeSourceRepository.sony[2],
+    ];
+    ai.refindAnswer = 1;
+    await pump(tester);
+    expect(ai.refindCalls, hasLength(1));
+    expect(find.text(r'$139.00'), findsOneWidget);
+    expect(find.text(r'$24.99'), findsNothing);
+  });
+
+  testWidgets('text-only page: a bad model answer keeps the first price', (
+    tester,
+  ) async {
+    source.pages['https://shop.example/sony'] = [
+      FakeSourceRepository.sony[3],
+      FakeSourceRepository.sony[2],
+    ];
+    ai.refindAnswer = 7;
+    await pump(tester);
+    expect(find.text(r'$24.99'), findsOneWidget);
+  });
+
+  testWidgets('product data first: the model is not asked (B86)', (
+    tester,
+  ) async {
+    await pump(tester);
+    expect(ai.refindCalls, isEmpty);
+    expect(find.text(r'$129.99'), findsOneWidget);
   });
 
   testWidgets('a product-data price the page draws with JavaScript is shown '
