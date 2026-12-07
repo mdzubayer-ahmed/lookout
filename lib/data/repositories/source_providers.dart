@@ -2,13 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../services/extraction_service.dart';
 import '../services/page_fetch_service.dart';
-import '../services/ticketmaster_service.dart';
-import 'check_runner_providers.dart' show settingsRepositoryProvider;
+import 'check_runner_providers.dart' show runnerSourceProvider;
 import 'fake_source_repository.dart';
-import 'page_source_repository.dart';
 import 'repository_providers.dart';
 import 'source_repository.dart';
-import 'ticketmaster_source_repository.dart';
 
 /// The safe page downloader (ADR-0006).
 final pageFetchServiceProvider = Provider<PageFetchService>(
@@ -30,12 +27,5 @@ final sourceRepositoryProvider = Provider<SourceRepository>((ref) {
   if (!ref.watch(appConfigProvider).liveSources) {
     return FakeSourceRepository(latency: const Duration(milliseconds: 400));
   }
-  return TicketmasterSourceRepository(
-    inner: PageSourceRepository(
-      ref.watch(pageFetchServiceProvider),
-      ref.watch(extractionServiceProvider),
-    ),
-    settings: ref.watch(settingsRepositoryProvider),
-    service: TicketmasterService(),
-  );
+  return ref.watch(runnerSourceProvider);
 });
