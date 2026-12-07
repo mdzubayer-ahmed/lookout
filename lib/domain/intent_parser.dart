@@ -159,7 +159,7 @@ abstract final class IntentParser {
   static final _pageCue = RegExp(
     r'page changes|site changes|content changes|any change|changes\b|updat(?:e|es|ed)\b|'
     r'new post|\bposts?\b|(?:is|was|gets|been) posted|posted (?:on|about|when|if)|announce|new article|'
-    r'new episode|blog',
+    r'new episode|blog|\bnew\b.{0,30}\b(?:listings?|ads)\b',
   );
   static final _ticketCue = RegExp(
     r'tickets?|concerts?|\bgigs?\b|festivals?|\bevents?\b|\btours?\b',
@@ -255,7 +255,12 @@ abstract final class IntentParser {
 
     final title = listing
         ? _eventsTitle(text)
-        : _slugTitle(link) ?? _requestTitle(text) ?? _hostTitle(host);
+        // A page watch is named after what to look for on the page ("posts
+        // about exam hours"): the change filter uses the name as the goal.
+        : (type == WatchType.page ? _topicTitle(text) : null) ??
+              _slugTitle(link) ??
+              _requestTitle(text) ??
+              _hostTitle(host);
     final card = WatchCard(
       type: type,
       title: title,
@@ -475,6 +480,33 @@ abstract final class IntentParser {
         .join(' ');
     return rest.isEmpty ? 'Events' : _cut('Events: $rest');
   }
+
+  /// "posts about exam hours", "new mac mini listings", "mentions of the
+  /// Hozier concert": the topic a page watch waits for (change filter).
+  static final _topic = RegExp(
+    r"\b(?:about|mentions? of|mentioning|regarding|on the topic of)\s+"
+    r"((?:the\s+)?[\p{L}\p{N}][\p{L}\p{N}'\- ]{1,40}?)"
+    r"(?=\s+(?:on|at|in|from|to|is|are|gets?|appears?|comes?)\b|\s*[.,!?;:]|\s*$)|"
+    r"\bnew\s+([\p{L}\p{N}][\p{L}\p{N}'\- ]{1,30}?)\s+"
+    r"(?:posts?|listings?|ads?|articles?|announcements?)\b",
+    unicode: true,
+  );
+
+  static String? _topicTitle(String text) {
+    final m = _topic.firstMatch(
+      text.replaceAll(LinkRules.textLinks, ' ').replaceAll(_ws, ' ').trim(),
+    );
+    final t = (m?.group(1) ?? m?.group(2))?.trim();
+    if (t == null || t.isEmpty) return null;
+    final words = t.split(' ').where((w) => w.isNotEmpty).take(6).join(' ');
+    if (words.toLowerCase() == 'the' || RegExp(r'@').hasMatch(words)) {
+      return null;
+    }
+    final s = words.characters;
+    return _cut(s.first.toUpperCase() + s.skip(1).toString());
+  }
+
+  static final _ws = RegExp(r'\s+');
 
   /// A short noun phrase from the request, never from a page (D15).
   static String? _requestTitle(String text) {

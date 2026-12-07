@@ -310,6 +310,7 @@ class WatchCheckRunner {
       previous: previous,
       history: [...earlier, check],
       now: now,
+      pageChange: read.pageChange,
     );
     AlertDelivery? delivery;
     if (notice != null && !_late(deadline)) {

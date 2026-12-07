@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- Option (c) (owner go on #67): the on-device model now reads every request and chooses the watch type and alert kind itself; when it names only the kind (as FunctionGemma 270M usually does) the type follows from the kind, and a clear keyword ("in stock", "tickets", a written target price) still wins over a conflicting model answer. The eval prints modelDecided.
+- Change filter (optional feature 1): a page watch now alerts only when new text on the page is about its goal (the watch name, for example "Mac mini" from "new post about mac mini"), not on every change. Only fingerprints of the page blocks are kept on the phone, never the text. Page watches with general names ("Events") alert on any change as before.
+- D56: a link typed without https:// or www. ("kijiji.ca/...", "costco.ca") is recognized in the chat follow-up and in the request, and the missing-link text reads "Add the link to the page to watch. For events, use the venue, Ticketmaster or city events page."
 - The app now has its own icon (the word "lookout" in Poppins SemiBold, white on Lookout blue, with the two o's of "look" drawn as oval eyes) instead of the Flutter logo, also on the Android 12+ splash screen, and the home screen name reads "Lookout".
 - T12b: The app now uses the real Firebase project by default, so the release APK signs in with Firebase Auth and stores watches and boards in Firestore. In-memory sample data needs `--dart-define=LOOKOUT_BACKEND=fake`; `flutter test` still runs on fakes.
 - T14: Hardening part 27: hostile pages with huge attribute lists or floods of stray end tags can no longer exhaust memory or slow the check; normal pages read the same (D21).

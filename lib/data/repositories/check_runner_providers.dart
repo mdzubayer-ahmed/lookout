@@ -7,6 +7,7 @@ import './board_providers.dart';
 import './watch_check_runner.dart';
 import '../services/extraction_service.dart';
 import '../services/page_fetch_service.dart';
+import '../services/page_memory_service.dart';
 import '../services/ticketmaster_service.dart';
 import 'fake_notification_repository.dart';
 import 'fake_settings_repository.dart';
@@ -36,7 +37,11 @@ final runnerSourceProvider = Provider<SourceRepository>((ref) {
   }
   // Ticketmaster first for event links with a saved key (SPEC 4.2, D28).
   return TicketmasterSourceRepository(
-    inner: PageSourceRepository(PageFetchService(), const ExtractionService()),
+    inner: PageSourceRepository(
+      PageFetchService(),
+      const ExtractionService(),
+      memory: const PrefsPageMemoryService(),
+    ),
     settings: ref.watch(settingsRepositoryProvider),
     service: TicketmasterService(),
   );
