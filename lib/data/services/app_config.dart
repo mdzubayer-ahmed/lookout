@@ -29,16 +29,21 @@ class AppConfig {
   static const defaultEmulatorHost = '10.0.2.2';
 
   /// The values this build was compiled with.
-  factory AppConfig.fromEnvironment() => AppConfig(
-    backend: parseBackend(const String.fromEnvironment('LOOKOUT_BACKEND')),
-    liveSources: parseLiveSources(
-      const String.fromEnvironment('LOOKOUT_LIVE_SOURCES'),
-      parseBackend(const String.fromEnvironment('LOOKOUT_BACKEND')),
-    ),
-    emulatorHost: _hostOrDefault(
-      const String.fromEnvironment('LOOKOUT_EMULATOR_HOST'),
-    ),
-  );
+  factory AppConfig.fromEnvironment() {
+    final backend = parseBackend(
+      const String.fromEnvironment('LOOKOUT_BACKEND'),
+    );
+    return AppConfig(
+      backend: backend,
+      liveSources: parseLiveSources(
+        const String.fromEnvironment('LOOKOUT_LIVE_SOURCES'),
+        backend,
+      ),
+      emulatorHost: _hostOrDefault(
+        const String.fromEnvironment('LOOKOUT_EMULATOR_HOST'),
+      ),
+    );
+  }
 
   /// `fake`, `emulator` or `firebase` (any case); everything else is `fake`.
   static Backend parseBackend(String? raw) {
@@ -57,14 +62,7 @@ class AppConfig {
   /// backends `true` turns them on; anything else leaves them off.
   static bool parseLiveSources(String? raw, Backend backend) {
     if (backend == Backend.firebase) return true;
-    switch (raw?.trim().toLowerCase()) {
-      case 'true':
-        return true;
-      case 'false':
-        return false;
-      default:
-        return backend == Backend.firebase;
-    }
+    return raw?.trim().toLowerCase() == 'true';
   }
 
   static String _hostOrDefault(String host) =>
