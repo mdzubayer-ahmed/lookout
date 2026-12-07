@@ -120,3 +120,8 @@ Needs internet on the emulator. The default build uses the live Firebase project
 6. Tap "Yes, save watch". Expected: "Watch saved", then Watches lists the watch with that value.
 7. Tap New watch, type "Tell me when the city events page updates", paste a real https page link and tap "Create watch with on-device AI". Expected: Type reads "Page change", not "Tickets".
 8. Replace the request with "Concert tickets under $80" and tap Create again. Expected: Type reads "Tickets".
+
+## 15. Ask Lookout: link without https:// (#67)
+1. Watches tab, tap "+ Ask". Expected: "Ask Lookout" chat.
+2. Send `tell me when the Sony WH-1000XM5 drops below $300`. Expected: a card and Lookout asks for the link ("Send me the link to the page to watch (costco.ca/product is fine, no https:// needed)...").
+3. Send `bestbuy.ca/site/sony/123`. Expected: the card's Source row reads "bestbuy.ca product page".
