@@ -114,9 +114,9 @@ Emulator backend (needs Node, Java and the Firebase CLI):
 Needs the live Firebase project (owner's rules deployed, T12b) and internet on the emulator.
 1. `flutter run -d emulator-5554 --dart-define=LOOKOUT_BACKEND=firebase`. Expected: Sign in.
 2. Sign in or create an account. Expected: the Watches tab opens.
-3. Tap New watch. Leave the Link field empty and tap Create. Expected: the Link field shows "Add the link of the page to watch. For events, use the venue, Ticketmaster or city events page."
-4. Type "Tell me when the price drops under $50", paste the https link of a real product page that shows a price, tap "Create watch with on-device AI" (or the manual path if the model is not downloaded). Expected: a watch card.
+3. Tap New watch. Type "Tell me when the price drops under $50", leave the Link field empty and tap "Create watch with on-device AI". Expected: the card's Source row reads "Fill this in" with "Add the link of the page to watch. For events, use the venue, Ticketmaster or city events page." under it, and Next is disabled.
+4. Paste the https link of a real product page that shows a price, tap "Create watch with on-device AI" (or the manual path if the model is not downloaded). Expected: a watch card.
 5. Tap Next. Expected: Confirm value highlights the price that is on the real page (not a sample price); "Pick another value" lists other numbers found on that page.
-6. Tap Confirm. Expected: the watch appears in Watches with that value.
-7. New watch, type "Tell me when the city events page updates", paste a real https page link. Expected: the card type is Page, not Tickets.
-8. Same screen, type "Concert tickets under $80". Expected: the card type is Tickets.
+6. Tap "Yes, save watch". Expected: "Watch saved", then Watches lists the watch with that value.
+7. Tap New watch, type "Tell me when the city events page updates", paste a real https page link and tap "Create watch with on-device AI". Expected: Type reads "Page change", not "Tickets".
+8. Replace the request with "Concert tickets under $80" and tap Create again. Expected: Type reads "Tickets".

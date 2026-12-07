@@ -37,8 +37,8 @@ View -> view model -> repository -> service:
   ```
   `AppConfig.fromEnvironment` passes `LOOKOUT_LIVE_SOURCES` and the backend to it. The `firebase` backend is always
   live (`LOOKOUT_LIVE_SOURCES=false` cannot turn it off). The `fake` and `emulator` backends stay on sample data
-  unless built with `--dart-define=LOOKOUT_LIVE_SOURCES=true`. Owner decision D44: live sources on by default for the
-  real backend.
+  unless built with `--dart-define=LOOKOUT_LIVE_SOURCES=true`. Owner decision D44 (live sources on by default once D21
+  is closed); this branch applies it to the `firebase` backend.
 - Events parsing is in `lib/domain/intent_parser.dart` (no model needed). `_pageCue` now counts `updates` as well as
   `update` and `updated`. `_ticketStrong` (tickets, concert, gig, festival, singular `event`, tour) always means
   tickets. The plural `events` (via `_ticketCue`) means tickets only when the text has no money amount and no deal
@@ -53,8 +53,9 @@ Writes: nothing new. A confirmed value is saved on the watch as before. Page tex
 
 ## Limits
 - Real pages go through the safe fetch (ADR-0006): https only, private addresses blocked, 10 s deadline, 2 MB cap,
-  `text/html` only, and the HTML guard node bounds. Owner decision D21 (HTML guard residual findings, STATE.md) had to
-  be closed before this branch merges; see ADR-0006 for the bounds.
+  `text/html` only, and the HTML guard node bounds. Owner decision D21 (HTML guard residual findings, STATE.md) must
+  be closed (attribute and end-tag bounds on feature/html-guard-attr-cap, with security re-review) before this
+  branch merges; see ADR-0006 for the bounds.
 - A page that needs JavaScript or that shows no price in its HTML gives no candidate; the user sees the normal
   "could not find a value" path on Confirm value.
 - Ticketmaster is used only with a key saved in Settings.
