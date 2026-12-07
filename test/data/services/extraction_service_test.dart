@@ -725,7 +725,7 @@ void main() {
       final b = StringBuffer();
       var u = 0;
       for (var r = 0; r < n; r++) {
-        b.write(body.replaceAllMapped(RegExp('U'), (_) => 'u${u++}'));
+        b.write(body.replaceAllMapped(RegExp('U'), (_) => 'content=u${u++}'));
       }
       return b.toString();
     }
@@ -750,11 +750,19 @@ void main() {
         final (depth, nodes) = shapeOf(guarded(html));
         expect(depth, lessThanOrEqualTo(260));
         expect(nodes, lessThan(400000));
+        // The div payload closes its formatting at </div>, so the list never
+        // fills and nothing is neutralised; every other shape must be.
+        if (name != 'div') {
+          expect(count(guarded(html), 'span'), greaterThan(0));
+        }
       });
     });
 
     test('a 2 MB table payload finishes inside the timeout', () async {
-      final html = rounds(2 * 1024 * 1024 ~/ 41 + 1, payloads['table']!);
+      final html = rounds(
+        2 * 1024 * 1024 ~/ rounds(1, payloads['table']!).length + 1,
+        payloads['table']!,
+      );
       expect(html.length, greaterThan(2 * 1024 * 1024 - 1));
       final s = Stopwatch()..start();
       await service.analyzeAsync(
@@ -766,7 +774,7 @@ void main() {
     });
 
     test('the inline 16 KB table payload is bounded', () {
-      final html = rounds(350, payloads['table']!);
+      final html = rounds(250, payloads['table']!);
       expect(html.length, lessThan(ExtractionService.isolateThreshold));
       final s = Stopwatch()..start();
       expect(() => service.analyze(html, WatchType.price), returnsNormally);
@@ -795,7 +803,7 @@ void main() {
       final b = StringBuffer();
       var u = 0;
       for (var r = 0; r < n; r++) {
-        b.write(body.replaceAllMapped(RegExp('U'), (_) => 'u${u++}'));
+        b.write(body.replaceAllMapped(RegExp('U'), (_) => 'content=u${u++}'));
       }
       return b.toString();
     }
@@ -812,6 +820,7 @@ void main() {
         final (depth, nodes) = shapeOf(guarded(html));
         expect(depth, lessThanOrEqualTo(25));
         expect(nodes, lessThan(400000));
+        expect(count(guarded(html), 'span'), greaterThan(0));
       });
     });
 
@@ -887,7 +896,7 @@ void main() {
         '<script><!--<script></script><!--</script><a><p>',
       );
       for (var k = 0; k < 300; k++) {
-        b.write('<b c=$k>');
+        b.write('<b content=$k>');
       }
       b.write('</p>${'<p>x</p>' * 2000}');
       final html = b.toString();
@@ -910,7 +919,7 @@ void main() {
       expect(count(doc, 'span'), 4);
       // Every start tag was rewritten whole: no half-written tag text.
       expect(doc.outerHtml, isNot(contains('<span>b')));
-      expect(doc.outerHtml, isNot(contains("content=16")));
+      expect(doc.outerHtml, isNot(contains('content="16"')));
     });
   });
 
@@ -1041,8 +1050,15 @@ void main() {
     });
 
     test('stray </p> with no open p is counted, normal </p> is not', () {
-      final stray = guarded('</p>' * 100000);
+      final input = '<body>x${'</p>' * 100000}';
+      final stray = guarded(input);
       expect(elements(stray), lessThanOrEqualTo(20000 + 10));
+      // With the cap lifted the same input creates ~100k elements, so the
+      // bound above is not vacuous.
+      expect(
+        elements(guarded(input, maxStartTags: 1000000)),
+        greaterThan(20000),
+      );
       final normal = guarded('<p>a</p>' * 5000);
       expect(normal.querySelectorAll('p').length, 5000);
     });
