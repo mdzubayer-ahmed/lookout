@@ -99,7 +99,7 @@ class _WatchesScreenState extends ConsumerState<WatchesScreen> {
       appBar: AppBar(title: const Text(WatchCopy.watchesTitle)),
       floatingActionButton: FloatingActionButton.extended(
         key: WatchesScreen.askKey,
-        onPressed: () => context.push(Routes.newWatch),
+        onPressed: () => context.push(Routes.chat),
         label: const Text(WatchCopy.ask),
       ),
       body: Center(
