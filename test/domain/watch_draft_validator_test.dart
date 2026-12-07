@@ -194,6 +194,86 @@ void main() {
       expect(r.kept.conditionKind, isNull);
     });
 
+    // Issue #67 (c): FunctionGemma names only the kind, never the type.
+    const implied = {
+      ConditionKind.belowTarget: WatchType.price,
+      ConditionKind.goodDeal: WatchType.price,
+      ConditionKind.backInStock: WatchType.stock,
+      ConditionKind.onSale: WatchType.tickets,
+      ConditionKind.pageChange: WatchType.page,
+    };
+    for (final MapEntry(key: kind, value: type) in implied.entries) {
+      test('a kind alone ($kind) gives its implied type ($type)', () {
+        final r = WatchDraftValidator.screenModelOutput(
+          {'condition_kind': kind.name},
+          base: const WatchCard(),
+          ask: {CardField.type, CardField.conditionKind},
+        );
+        expect(r.errors, isEmpty);
+        expect(r.kept.type, type);
+        expect(r.kept.conditionKind, kind);
+      });
+    }
+
+    test('a model type that allows the kind is kept', () {
+      final r = WatchDraftValidator.screenModelOutput(
+        {'type': 'tickets', 'condition_kind': 'belowTarget'},
+        ask: {CardField.type, CardField.conditionKind},
+      );
+      expect(r.errors, isEmpty);
+      expect(r.kept.type, WatchType.tickets);
+      expect(r.kept.conditionKind, ConditionKind.belowTarget);
+    });
+
+    test('a kind is not used to type a card the base already typed', () {
+      final r = WatchDraftValidator.screenModelOutput(
+        {'condition_kind': 'pageChange'},
+        base: const WatchCard(type: WatchType.stock),
+        ask: {CardField.conditionKind},
+      );
+      expect(r.kept.type, WatchType.stock);
+      expect(r.errors[CardField.conditionKind], CardError.kindNotAllowed);
+      expect(r.kept.conditionKind, isNull);
+    });
+
+    test('a Tier 0 kind wins over the model kind, with no error', () {
+      final r = WatchDraftValidator.screenModelOutput(
+        {'condition_kind': 'pageChange'},
+        ask: {CardField.type, CardField.conditionKind},
+        tier0Kind: ConditionKind.backInStock,
+      );
+      expect(r.errors, isEmpty);
+      expect(r.kept.conditionKind, ConditionKind.backInStock);
+      expect(r.kept.type, WatchType.stock);
+    });
+
+    test('a Tier 0 kind also beats a model type that cannot hold it', () {
+      final r = WatchDraftValidator.screenModelOutput(
+        {'type': 'page', 'condition_kind': 'pageChange'},
+        ask: {CardField.type, CardField.conditionKind},
+        tier0Kind: ConditionKind.onSale,
+      );
+      expect(r.errors, isEmpty);
+      expect(r.kept.conditionKind, ConditionKind.onSale);
+      expect(r.kept.type, WatchType.tickets);
+    });
+
+    test('a Tier 0 kind keeps a model type that allows it', () {
+      final r = WatchDraftValidator.screenModelOutput(
+        {'type': 'tickets'},
+        ask: {CardField.type, CardField.conditionKind},
+        tier0Kind: ConditionKind.goodDeal,
+      );
+      expect(r.kept.type, WatchType.tickets);
+      expect(r.kept.conditionKind, ConditionKind.goodDeal);
+    });
+
+    test('every implied type allows its kind', () {
+      for (final k in ConditionKind.values) {
+        expect(k.impliedType.allowedConditions, contains(k), reason: '$k');
+      }
+    });
+
     test('never overwrites a field the base card already has', () {
       final r = WatchDraftValidator.screenModelOutput({
         'type': 'page',

@@ -43,3 +43,17 @@ extension WatchTypeConditions on WatchType {
   /// Price and ticket watches have a numeric series and a chart.
   bool get hasChart => this == WatchType.price || this == WatchType.tickets;
 }
+
+extension ConditionKindType on ConditionKind {
+  /// The watch type a kind alone points to, used when the model names a kind
+  /// but no type (issue #67, ADR-0001 addendum 2026-12-07). Each implied type
+  /// allows the kind; tickets also allow belowTarget and goodDeal, but a kind
+  /// alone does not say "tickets", so those map to price.
+  WatchType get impliedType => switch (this) {
+    ConditionKind.belowTarget => WatchType.price,
+    ConditionKind.goodDeal => WatchType.price,
+    ConditionKind.backInStock => WatchType.stock,
+    ConditionKind.onSale => WatchType.tickets,
+    ConditionKind.pageChange => WatchType.page,
+  };
+}
