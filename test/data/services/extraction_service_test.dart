@@ -1034,6 +1034,23 @@ void main() {
     });
   });
 
+  group('end tags that create elements are counted (D21)', () {
+    int elements(Document d) => d.querySelectorAll('*').length;
+
+    test('a 2 MiB page of </br> stays near the start-tag cap', () {
+      final html = '</br>' * ((2 * 1024 * 1024) ~/ 5);
+      final doc = guarded(html);
+      expect(elements(doc), lessThanOrEqualTo(20000 + 10));
+    });
+
+    test('stray </p> with no open p is counted, normal </p> is not', () {
+      final stray = guarded('</p>' * 100000);
+      expect(elements(stray), lessThanOrEqualTo(20000 + 10));
+      final normal = guarded('<p>a</p>' * 5000);
+      expect(normal.querySelectorAll('p').length, 5000);
+    });
+  });
+
   group('inline failures and marker text', () {
     test('an inline parser failure becomes the typed analysis failure', () {
       const broken = _ThrowingService();
