@@ -1,3 +1,4 @@
+import 'package:lookout/domain/models/alert_settings.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lookout/data/services/firebase_bootstrap.dart';
@@ -131,7 +132,14 @@ void main() {
           config: const AppConfig(),
           session: (_) async => (auth: auth, firebase: null),
           makeNotifications: (_) async => notes,
-          makeSettings: FakeSettingsRepository.new,
+          // No quiet hours: the default 22:00-08:00 window made this test
+          // fail whenever the suite ran at night (wall clock).
+          makeSettings: () => FakeSettingsRepository(
+            settings: const AlertSettings(
+              quietStartMinute: 0,
+              quietEndMinute: 0,
+            ),
+          ),
         );
         addTearDown(container.dispose);
         const notice = AlertNotice(
