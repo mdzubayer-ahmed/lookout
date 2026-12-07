@@ -44,8 +44,14 @@ new network package. Per request:
   17 x 20,000 = 340,000 nodes. Text, scripts, JSON-LD and microdata after the trip survive; only the formatting
   markup is lost. Well-formed pages close their formatting elements, which removes them from the list, so ordinary
   store grids never reach the cap.
-- End tags can create nodes too (`</br>` makes a `<br>`, `</p>` makes an empty `<p>`), at about one node per 4 to 5 input
-  bytes, which is linear in the input size and added to the 340,000-node bound above.
+- End tags that create elements count toward the 20,000 cap: every `</br>` (becomes a `<br>`) and every `</p>` with no
+  `p` in button scope (becomes an empty `<p>`) is counted like a start tag. A 2 MiB page of `</br>` used to yield about
+  419,000 elements and is now cut at the cap.
+- Attributes are bounded. The parser copies a formatting element's whole attribute map each time it reconstructs it,
+  so thousands of attributes on formatting tags multiply memory use. Every start tag keeps at most 32 attributes (the
+  first in document order), and formatting start tags keep only `itemprop`, `content`, `itemscope`, `itemtype` and
+  `href` (microdata and `<a itemprop="availability" href=...>` are the only formatting-tag attributes the extractor
+  reads). Other attributes on b, i, em, strong, a, font and the rest are dropped.
 - `HtmlNestingGuard.parse` returns the parsed document directly (one pass, used by the extraction service and by every
   test). There is no text-returning variant: source offsets shift when the parser normalises CRLF.
 - Total bound: at most 340,000 nodes plus about 0.4 nodes per input byte of the 2 MB cap (the end-tag-only `</p>x`
