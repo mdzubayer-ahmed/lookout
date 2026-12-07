@@ -140,6 +140,12 @@ abstract final class WatchDraftValidator {
   /// not. The model's `notes` are dropped; a `link` that differs from
   /// [userLink] is an error (SPEC 5 Validator); [base] fields are never
   /// replaced here (the model never overwrites Tier 0).
+  ///
+  /// When neither [base] nor the model names a type (the answer has no
+  /// `type` key at all), the type comes from a valid kind
+  /// ([ConditionKindType.impliedType]): FunctionGemma often names only the
+  /// kind (issue #67, ADR-0001 addendum 2026-12-07). A garbled type string
+  /// stays an error and is retried.
   static ({WatchCard kept, Map<CardField, CardError> errors}) screenModelOutput(
     Map<String, Object?> fromModel, {
     String? userLink,
@@ -156,7 +162,28 @@ abstract final class WatchDraftValidator {
       type = _byName(WatchType.values, rawType);
       if (type == null) errors[CardField.type] = CardError.missing;
     }
+
+    ConditionKind? kind;
+    final rawKind = fromModel['condition_kind'];
+    if (wanted(CardField.conditionKind) && rawKind != null) {
+      kind = _byName(ConditionKind.values, rawKind);
+      if (kind == null) errors[CardField.conditionKind] = CardError.missing;
+    }
+
+    // The model sent no type at all and Tier 0 has none: a valid kind
+    // implies one. An explicit model type is never replaced, so a wrong one
+    // still gives kindNotAllowed below, and a garbled one stays an error.
+    final knownKind = base.conditionKind ?? kind;
+    if (base.type == null && rawType == null && knownKind != null) {
+      type = knownKind.impliedType;
+    }
     final effectiveType = base.type ?? type;
+    if (kind != null &&
+        effectiveType != null &&
+        !effectiveType.allowedConditions.contains(kind)) {
+      errors[CardField.conditionKind] = CardError.kindNotAllowed;
+      kind = null;
+    }
 
     String? title;
     final rawTitle = fromModel['title'];
@@ -168,19 +195,6 @@ abstract final class WatchDraftValidator {
         errors[CardField.title] = CardError.titleLength;
       } else {
         title = t;
-      }
-    }
-
-    ConditionKind? kind;
-    final rawKind = fromModel['condition_kind'];
-    if (wanted(CardField.conditionKind) && rawKind != null) {
-      kind = _byName(ConditionKind.values, rawKind);
-      if (kind == null) {
-        errors[CardField.conditionKind] = CardError.missing;
-      } else if (effectiveType != null &&
-          !effectiveType.allowedConditions.contains(kind)) {
-        errors[CardField.conditionKind] = CardError.kindNotAllowed;
-        kind = null;
       }
     }
 

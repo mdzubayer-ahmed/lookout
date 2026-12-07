@@ -403,6 +403,34 @@ void main() {
       },
     );
 
+    test('a reply with only condition_kind still types the card', () async {
+      // Issue #67 (c): the on-device eval saw FunctionGemma name the kind
+      // and never watch_type.
+      const implied = {
+        'belowTarget': 'price',
+        'goodDeal': 'price',
+        'backInStock': 'stock',
+        'onSale': 'tickets',
+        'pageChange': 'page',
+      };
+      const link = 'https://www.bestbuy.ca/en-ca/product/ps5-slim/17740000';
+      for (final (i, MapEntry(key: kind, value: type))
+          in implied.entries.indexed) {
+        final engine = FakeLlmEngine([
+          EngineText(
+            _renderers[i % _renderers.length]('condition_kind:${_esc(kind)}'),
+          ),
+        ]);
+        final r = await repo(engine)
+            .draftWatch('tell me when it is ready', link: link);
+        expect(r, isA<DraftFilled>(), reason: kind);
+        expect((r as DraftFilled).usedModel, isTrue, reason: kind);
+        expect(r.card.type?.name, type, reason: kind);
+        expect(r.card.conditionKind?.name, kind);
+        expect(r.card.link, link);
+      }
+    });
+
     test('garbage twice leaves the Tier 0 card and no type', () async {
       final engine = FakeLlmEngine([
         const EngineText('I can help you with that!'),
