@@ -20,11 +20,22 @@ abstract final class LinkRules {
         : link;
   }
 
-  static final _trailing = RegExp('[.,;:!?)\\]}"\']+\$');
-  static final _leading = RegExp('^["\'`(\\[]+');
+  static final _trailing = RegExp('[.,;:!?)>\\]}"\']+\$');
+  static final _leading = RegExp('^["\'`(<\\[]+');
   static final _word = RegExp(r'\S+');
   static final _httpStart = RegExp(r'^https?://', caseSensitive: false);
   static final _letters = RegExp(r'^[a-z]{2,}$');
+  static final _schemeInside = RegExp(r'https?://', caseSensitive: false);
+
+  /// Last host labels accepted for a scheme-less word that does not start
+  /// with "www." (so "Thanks.See" or "ok.thanks" are not links). Common
+  /// TLDs for shops, events and news pages; extend when a real page needs it.
+  static const _tlds = {
+    'ca', 'com', 'net', 'org', 'edu', 'gov', 'io', 'co', 'us', 'uk', 'info',
+    'biz', 'shop', 'store', 'app', 'dev', 'me', 'tv', 'ly', 'gg', 'ai', 'xyz',
+    'online', 'site', 'tech', 'news', 'live', 'events', 'tickets', //
+  };
+
   static const _fileExtensions = {
     'txt',
     'pdf',
@@ -44,13 +55,18 @@ abstract final class LinkRules {
 
   /// The first link typed in [text], with or without "https://" or "www."
   /// ("costco.ca/p"). `raw` is the span as typed; `link` has the scheme put
-  /// in front. Words that only look like hosts (prices, "e.g.", file names,
-  /// e-mail addresses, IPs) and hosts [problem] refuses are not links.
+  /// in front. A typed http(s):// link (also glued to a label, as in
+  /// "link:https://x.ca/p") is returned as typed and [problem] judges it
+  /// later. Scheme-less words are links only when they look like a host
+  /// (not prices, "e.g.", file names, e-mail addresses, IPs) with a common
+  /// TLD (or "www."), and [problem] accepts them.
   static ({String raw, String link})? findLink(String text) {
     for (final m in _word.allMatches(text)) {
       var w = m.group(0)!.replaceFirst(_leading, '');
       w = w.replaceFirst(_trailing, '');
       if (w.isEmpty) continue;
+      final inside = w.indexOf(_schemeInside);
+      if (inside > 0) w = w.substring(inside);
       if (_httpStart.hasMatch(w)) return (raw: w, link: w);
       if (w.contains('@') || w.startsWith(r'$')) continue;
       final lower = w.toLowerCase();
@@ -59,6 +75,7 @@ abstract final class LinkRules {
       final host = cut < 0 ? lower : lower.substring(0, cut);
       final last = host.split('.').last;
       if (!_letters.hasMatch(last)) continue;
+      if (!lower.startsWith('www.') && !_tlds.contains(last)) continue;
       if (cut < 0 && _fileExtensions.contains(last)) continue;
       final link = withScheme(w);
       if (problem(link) != null) continue;

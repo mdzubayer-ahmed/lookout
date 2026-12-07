@@ -1,5 +1,3 @@
-import 'package:lookout/ui/new_watch/new_watch_copy.dart';
-
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +11,7 @@ import 'package:lookout/domain/models/enums.dart';
 import 'package:lookout/domain/models/watch_card.dart';
 import 'package:lookout/domain/watch_draft_validator.dart';
 import 'package:lookout/ui/core/pending_draft.dart';
+import 'package:lookout/ui/new_watch/new_watch_copy.dart';
 import 'package:lookout/ui/new_watch/view_models/new_watch_view_model.dart';
 
 const _bestBuy = 'https://www.bestbuy.ca/en-ca/product/sony-wh1000/17110555';

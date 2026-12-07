@@ -202,10 +202,47 @@ void main() {
     test('skips a non-link word before the link', () {
       expect(LinkRules.findLink(r'$5.99 at costco.ca')?.raw, 'costco.ca');
     });
-    test('https with a refused host is still not accepted by problem', () {
+    test('a typed https word is returned and problem() flags a bad host', () {
       final f = LinkRules.findLink('https://localhost/x');
-      expect(f == null || LinkRules.problem(f.link) != null, isTrue);
+      expect(f?.link, 'https://localhost/x');
+      expect(
+        WatchDraftValidator.errorsOf(WatchCard(link: f!.link))[CardField.link],
+        isNotNull,
+      );
     });
+    test('HTTPS://a@b.ca is returned and problem() refuses it', () {
+      final f = LinkRules.findLink('HTTPS://a@b.ca');
+      expect(f?.link, 'HTTPS://a@b.ca');
+      expect(LinkRules.problem(f!.link), isNotNull);
+    });
+    test('a link glued to a label or wrapped in <> is found', () {
+      expect(LinkRules.findLink('link:https://x.ca/p')?.link, 'https://x.ca/p');
+      expect(LinkRules.findLink('link:https://x.ca/p')?.raw, 'https://x.ca/p');
+      expect(LinkRules.findLink('here:https://x.ca/p')?.link, 'https://x.ca/p');
+      expect(LinkRules.findLink('<https://x.ca/p>')?.link, 'https://x.ca/p');
+      expect(LinkRules.findLink('<costco.ca>')?.link, 'https://costco.ca');
+    });
+    test('common TLDs are found', () {
+      expect(LinkRules.findLink('amazon.com/x')?.link, 'https://amazon.com/x');
+      expect(LinkRules.findLink('a.ca b.ca')?.raw, 'a.ca');
+    });
+    for (final t in [
+      'Thanks.See you',
+      'ok.thanks',
+      'node.js',
+      '0x7f.1',
+      '127.1',
+      '[::1]',
+      '[::1]/x',
+      'example.com:8080/x',
+      'metadata.google.internal/x',
+      'foo.localhost',
+      'cost\u200bco.ca',
+    ]) {
+      test('does not find ${t.replaceAll('\u200b', '<ZWSP>')}', () {
+        expect(LinkRules.findLink(t), isNull);
+      });
+    }
     test('unicode host is not found as a bare link', () {
       expect(LinkRules.findLink('bücher.ca'), isNull);
     });

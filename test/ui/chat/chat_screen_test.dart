@@ -66,6 +66,9 @@ void main() {
 
   testWidgets('a request drafts a card and asks for the missing link, and '
       'the link fills it', (tester) async {
+    // Tall enough that the longer ask-for-link text keeps both cards built.
+    tester.view.physicalSize = const Size(1080, 3200);
+    addTearDown(tester.view.resetPhysicalSize);
     final (ai, _) = await openChat(tester);
     await say(tester, r'Tell me when Sony headphones drop below $300');
 
@@ -239,6 +242,16 @@ void main() {
         'notes.txt',
       ]) {
         expect(await afterReply(text), isNull, reason: text);
+      }
+    });
+
+    test('a link glued to a label or in <> fills the link', () async {
+      for (final text in [
+        'link:https://x.ca/p',
+        'here:https://x.ca/p',
+        '<https://x.ca/p>',
+      ]) {
+        expect(await afterReply(text), 'https://x.ca/p', reason: text);
       }
     });
 
