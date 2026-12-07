@@ -1048,6 +1048,18 @@ void main() {
     });
   });
 
+  group('</p> in select phases costs constant time (D21 M1)', () {
+    test('a 2 MiB run of </p> after an open select is not walked', () {
+      final html = '<p>${'<span>' * 250}<select>${'</p>' * ((2 << 20) ~/ 4)}';
+      final s = Stopwatch()..start();
+      final doc = guarded(html);
+      s.stop();
+      expect(doc.querySelectorAll('*').length, lessThan(1000));
+      // Before the fix: 6279 ms here; main ~397 ms.
+      expect(s.elapsedMilliseconds, lessThan(2500));
+    });
+  });
+
   group('inline failures and marker text', () {
     test('an inline parser failure becomes the typed analysis failure', () {
       const broken = _ThrowingService();

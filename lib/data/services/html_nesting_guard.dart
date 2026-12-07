@@ -1,5 +1,6 @@
 import 'package:html/dom.dart';
-import 'package:html/parser.dart' show HtmlParser;
+import 'package:html/parser.dart'
+    show HtmlParser, InSelectInTablePhase, InSelectPhase;
 // The guard must see exactly the parser's token stream, so it drives the
 // parser through a subclass of its own tokenizer (ADR-0006). pubspec pins
 // html to exactly 0.15.7 because these two imports reach into its src/
@@ -119,6 +120,10 @@ class _BoundedTokenizer extends HtmlTokenizer {
     if (token is! EndTagToken) return false;
     if (token.name == 'br') return true;
     if (token.name != 'p') return false;
+    // The parser ignores </p> in select phases, so skip the scope walk there
+    // (it is linear in the open stack and would run once per token).
+    final phase = parser!.phase;
+    if (phase is InSelectPhase || phase is InSelectInTablePhase) return false;
     try {
       return !tree.elementInScope('p', variant: 'button');
     } on StateError {
