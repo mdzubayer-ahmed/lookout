@@ -37,8 +37,9 @@ Nothing is stored or sent. Chat text stays in memory on the phone (ADR-0003); th
 draft.
 
 ## Limits
-- Only for a card waiting for its link. A first message and the New watch request text still need `https://` or
-  `www.`; a bare link in a first message is not passed to the model as the link.
+- Only for a card waiting for its link. A first chat message still needs `https://` or `www.`, and the New watch
+  request text needs `https://` (the New watch Link field accepts `costco.ca`, B82). A bare link in a first message
+  is not passed to the model as the link.
 - A TLD outside the list (for example `ikea.de`) is not found as a bare link. Use `www.ikea.de` or
   `https://ikea.de`.
 - Non-ASCII hosts and hosts with a port are not found as bare links.

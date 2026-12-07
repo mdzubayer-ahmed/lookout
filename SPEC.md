@@ -87,7 +87,7 @@ are no other routes.
 - Entry points: "+ Ask"; a link shared to Lookout from the Android share sheet (opens with Link filled);
   "+ Add target" on Board details (`?board=<bid>`, types limited to price, tickets, stock).
 - States: card hidden until Create (or Edit) is tapped; working "Reading your request on this phone..."
-  (button disabled); fields the cascade could not fill are blank and marked "Fill this in"; a blank Link instead says "Add the link to the page to watch. For events, use the venue, Ticketmaster or city events page." (D56, all watch types); error "Lookout
+  (button disabled); fields the cascade could not fill are blank and marked "Fill this in"; a blank Link also says, under "Fill this in", "Add the link to the page to watch. For events, use the venue, Ticketmaster or city events page." (D56, all watch types); error "Lookout
   could not understand that. Fill in the card yourself."; no model yet: "Using quick rules only. Download
   the model in Settings for better results."
 

@@ -9,7 +9,7 @@ Branch `feature/live-sources-everywhere`. Owner bugs B84 and B85, found on the e
 - **Events requests become the right watch.** "Tell me when the city events page updates" is a page watch. "Concert
   tickets under $80" and "event tickets" stay tickets watches. A request with a price or deal word is not turned into
   a tickets watch by the plural "events" alone.
-- **A blank Link field says what to add.** Instead of "Fill this in", the Link field says: "Add the link to the page
+- **A blank Link field says what to add.** Under "Fill this in", the Link field says: "Add the link to the page
   to watch. For events, use the venue, Ticketmaster or city events page." Lookout watches a page it is given; it does
   not search the web.
 
