@@ -995,10 +995,7 @@ void main() {
       for (final el in doc.querySelectorAll('div')) {
         expect(el.attributes.length, lessThanOrEqualTo(32));
       }
-      expect(
-        doc.querySelectorAll('b').first.attributes['itemprop'],
-        'price',
-      );
+      expect(doc.querySelectorAll('b').first.attributes['itemprop'], 'price');
     });
 
     test('non-formatting tags keep their first 32 attributes in order', () {
