@@ -236,36 +236,14 @@ void main() {
       expect(r.kept.conditionKind, isNull);
     });
 
-    test('a Tier 0 kind wins over the model kind, with no error', () {
+    test('a garbled model type is an error and derives no type', () {
       final r = WatchDraftValidator.screenModelOutput(
-        {'condition_kind': 'pageChange'},
+        {'type': 'bogus', 'condition_kind': 'pageChange'},
         ask: {CardField.type, CardField.conditionKind},
-        tier0Kind: ConditionKind.backInStock,
       );
-      expect(r.errors, isEmpty);
-      expect(r.kept.conditionKind, ConditionKind.backInStock);
-      expect(r.kept.type, WatchType.stock);
-    });
-
-    test('a Tier 0 kind also beats a model type that cannot hold it', () {
-      final r = WatchDraftValidator.screenModelOutput(
-        {'type': 'page', 'condition_kind': 'pageChange'},
-        ask: {CardField.type, CardField.conditionKind},
-        tier0Kind: ConditionKind.onSale,
-      );
-      expect(r.errors, isEmpty);
-      expect(r.kept.conditionKind, ConditionKind.onSale);
-      expect(r.kept.type, WatchType.tickets);
-    });
-
-    test('a Tier 0 kind keeps a model type that allows it', () {
-      final r = WatchDraftValidator.screenModelOutput(
-        {'type': 'tickets'},
-        ask: {CardField.type, CardField.conditionKind},
-        tier0Kind: ConditionKind.goodDeal,
-      );
-      expect(r.kept.type, WatchType.tickets);
-      expect(r.kept.conditionKind, ConditionKind.goodDeal);
+      expect(r.kept.type, isNull);
+      expect(r.errors[CardField.type], CardError.missing);
+      expect(r.kept.conditionKind, ConditionKind.pageChange);
     });
 
     test('every implied type allows its kind', () {

@@ -48,15 +48,6 @@ void main() {
       );
       expect(r.kept.type, isNull);
     });
-    test('hint ignored when kind not asked', () {
-      final r = WatchDraftValidator.screenModelOutput(
-        {},
-        ask: {CardField.title},
-        tier0Kind: ConditionKind.onSale,
-      );
-      expect(r.kept.type, isNull);
-      expect(r.kept.conditionKind, isNull);
-    });
   });
 
   group('cascade', () {

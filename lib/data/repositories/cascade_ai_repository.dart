@@ -2,7 +2,6 @@ import 'dart:async';
 
 import '../../domain/intent_parser.dart';
 import '../../domain/models/candidate.dart';
-import '../../domain/models/enums.dart';
 import '../../domain/models/model_status.dart';
 import '../../domain/models/watch_card.dart';
 import '../../domain/watch_draft_validator.dart';
@@ -125,7 +124,6 @@ class CascadeAiRepository implements AiRepository {
         parse.card,
         ask,
         parse.currencyNamed,
-        parse.kindHint,
       ).timeout(
         fillBudget,
         // Out of time: the Tier 0 card; with no type it is the error text.
@@ -143,7 +141,6 @@ class CascadeAiRepository implements AiRepository {
     WatchCard base,
     Set<CardField> ask,
     bool currencyNamed,
-    ConditionKind? kindHint,
   ) async {
     var card = base;
     var remaining = ask;
@@ -177,9 +174,6 @@ class CascadeAiRepository implements AiRepository {
         base: card,
         ask: remaining,
         currencyNamed: currencyNamed,
-        // A Tier 0 cue beats a different model kind; with no type from
-        // anyone, the type comes from the kind (issue #67, ADR-0001).
-        tier0Kind: kindHint,
       );
       // A retry is screened against what attempt 1 kept and asks only for
       // the fields that are still blank.

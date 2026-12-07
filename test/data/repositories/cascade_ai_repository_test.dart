@@ -200,19 +200,20 @@ void main() {
       }
     });
 
-    test('a Tier 0 kind hint wins over a different model kind', () async {
-      // Tier 0 reads "released" as an on-sale cue but names no type.
-      const request = 'tell me when the new album is released';
+    test('a consistent model type and kind are kept as given', () async {
+      // Tier 0 cannot type "released"; the model's own type is used.
       final llm = FakeLlmService(
         answers: [
-          {'condition_kind': 'pageChange'},
+          {'type': 'stock', 'condition_kind': 'backInStock'},
         ],
       );
-      final result = await CascadeAiRepository(llm)
-          .draftWatch(request, link: _link);
+      final result = await CascadeAiRepository(llm).draftWatch(
+        'tell me when the new zelda game is released',
+        link: 'https://www.bestbuy.ca/en-ca/product/zelda-game/17740001',
+      );
       expect(result, isA<DraftFilled>());
-      expect(result.card.conditionKind, ConditionKind.onSale);
-      expect(result.card.type, WatchType.tickets);
+      expect(result.card.type, WatchType.stock);
+      expect(result.card.conditionKind, ConditionKind.backInStock);
     });
   });
 
