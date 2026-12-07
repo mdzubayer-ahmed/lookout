@@ -229,11 +229,6 @@ abstract final class IntentParser {
       type = WatchType.tickets;
     } else if (money != null || _priceCue.hasMatch(t)) {
       type = WatchType.price;
-    } else if (_productPage(link)) {
-      // Just a product name and a shop's product link ("Pixel 11",
-      // store.google.com/ca/product/pixel_11): watch its price (owner bug
-      // 2026-12-07; the card had no type with quick rules only).
-      type = WatchType.price;
     }
 
     // Target and currency (only price and tickets have one).
@@ -305,11 +300,25 @@ abstract final class IntentParser {
   }
 
   /// A shop's product page: /product/, /products/, /dp/ (Amazon), /ip/
-  /// (Walmart), /p/ or /site/.../<sku>.p (Best Buy US), or a numeric
+  /// (Walmart), /p/ or /site/.../SKU.p (Best Buy US), or a numeric
   /// product .aspx page (Best Buy Canada).
   static final _productPath = RegExp(
     r'/(?:products?|dp|gp/product|ip|p)/|/\d{5,}\.(?:aspx|p)\b|\.p\?skuId=',
   );
+
+  /// The last resort when nothing typed the card: a shop product link
+  /// ("Pixel 11" + store.google.com/ca/product/pixel_11) makes a price
+  /// watch with a good-deal alert. Used when no model is ready or it ran out
+  /// of time (owner bug 2026-12-07); the model is asked first, so the eval
+  /// requests still measure it.
+  static WatchCard productFallback(WatchCard card) =>
+      card.type == null && _productPage(card.link)
+      ? card.copyWith(
+          type: () => WatchType.price,
+          conditionKind: () => ConditionKind.goodDeal,
+          threshold: () => null,
+        )
+      : card;
 
   static bool _productPage(String? link) {
     final uri = link == null ? null : Uri.tryParse(link);

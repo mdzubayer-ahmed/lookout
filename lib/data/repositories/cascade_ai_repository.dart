@@ -122,7 +122,10 @@ class CascadeAiRepository implements AiRepository {
     try {
       final ready = (await modelStatus()).isReady;
       if (!ready) {
-        return DraftFilled(parse.card, quickRulesOnly: true);
+        return DraftFilled(
+          IntentParser.productFallback(parse.card),
+          quickRulesOnly: true,
+        );
       }
       // The model always classifies; it also fills what Tier 0 left blank.
       final ask = {...parse.unresolved.intersection(_askable), ..._classify};
@@ -135,9 +138,10 @@ class CascadeAiRepository implements AiRepository {
       ).timeout(
         fillBudget,
         // Out of time: the Tier 0 card; with no type it is the error text.
-        onTimeout: () => parse.card.type == null
-            ? DraftFailed(parse.card)
-            : DraftFilled(parse.card),
+        onTimeout: () {
+          final card = IntentParser.productFallback(parse.card);
+          return card.type == null ? DraftFailed(card) : DraftFilled(card);
+        },
       );
     } on Object {
       return DraftFailed(parse.card);
