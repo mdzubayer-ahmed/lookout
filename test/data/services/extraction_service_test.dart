@@ -575,7 +575,7 @@ void main() {
       for (var r = 0; r < rounds; r++) {
         b.write('<p>');
         for (var k = 0; k < 240; k++) {
-          b.write('<b u${u++}>');
+          b.write('<b content=${u++}>');
         }
         b.write('</p>');
       }
@@ -660,7 +660,7 @@ void main() {
       for (var r = 0; r < rounds; r++) {
         b.write('<p>');
         for (var k = 0; k < w; k++) {
-          b.write('<b u${u++}>');
+          b.write('<b content=${u++}>');
         }
         b.write('</p>$open${'</b>' * w}');
         b.write(open == '<table><td>' ? '</table>' : '');
@@ -689,7 +689,7 @@ void main() {
     }
 
     test('the inline 16 KB version is bounded', () {
-      final html = markerPayload(280, 2);
+      final html = markerPayload(250, 2);
       expect(html.length, lessThan(ExtractionService.isolateThreshold));
       final s = Stopwatch()..start();
       expect(() => service.analyze(html, WatchType.price), returnsNormally);
@@ -725,7 +725,7 @@ void main() {
       final b = StringBuffer();
       var u = 0;
       for (var r = 0; r < n; r++) {
-        b.write(body.replaceAllMapped(RegExp('U'), (_) => 'u${u++}'));
+        b.write(body.replaceAllMapped(RegExp('U'), (_) => 'content=u${u++}'));
       }
       return b.toString();
     }
@@ -750,11 +750,19 @@ void main() {
         final (depth, nodes) = shapeOf(guarded(html));
         expect(depth, lessThanOrEqualTo(260));
         expect(nodes, lessThan(400000));
+        // The div payload closes its formatting at </div>, so the list never
+        // fills and nothing is neutralised; every other shape must be.
+        if (name != 'div') {
+          expect(count(guarded(html), 'span'), greaterThan(0));
+        }
       });
     });
 
     test('a 2 MB table payload finishes inside the timeout', () async {
-      final html = rounds(2 * 1024 * 1024 ~/ 41 + 1, payloads['table']!);
+      final html = rounds(
+        2 * 1024 * 1024 ~/ rounds(1, payloads['table']!).length + 1,
+        payloads['table']!,
+      );
       expect(html.length, greaterThan(2 * 1024 * 1024 - 1));
       final s = Stopwatch()..start();
       await service.analyzeAsync(
@@ -766,7 +774,7 @@ void main() {
     });
 
     test('the inline 16 KB table payload is bounded', () {
-      final html = rounds(350, payloads['table']!);
+      final html = rounds(250, payloads['table']!);
       expect(html.length, lessThan(ExtractionService.isolateThreshold));
       final s = Stopwatch()..start();
       expect(() => service.analyze(html, WatchType.price), returnsNormally);
@@ -795,7 +803,7 @@ void main() {
       final b = StringBuffer();
       var u = 0;
       for (var r = 0; r < n; r++) {
-        b.write(body.replaceAllMapped(RegExp('U'), (_) => 'u${u++}'));
+        b.write(body.replaceAllMapped(RegExp('U'), (_) => 'content=u${u++}'));
       }
       return b.toString();
     }
@@ -812,6 +820,7 @@ void main() {
         final (depth, nodes) = shapeOf(guarded(html));
         expect(depth, lessThanOrEqualTo(25));
         expect(nodes, lessThan(400000));
+        expect(count(guarded(html), 'span'), greaterThan(0));
       });
     });
 
@@ -825,15 +834,15 @@ void main() {
     test('distinct formatting closed at once is never neutralised', () {
       // The parser drops each element from its list at its end tag, so the
       // list never fills, however many distinct signatures the page has.
-      final html = rounds(200, '<b data-x=U>x</b>');
+      final html = rounds(200, '<b content=U>x</b>');
       expectKept(html);
       expect(count(guarded(html), 'span'), 0);
     });
 
     test('legitimate repeated signatures stay under the backstop', () {
       final prices =
-          '<p>${'<strong class="price">9</strong> ' * 30}</p>'
-          '${[for (var i = 0; i < 10; i++) '<i class="icon-$i"></i>'].join()}';
+          '<p>${'<strong itemprop="price">9</strong> ' * 30}</p>'
+          '${[for (var i = 0; i < 10; i++) '<i content="$i"></i>'].join()}';
       expectKept(prices);
       final links = '<a href=x>a</a>' * 3000;
       expectKept(links);
@@ -887,7 +896,7 @@ void main() {
         '<script><!--<script></script><!--</script><a><p>',
       );
       for (var k = 0; k < 300; k++) {
-        b.write('<b c=$k>');
+        b.write('<b content=$k>');
       }
       b.write('</p>${'<p>x</p>' * 2000}');
       final html = b.toString();
@@ -901,7 +910,7 @@ void main() {
 
     test('CRLF and emoji before neutralised tags parse cleanly', () {
       final html =
-          '<p>😀${'\r\n' * 3}${[for (var k = 0; k < 20; k++) '<b u=$k>'].join()}'
+          '<p>😀${'\r\n' * 3}${[for (var k = 0; k < 20; k++) '<b content=$k>'].join()}'
           'x${'</b>' * 20}';
       final doc = HtmlNestingGuard.parse(html);
       expect(doc.body!.text, contains('x'));
@@ -910,7 +919,7 @@ void main() {
       expect(count(doc, 'span'), 4);
       // Every start tag was rewritten whole: no half-written tag text.
       expect(doc.outerHtml, isNot(contains('<span>b')));
-      expect(doc.outerHtml, isNot(contains('u=16')));
+      expect(doc.outerHtml, isNot(contains('content="16"')));
     });
   });
 
@@ -919,9 +928,9 @@ void main() {
       final b = StringBuffer('<html><body><ul>');
       for (var k = 0; k < n; k++) {
         b.write(
-          '<li class="card"><i class="icon icon-star-$k"></i>'
-          '<strong class="title">Item $k</strong>'
-          '<s data-sku="$k">20.99</s> <b class="price" data-sku="$k">10.99</b>'
+          '<li class="card"><i content="$k"></i>'
+          '<strong itemprop="name">Item $k</strong>'
+          '<s content="$k">20.99</s> <b itemprop="price" content="$k">10.99</b>'
           '</li>',
         );
       }
@@ -959,7 +968,7 @@ void main() {
 
     test('formatting tags past the cap become spans, text survives', () {
       final html =
-          '${[for (var k = 0; k < 40; k++) '<b u=$k>'].join()}hello '
+          '${[for (var k = 0; k < 40; k++) '<b content=$k>'].join()}hello '
           '<i>world</i> \$5.00${'</b>' * 40}';
       final doc = HtmlNestingGuard.parse(html);
       expect(count(doc, 'span'), greaterThan(0));
@@ -967,6 +976,112 @@ void main() {
       expect(doc.body!.text, contains('world'));
       expect(doc.body!.text, contains('\$5.00'));
       expect(count(doc, 'b'), 16);
+    });
+  });
+
+  group('attribute bounds (D21)', () {
+    String attrs(int n, [String prefix = 'x']) =>
+        [for (var k = 0; k < n; k++) '$prefix$k=v$k'].join(' ');
+
+    test('hostile attribute floods are bounded and parse completes', () {
+      final b = StringBuffer('<html><body>');
+      // 15 formatting tags (under the cap of 16) with 2,000 attributes each,
+      // then paragraphs that force reconstruction of those elements.
+      for (var k = 0; k < 15; k++) {
+        b.write('<b ${attrs(2000)} itemprop=price content=9.99>');
+      }
+      for (var k = 0; k < 1500; k++) {
+        b.write('<div ${attrs(100, 'd')}>t$k</div></p><p>');
+      }
+      b.write('</body></html>');
+      final html = b.toString();
+      expect(html.length, lessThan(2 * 1024 * 1024));
+      final doc = guarded(html);
+      for (final el in doc.querySelectorAll('b')) {
+        expect(el.attributes.length, lessThanOrEqualTo(5));
+        expect(el.attributes.keys, isNot(contains('x0')));
+      }
+      for (final el in doc.querySelectorAll('div')) {
+        expect(el.attributes.length, lessThanOrEqualTo(32));
+      }
+      expect(doc.querySelectorAll('b').first.attributes['itemprop'], 'price');
+    });
+
+    test('non-formatting tags keep their first 32 attributes in order', () {
+      final doc = guarded('<div ${attrs(100)}>x</div>');
+      final keys = doc.querySelector('div')!.attributes.keys.toList();
+      expect(keys.length, 32);
+      expect(keys.first, 'x0');
+      expect(keys.last, 'x31');
+    });
+
+    test('itemprop/content price extraction still works', () {
+      const html =
+          '<html><body><div itemscope itemtype="http://schema.org/Offer">'
+          '<meta itemprop="price" content="42.50">'
+          '<b itemprop="price" content="42.50" class="p" style="x">'
+          '\$42.50</b></div></body></html>';
+      final doc = guarded(html);
+      expect(doc.querySelector('b')!.attributes['content'], '42.50');
+      expect(doc.querySelector('b')!.attributes.containsKey('class'), isFalse);
+      final c = service.extract(html, WatchType.price);
+      expect(c.any((x) => x.value == 42.5), isTrue);
+    });
+
+    test('formatting tags keep value, color, face and size', () {
+      final doc = guarded(
+        '<font color=red face=x size=3 value=7 id=z>t</font>',
+      );
+      final a = doc.querySelector('font')!.attributes;
+      expect(a.keys, containsAll(['color', 'face', 'size', 'value']));
+      expect(a.containsKey('id'), isFalse);
+    });
+
+    test('a link used as an availability marker keeps its href', () {
+      final doc = guarded(
+        '<a itemprop="availability" href="http://schema.org/InStock" '
+        'class="z">In stock</a>',
+      );
+      expect(
+        doc.querySelector('a')!.attributes['href'],
+        'http://schema.org/InStock',
+      );
+    });
+  });
+
+  group('end tags that create elements are counted (D21)', () {
+    int elements(Document d) => d.querySelectorAll('*').length;
+
+    test('a 2 MiB page of </br> stays near the start-tag cap', () {
+      final html = '</br>' * ((2 * 1024 * 1024) ~/ 5);
+      final doc = guarded(html);
+      expect(elements(doc), lessThanOrEqualTo(20000 + 10));
+    });
+
+    test('stray </p> with no open p is counted, normal </p> is not', () {
+      final input = '<body>x${'</p>' * 100000}';
+      final stray = guarded(input);
+      expect(elements(stray), lessThanOrEqualTo(20000 + 10));
+      // With the cap lifted the same input creates ~100k elements, so the
+      // bound above is not vacuous.
+      expect(
+        elements(guarded(input, maxStartTags: 1000000)),
+        greaterThan(20000),
+      );
+      final normal = guarded('<p>a</p>' * 5000);
+      expect(normal.querySelectorAll('p').length, 5000);
+    });
+  });
+
+  group('</p> in select phases costs constant time (D21 M1)', () {
+    test('a 2 MiB run of </p> after an open select is not walked', () {
+      final html = '<p>${'<span>' * 250}<select>${'</p>' * ((2 << 20) ~/ 4)}';
+      final s = Stopwatch()..start();
+      final doc = guarded(html);
+      s.stop();
+      expect(doc.querySelectorAll('*').length, lessThan(1000));
+      // Before the fix: 6279 ms here; main ~397 ms.
+      expect(s.elapsedMilliseconds, lessThan(2500));
     });
   });
 
@@ -991,7 +1106,7 @@ void main() {
     for (final marker in ['<td>', '<object>']) {
       test('16 nested $marker markers keep the text after them', () {
         final html =
-            '<table>${'<tr>$marker<b u=1>' * 16}</b>'
+            '<table>${'<tr>$marker<b content=1>' * 16}</b>'
             '</table><p>Now \$5.00</p>';
         final doc = HtmlNestingGuard.parse(html);
         expect(doc.body!.text, contains('Now \$5.00'));
