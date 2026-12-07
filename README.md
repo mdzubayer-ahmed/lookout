@@ -10,11 +10,12 @@ condition is met or the price is a real deal, with the reason. COMP 4768 (Fall 2
 - Rules for coding agents: [AGENTS.md](AGENTS.md)
 
 ## Features
-By default the app runs on in-memory sample data: accounts, watches, checks and boards reset when the app closes
-(watches also reset on sign out). A build switch (`LOOKOUT_BACKEND`, see Run) stores them in Firebase Auth and
-Firestore instead; the Firebase emulators work today, and the live project is not the default yet (T12b, after the
-owner deploys the rules). Settings, the Ticketmaster key and the downloaded model stay on the phone.
-- Sign in, create an account, reset a password (sample accounts on the phone by default; Firebase Auth with the emulator or firebase backend). Create an account with any email and a password of 6+ characters.
+The app runs on the real Firebase project (`your-firebase-project`) by default (T12b): accounts use Firebase Auth and
+watches, checks and boards are stored in Cloud Firestore behind the committed security rules. Test accounts for
+grading are given in the Brightspace submission (never in this repository). A build switch (`LOOKOUT_BACKEND`, see
+Run) gives in-memory sample data (`fake`) or the local Firebase emulators instead. Settings, the Ticketmaster key
+and the downloaded model stay on the phone.
+- Sign in, create an account, reset a password (Firebase Auth; sample accounts on the phone with the `fake` backend). Create an account with an email and a password of 6+ characters.
 - Watches list with All / Deals / Needs attention filters and a status line per watch.
 - Watch details: value, status, 60-day chart with median and target lines, the "Why" reason, Check now, Edit, Pause or Resume, Delete.
 - Deal score computed from the check history (good deal, percent below the median), never stored.
@@ -38,12 +39,12 @@ flutter pub get
 flutter run -d emulator-5554     # see `flutter devices` for your device id
 ```
 Backends, chosen with `--dart-define=LOOKOUT_BACKEND=<value>`:
-- `fake` (default): in-memory sample data, no network.
+- `firebase` (default): the real project `your-firebase-project`. The release APK uses it.
+- `fake`: in-memory sample data (the wireframe watches and board), no Firebase. `--dart-define=LOOKOUT_BACKEND=fake`.
 - `emulator`: the local Firebase emulators. Start them first with
   `firebase emulators:start --only firestore,auth --project demo-lookout`, then
   `flutter run -d emulator-5554 --dart-define=LOOKOUT_BACKEND=emulator` (debug builds only; host
   `--dart-define=LOOKOUT_EMULATOR_HOST=...`, default `10.0.2.2`).
-- `firebase`: the real project (not enabled by default; see the T12a feature doc).
 
 `--dart-define=LOOKOUT_LIVE_SOURCES=true` lets Confirm value and the daily check read real pages on the fake or emulator backend; the `firebase` backend always reads real pages.
 

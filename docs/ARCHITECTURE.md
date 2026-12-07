@@ -86,8 +86,9 @@ check, resumable, SHA-256 pin) -> files in the app support folder. `CascadeAiRep
 `draftWatch` (Tier 1, retry on Tier 2 on arm64) and `refind` (Confirm value again). Release builds refuse
 unpinned model files. Details: `docs/features/T08.md`, `docs/adr/0008-model-lifecycle-and-pins.md`.
 
-**7. Backend switch (T12a).** `AppConfig` (`--dart-define=LOOKOUT_BACKEND=fake|emulator|firebase`, default
-`fake`) is read in `main`. `bootstrapFirebase` starts nothing for `fake`, the demo project on the Firebase
+**7. Backend switch (T12a, T12b).** `AppConfig` (`--dart-define=LOOKOUT_BACKEND=fake|emulator|firebase`) is read
+in `main` and in the background isolate through `AppConfig.forApp()`, which defaults to `firebase` (T12b);
+`AppConfig.fromEnvironment()` defaults to `fake`, so tests never reach Firebase. `bootstrapFirebase` starts nothing for `fake`, the demo project on the Firebase
 emulators for `emulator` (never in release), or the owner's project for `firebase`; on failure the app shows
 a plain error screen. The repository providers pick `Fake*` or `Firestore*` from `AppConfig` only, keyed on
 the uid. Check reads are bounded (60-day window plus two one-document queries; up to 8-check probes when the ends have no value). Writes go through

@@ -1,9 +1,9 @@
 # Demo steps
 
-Device: Pixel 9a emulator `emulator-5554`. Steps only. The default build uses in-memory sample data, so the data is the same on every start. Section 12 uses the Firebase emulator backend instead. For the default Settings values (10.1) and the permission dialog (5.3), start from a fresh install: `adb shell pm clear ca.mun.mzahmed.lookout`. Items marked **[owner setup]** need something only the owner can do.
+Device: Pixel 9a emulator `emulator-5554`. Steps only. Sections 0-13 use in-memory sample data (`--dart-define=LOOKOUT_BACKEND=fake`), so the data is the same on every start. The default build uses the real Firebase project (T12b, section 14). Section 12 uses the Firebase emulator backend. For the default Settings values (10.1) and the permission dialog (5.3), start from a fresh install: `adb shell pm clear ca.mun.mzahmed.lookout`. Items marked **[owner setup]** need something only the owner can do.
 
 ## 0. Start
-1. `flutter pub get`, then `flutter run -d emulator-5554`. Expected: the Sign in screen.
+1. `flutter pub get`, then `flutter run -d emulator-5554 --dart-define=LOOKOUT_BACKEND=fake`. Expected: the Sign in screen.
 
 ## 1. Sign in (T03)
 1. Tap "Sign in" with both fields empty. Expected: "Enter your email" and "Password must be at least 6 characters".
@@ -111,8 +111,8 @@ Emulator backend (needs Node, Java and the Firebase CLI):
 5. Control: repeat steps 1-2 without signing out. Expected: the Sony notification appears at the quiet-hours end.
 
 ## 14. Live page on Confirm value (B84, B85)
-Needs the live Firebase project (owner's rules deployed, T12b) and internet on the emulator.
-1. `flutter run -d emulator-5554 --dart-define=LOOKOUT_BACKEND=firebase`. Expected: Sign in.
+Needs internet on the emulator. The default build uses the live Firebase project (T12b).
+1. `flutter run -d emulator-5554` (or install the release APK). Expected: Sign in.
 2. Sign in or create an account. Expected: the Watches tab opens.
 3. Tap New watch. Type "Tell me when the price drops under $50", leave the Link field empty and tap "Create watch with on-device AI". Expected: the card's Source row reads "Fill this in" with "Add the link of the page to watch. For events, use the venue, Ticketmaster or city events page." under it, and Next is disabled.
 4. Paste the https link of a real product page that shows a price, tap "Create watch with on-device AI" (or the manual path if the model is not downloaded). Expected: a watch card.
