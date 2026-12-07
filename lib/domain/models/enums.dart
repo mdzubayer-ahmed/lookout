@@ -5,7 +5,21 @@ enum WatchType { price, tickets, stock, page }
 enum ConditionKind { belowTarget, goodDeal, backInStock, onSale, pageChange }
 
 /// Where the value was found (PLAN section 2).
-enum SourceKind { ticketmaster, jsonld, microdata, locator }
+enum SourceKind {
+  ticketmaster,
+  jsonld,
+  microdata,
+  locator;
+
+  /// The shop's own machine-readable product data (JSON-LD, microdata or
+  /// meta tags). Code reads these values straight from the page html, so a
+  /// value from here is real even when the page only draws it with
+  /// JavaScript and the number is not in the visible text (owner decision
+  /// 2026-12-07, ADR-0001 amendment). The model still only picks among
+  /// numbered candidates; it never writes a number.
+  bool get isStructured =>
+      this == SourceKind.jsonld || this == SourceKind.microdata;
+}
 
 /// Lifecycle of a watch. Paused watches are not checked.
 enum WatchStatus { active, paused, needsAttention }

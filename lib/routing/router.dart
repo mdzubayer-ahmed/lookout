@@ -6,6 +6,7 @@ import '../data/repositories/check_runner_providers.dart';
 import '../data/repositories/repository_providers.dart';
 import '../ui/board_details/widgets/board_details_screen.dart';
 import '../ui/boards/widgets/boards_screen.dart';
+import '../ui/chat/widgets/chat_screen.dart';
 import '../ui/confirm_value/widgets/confirm_value_screen.dart';
 import '../ui/core/widgets/app_shell.dart';
 import '../ui/new_watch/widgets/new_watch_screen.dart';
@@ -70,7 +71,12 @@ GoRouter createRouter({
                 path: Routes.watches,
                 builder: (context, state) => const WatchesScreen(),
                 routes: [
-                  // Declared before ':id' so "new" is never read as an id.
+                  // Declared before ':id' so "ask" and "new" are never ids.
+                  GoRoute(
+                    path: 'ask',
+                    parentNavigatorKey: rootKey,
+                    builder: (context, state) => const ChatScreen(),
+                  ),
                   GoRoute(
                     path: 'new',
                     parentNavigatorKey: rootKey,

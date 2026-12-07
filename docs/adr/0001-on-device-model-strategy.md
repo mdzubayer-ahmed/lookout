@@ -68,3 +68,11 @@ ADR-0008 (T08). The ADR-0001 tool drops `notes` (ADR-0003: no free text) and has
 ## Note (T12a)
 On the `emulator` and `firebase` backends `bootstrapFirebase` runs before `runApp`, ahead of the first frame. The
 default `fake` backend skips it, so start-up is unaffected there.
+
+## Amendment (owner decision 2026-12-07)
+- The shop's own product data (JSON-LD, microdata) counts as "in the page" even when the price is drawn
+  with JavaScript and is not in the visible text. Such a candidate is labelled so on Confirm value, and the
+  daily read accepts it only while the page has one distinct product price (so an index path cannot drift
+  to another product). The model still only picks a numbered candidate; it never writes a number.
+- On pages with only text prices, the model now also picks the first highlight of a new watch, not only
+  the re-find after a page change. No model, no answer or a bad answer keeps the first candidate.

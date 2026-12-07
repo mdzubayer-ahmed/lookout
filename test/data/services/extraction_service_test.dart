@@ -368,13 +368,15 @@ void main() {
       expect(again?.inStock, isFalse);
     });
 
-    test('stock candidate keeps the flag when its price is not shown', () {
+    test('stock candidate keeps its product-data price, marked not shown '
+        '(B86)', () {
       const html =
           '<script type="application/ld+json">'
           '{"@type":"Product","offers":{"@type":"Offer","price":"49.00",'
           '"availability":"https://schema.org/InStock"}}</script><p>Hi</p>';
       final c = service.analyze(html, WatchType.stock).candidates.single;
-      expect(c.value, isNull);
+      expect(c.value, 49.0);
+      expect(c.inPage, isFalse);
       expect(c.inStock, isTrue);
     });
 
@@ -435,7 +437,7 @@ void main() {
           '</script><p>Now \$129.99</p>';
       expect(
         service.analyze(html, WatchType.price).candidates.map((c) => c.value),
-        [129.99],
+        [129.99, 5.0],
       );
     });
 
