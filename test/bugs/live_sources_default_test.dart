@@ -55,12 +55,38 @@ void main() {
   });
 
   group('events requests (B85)', () {
-    test('"events" makes an events watch', () {
-      final card = IntentParser.parse(
+    test('"what is going on" events requests watch an events page (B87)', () {
+      for (final r in [
         'Are there any events going on in the Christmas eve at '
-        "St. John's, NL downtown?",
+            "St. John's, NL downtown?",
+        "events going on in the Christmas eve at St. John's, NL downtown",
+        "what's on downtown this weekend",
+        'upcoming events at the Majestic theatre',
+        'things to do in St. Johns on New Year',
+      ]) {
+        final card = IntentParser.parse(r).card;
+        expect(card.type, WatchType.page, reason: r);
+        expect(card.conditionKind, ConditionKind.pageChange, reason: r);
+      }
+    });
+
+    test('ticket words keep a ticket watch even for listings (B87)', () {
+      for (final r in [
+        'tickets for events going on this week',
+        'tell me when concert tickets for upcoming events go on sale',
+        'any festival happening downtown',
+      ]) {
+        expect(IntentParser.parse(r).card.type, WatchType.tickets, reason: r);
+      }
+    });
+
+    test('a bare "events" with no listing words is still a ticket watch', () {
+      expect(
+        IntentParser.parse('tell me about the Mary Browns Centre events')
+            .card
+            .type,
+        WatchType.tickets,
       );
-      expect(card.card.type, WatchType.tickets);
     });
 
     test('a page-update request about an events page stays a page watch', () {

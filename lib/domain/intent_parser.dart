@@ -173,6 +173,13 @@ abstract final class IntentParser {
   static final _ticketStrong = RegExp(
     r'tickets?|concerts?|\bgigs?\b|festivals?|\btours?\b',
   );
+  // "What is happening" requests about events: the user wants to hear when
+  // new events are listed, so they watch an events page (owner, B87).
+  static final _eventListing = RegExp(
+    r"\bevents?\b.{0,40}(?:going on|happening|this week|tonight|near|around)|"
+    r"(?:going on|happening|what'?s on|things to do|upcoming|new)\b.{0,40}"
+    r"\bevents?\b|what'?s on\b|things to do\b",
+  );
   static final _priceCue = RegExp(
     r'price|cheaper|drop|deal|discount|less than|under|below|at most|cost|'
     r'\bsale\b|lower|\$|€|£',
@@ -193,6 +200,11 @@ abstract final class IntentParser {
         (_comesBack.hasMatch(t) && money == null && !_dealWords.hasMatch(t))) {
       type = WatchType.stock;
     } else if (_pageCue.hasMatch(t) &&
+        money == null &&
+        !_dealWords.hasMatch(t) &&
+        !_ticketStrong.hasMatch(t)) {
+      type = WatchType.page;
+    } else if (_eventListing.hasMatch(t) &&
         money == null &&
         !_dealWords.hasMatch(t) &&
         !_ticketStrong.hasMatch(t)) {
