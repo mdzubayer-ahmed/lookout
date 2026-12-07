@@ -98,6 +98,15 @@ class ChatViewModel extends Notifier<ChatState> {
     caseSensitive: false,
   );
 
+  /// Words that ask for a new watch ("tell me when my headphones drop below
+  /// $100"): such a message is drafted even when it says "my".
+  static final _wantsWatch = RegExp(
+    r'\btell me\b|\blet me know\b|\bnotify\b|\balert me\b|\bremind\b|'
+    r'\bwatch for\b|\bkeep an eye\b|\bwhen\b|\bonce\b|\bif\b|\$\s*\d|'
+    r'\d\s*(?:\$|dollars?\b|cad\b)',
+    caseSensitive: false,
+  );
+
   @override
   ChatState build() {
     ref.watch(currentUidProvider);
@@ -126,7 +135,9 @@ class ChatViewModel extends Notifier<ChatState> {
         _reply(id, [CardMessage(card, WatchDraftValidator.errorsOf(card))]);
         return;
       }
-      if (link == null && _aboutMine.hasMatch(text)) {
+      if (link == null &&
+          _aboutMine.hasMatch(text) &&
+          !_wantsWatch.hasMatch(text)) {
         _reply(id, [LookoutMessage(await _answer(text))]);
         return;
       }

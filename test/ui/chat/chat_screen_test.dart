@@ -114,6 +114,17 @@ void main() {
     expect(find.textContaining('Sony WH-1000XM5: '), findsOneWidget);
   });
 
+  testWidgets('a new-watch request that says "my" is still drafted', (
+    tester,
+  ) async {
+    final (ai, _) = await openChat(tester);
+    await say(tester, r'Tell me when my headphones drop below $100');
+    expect(ai.calls, hasLength(1));
+    expect(find.text(ChatCopy.cardTitle), findsOneWidget);
+    await say(tester, 'any deals?');
+    expect(ai.calls, hasLength(1), reason: 'a question is answered');
+  });
+
   testWidgets('without a model the quick-rules note is said once', (
     tester,
   ) async {
