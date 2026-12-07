@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Owner bugs 2026-12-07: a page larger than 2 MB (the Google Store Pixel 11 page is 3.3 MB) is now read up to 2 MB instead of failing, so Confirm value finds its price (CA$1,249); and a product name with a shop product link ("Pixel 11" + store.google.com/.../product/...) is a price watch even with quick rules only, instead of leaving Type and Alert blank.
 - Option (c) (owner go on #67): the on-device model now reads every request and chooses the watch type and alert kind itself; when it names only the kind (as FunctionGemma 270M usually does) the type follows from the kind, and a clear keyword ("in stock", "tickets", a written target price) still wins over a conflicting model answer. The eval prints modelDecided.
 - Change filter (optional feature 1): a page watch now alerts only when new text on the page is about its goal (the watch name, for example "Mac mini" from "new post about mac mini"), not on every change. Only fingerprints of the page blocks are kept on the phone, never the text. Page watches with general names ("Events") alert on any change as before.
 - D56: a link typed without https:// or www. ("kijiji.ca/...", "costco.ca") is recognized in the chat follow-up and in the request, and the missing-link text reads "Add the link to the page to watch. For events, use the venue, Ticketmaster or city events page."

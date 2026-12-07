@@ -229,6 +229,11 @@ abstract final class IntentParser {
       type = WatchType.tickets;
     } else if (money != null || _priceCue.hasMatch(t)) {
       type = WatchType.price;
+    } else if (_productPage(link)) {
+      // Just a product name and a shop's product link ("Pixel 11",
+      // store.google.com/ca/product/pixel_11): watch its price (owner bug
+      // 2026-12-07; the card had no type with quick rules only).
+      type = WatchType.price;
     }
 
     // Target and currency (only price and tickets have one).
@@ -296,6 +301,21 @@ abstract final class IntentParser {
       },
       currencyNamed: _currencyNamed(t),
       kindByKeyword: kindByKeyword,
+    );
+  }
+
+  /// A shop's product page: /product/, /products/, /dp/ (Amazon), /ip/
+  /// (Walmart), /p/ or /site/.../<sku>.p (Best Buy US), or a numeric
+  /// product .aspx page (Best Buy Canada).
+  static final _productPath = RegExp(
+    r'/(?:products?|dp|gp/product|ip|p)/|/\d{5,}\.(?:aspx|p)\b|\.p\?skuId=',
+  );
+
+  static bool _productPage(String? link) {
+    final uri = link == null ? null : Uri.tryParse(link);
+    if (uri == null || !uri.hasAuthority) return false;
+    return _productPath.hasMatch(
+      uri.path.toLowerCase() + (uri.hasQuery ? '?${uri.query}' : ''),
     );
   }
 
