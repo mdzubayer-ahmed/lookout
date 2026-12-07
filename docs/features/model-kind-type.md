@@ -18,7 +18,7 @@ Nothing else changes on screen. The user still reviews the card and taps Next.
 
 ## How it works
 View -> view model -> repository -> domain:
-- `NewWatchViewModel.create(text, link)` calls `AiRepository.draftWatch`
+- `NewWatchViewModel.create()` calls `AiRepository.draftWatch(request, link:)` with the state's request and link
   (`lib/data/repositories/ai_repository.dart`, `CascadeAiRepository` in `cascade_ai_repository.dart`).
 - Tier 0 `IntentParser` runs first. If the model is asked, its answer goes through
   `WatchDraftValidator.screenModelOutput` (`lib/domain/watch_draft_validator.dart`).
