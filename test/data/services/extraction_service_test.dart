@@ -575,7 +575,7 @@ void main() {
       for (var r = 0; r < rounds; r++) {
         b.write('<p>');
         for (var k = 0; k < 240; k++) {
-          b.write('<b u${u++}>');
+          b.write('<b content=${u++}>');
         }
         b.write('</p>');
       }
@@ -660,7 +660,7 @@ void main() {
       for (var r = 0; r < rounds; r++) {
         b.write('<p>');
         for (var k = 0; k < w; k++) {
-          b.write('<b u${u++}>');
+          b.write('<b content=${u++}>');
         }
         b.write('</p>$open${'</b>' * w}');
         b.write(open == '<table><td>' ? '</table>' : '');
@@ -689,7 +689,7 @@ void main() {
     }
 
     test('the inline 16 KB version is bounded', () {
-      final html = markerPayload(280, 2);
+      final html = markerPayload(250, 2);
       expect(html.length, lessThan(ExtractionService.isolateThreshold));
       final s = Stopwatch()..start();
       expect(() => service.analyze(html, WatchType.price), returnsNormally);
@@ -825,15 +825,15 @@ void main() {
     test('distinct formatting closed at once is never neutralised', () {
       // The parser drops each element from its list at its end tag, so the
       // list never fills, however many distinct signatures the page has.
-      final html = rounds(200, '<b data-x=U>x</b>');
+      final html = rounds(200, '<b content=U>x</b>');
       expectKept(html);
       expect(count(guarded(html), 'span'), 0);
     });
 
     test('legitimate repeated signatures stay under the backstop', () {
       final prices =
-          '<p>${'<strong class="price">9</strong> ' * 30}</p>'
-          '${[for (var i = 0; i < 10; i++) '<i class="icon-$i"></i>'].join()}';
+          '<p>${'<strong itemprop="price">9</strong> ' * 30}</p>'
+          '${[for (var i = 0; i < 10; i++) '<i content="$i"></i>'].join()}';
       expectKept(prices);
       final links = '<a href=x>a</a>' * 3000;
       expectKept(links);
@@ -901,7 +901,7 @@ void main() {
 
     test('CRLF and emoji before neutralised tags parse cleanly', () {
       final html =
-          '<p>😀${'\r\n' * 3}${[for (var k = 0; k < 20; k++) '<b u=$k>'].join()}'
+          '<p>😀${'\r\n' * 3}${[for (var k = 0; k < 20; k++) '<b content=$k>'].join()}'
           'x${'</b>' * 20}';
       final doc = HtmlNestingGuard.parse(html);
       expect(doc.body!.text, contains('x'));
@@ -910,7 +910,7 @@ void main() {
       expect(count(doc, 'span'), 4);
       // Every start tag was rewritten whole: no half-written tag text.
       expect(doc.outerHtml, isNot(contains('<span>b')));
-      expect(doc.outerHtml, isNot(contains('u=16')));
+      expect(doc.outerHtml, isNot(contains("content=16")));
     });
   });
 
@@ -919,9 +919,9 @@ void main() {
       final b = StringBuffer('<html><body><ul>');
       for (var k = 0; k < n; k++) {
         b.write(
-          '<li class="card"><i class="icon icon-star-$k"></i>'
-          '<strong class="title">Item $k</strong>'
-          '<s data-sku="$k">20.99</s> <b class="price" data-sku="$k">10.99</b>'
+          '<li class="card"><i content="$k"></i>'
+          '<strong itemprop="name">Item $k</strong>'
+          '<s content="$k">20.99</s> <b itemprop="price" content="$k">10.99</b>'
           '</li>',
         );
       }
@@ -959,7 +959,7 @@ void main() {
 
     test('formatting tags past the cap become spans, text survives', () {
       final html =
-          '${[for (var k = 0; k < 40; k++) '<b u=$k>'].join()}hello '
+          '${[for (var k = 0; k < 40; k++) '<b content=$k>'].join()}hello '
           '<i>world</i> \$5.00${'</b>' * 40}';
       final doc = HtmlNestingGuard.parse(html);
       expect(count(doc, 'span'), greaterThan(0));
@@ -967,6 +967,70 @@ void main() {
       expect(doc.body!.text, contains('world'));
       expect(doc.body!.text, contains('\$5.00'));
       expect(count(doc, 'b'), 16);
+    });
+  });
+
+  group('attribute bounds (D21)', () {
+    String attrs(int n, [String prefix = 'x']) =>
+        [for (var k = 0; k < n; k++) '$prefix$k=v$k'].join(' ');
+
+    test('hostile attribute floods are bounded and parse completes', () {
+      final b = StringBuffer('<html><body>');
+      // 15 formatting tags (under the cap of 16) with 2,000 attributes each,
+      // then paragraphs that force reconstruction of those elements.
+      for (var k = 0; k < 15; k++) {
+        b.write('<b ${attrs(2000)} itemprop=price content=9.99>');
+      }
+      for (var k = 0; k < 1500; k++) {
+        b.write('<div ${attrs(100, 'd')}>t$k</div></p><p>');
+      }
+      b.write('</body></html>');
+      final html = b.toString();
+      expect(html.length, lessThan(2 * 1024 * 1024));
+      final doc = guarded(html);
+      for (final el in doc.querySelectorAll('b')) {
+        expect(el.attributes.length, lessThanOrEqualTo(5));
+        expect(el.attributes.keys, isNot(contains('x0')));
+      }
+      for (final el in doc.querySelectorAll('div')) {
+        expect(el.attributes.length, lessThanOrEqualTo(32));
+      }
+      expect(
+        doc.querySelectorAll('b').first.attributes['itemprop'],
+        'price',
+      );
+    });
+
+    test('non-formatting tags keep their first 32 attributes in order', () {
+      final doc = guarded('<div ${attrs(100)}>x</div>');
+      final keys = doc.querySelector('div')!.attributes.keys.toList();
+      expect(keys.length, 32);
+      expect(keys.first, 'x0');
+      expect(keys.last, 'x31');
+    });
+
+    test('itemprop/content price extraction still works', () {
+      const html =
+          '<html><body><div itemscope itemtype="http://schema.org/Offer">'
+          '<meta itemprop="price" content="42.50">'
+          '<b itemprop="price" content="42.50" class="p" style="x">'
+          '\$42.50</b></div></body></html>';
+      final doc = guarded(html);
+      expect(doc.querySelector('b')!.attributes['content'], '42.50');
+      expect(doc.querySelector('b')!.attributes.containsKey('class'), isFalse);
+      final c = service.extract(html, WatchType.price);
+      expect(c.any((x) => x.value == 42.5), isTrue);
+    });
+
+    test('a link used as an availability marker keeps its href', () {
+      final doc = guarded(
+        '<a itemprop="availability" href="http://schema.org/InStock" '
+        'class="z">In stock</a>',
+      );
+      expect(
+        doc.querySelector('a')!.attributes['href'],
+        'http://schema.org/InStock',
+      );
     });
   });
 
@@ -991,7 +1055,7 @@ void main() {
     for (final marker in ['<td>', '<object>']) {
       test('16 nested $marker markers keep the text after them', () {
         final html =
-            '<table>${'<tr>$marker<b u=1>' * 16}</b>'
+            '<table>${'<tr>$marker<b content=1>' * 16}</b>'
             '</table><p>Now \$5.00</p>';
         final doc = HtmlNestingGuard.parse(html);
         expect(doc.body!.text, contains('Now \$5.00'));
