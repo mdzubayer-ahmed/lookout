@@ -201,6 +201,68 @@ void main() {
     expect(card.card.link, 'https://shop.example.ca/p');
   });
 
+  group('bare links fill a waiting card', () {
+    Future<String?> afterReply(String reply) async {
+      final (vm, _, container) = chatAlone();
+      await vm.send(r'Sony headphones below $300');
+      await vm.send(reply);
+      return container
+          .read(chatViewModelProvider)
+          .messages
+          .whereType<CardMessage>()
+          .last
+          .card
+          .link;
+    }
+
+    test('B1 a bare or www link alone fills the link', () async {
+      expect(
+        await afterReply('bestbuy.ca/site/sony/123'),
+        'https://bestbuy.ca/site/sony/123',
+      );
+      expect(await afterReply('costco.ca'), 'https://costco.ca');
+      expect(await afterReply('here it is: costco.ca.'), 'https://costco.ca');
+      expect(await afterReply('www.costco.ca'), 'https://www.costco.ca');
+      expect(await afterReply('https://x.ca/p'), 'https://x.ca/p');
+    });
+
+    test('B2 words that only look like hosts do not fill it', () async {
+      for (final text in [
+        r'$5.99',
+        'e.g. the sale one',
+        'it costs 3.50',
+        'i.e.',
+        'Thanks.',
+        'ok sure.',
+        'me@gmail.com',
+        'U.S.',
+        'notes.txt',
+      ]) {
+        expect(await afterReply(text), isNull, reason: text);
+      }
+    });
+
+    test('B3 with no card waiting a bare link is not passed on', () async {
+      final (vm, ai, _) = chatAlone();
+      await vm.send('tell me when bestbuy.ca/site/x drops');
+      expect(ai.calls.single.link, isNull);
+    });
+
+    test('B4 a refused bare host does not fill the link', () async {
+      expect(await afterReply('localhost/x'), isNull);
+      expect(await afterReply('10.0.0.1/x'), isNull);
+    });
+
+    test('B5 a long new request with a bare link drafts a new card', () async {
+      final (vm, ai, _) = chatAlone();
+      await vm.send(r'Sony headphones below $300');
+      await vm.send(
+        'costco.ca but actually I want the tickets for the Leafs game',
+      );
+      expect(ai.calls, hasLength(2));
+    });
+  });
+
   test('a link with a long new request drafts a new card', () async {
     final (vm, ai, _) = chatAlone();
     await vm.send(r'Sony headphones below $300');
