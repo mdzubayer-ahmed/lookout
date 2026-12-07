@@ -178,6 +178,48 @@ void main() {
       );
     }
   });
+
+  group('findLink adversarial', () {
+    test('uppercase host keeps raw and finds', () {
+      expect(LinkRules.findLink('COSTCO.CA')?.raw, 'COSTCO.CA');
+      expect(LinkRules.findLink('COSTCO.CA')?.link, 'https://COSTCO.CA');
+    });
+    test('mixed case path and query kept', () {
+      expect(
+        LinkRules.findLink('Costco.ca/Item?x=1')?.link,
+        'https://Costco.ca/Item?x=1',
+      );
+    });
+    test('comma mid sentence', () {
+      expect(LinkRules.findLink('try costco.ca, then')?.raw, 'costco.ca');
+    });
+    test('first of two links wins', () {
+      expect(LinkRules.findLink('a.ca and b.ca')?.raw, 'a.ca');
+    });
+    test('trailing paren stripped', () {
+      expect(LinkRules.findLink('(see costco.ca/p)')?.raw, 'costco.ca/p');
+    });
+    test('skips a non-link word before the link', () {
+      expect(LinkRules.findLink(r'$5.99 at costco.ca')?.raw, 'costco.ca');
+    });
+    test('https with a refused host is still not accepted by problem', () {
+      final f = LinkRules.findLink('https://localhost/x');
+      expect(f == null || LinkRules.problem(f.link) != null, isTrue);
+    });
+    test('unicode host is not found as a bare link', () {
+      expect(LinkRules.findLink('bücher.ca'), isNull);
+    });
+    for (final t in [
+      '10.0.0.1',
+      '192.168.1.1/x',
+      'a..ca',
+      '.ca',
+      'x.c',
+      'v1.2',
+    ]) {
+      test('does not find $t', () => expect(LinkRules.findLink(t), isNull));
+    }
+  });
 }
 
 String? linkOf(String l) => IntentParser.parse('x', link: l).card.link;

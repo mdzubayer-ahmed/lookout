@@ -253,6 +253,17 @@ void main() {
       expect(await afterReply('10.0.0.1/x'), isNull);
     });
 
+    test('adversarial: uppercase, query, two links, long sentence', () async {
+      expect(await afterReply('COSTCO.CA'), 'https://COSTCO.CA');
+      expect(
+        await afterReply('Costco.ca/Item?x=1'),
+        'https://Costco.ca/Item?x=1',
+      );
+      expect(await afterReply('costco.ca, thanks'), 'https://costco.ca');
+      expect(await afterReply('(costco.ca/p)'), 'https://costco.ca/p');
+      expect(await afterReply('a.ca b.ca'), 'https://a.ca');
+    });
+
     test('B5 a long new request with a bare link drafts a new card', () async {
       final (vm, ai, _) = chatAlone();
       await vm.send(r'Sony headphones below $300');
