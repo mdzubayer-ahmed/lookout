@@ -19,7 +19,7 @@ owner deploys the rules). Settings, the Ticketmaster key and the downloaded mode
 - Watch details: value, status, 60-day chart with median and target lines, the "Why" reason, Check now, Edit, Pause or Resume, Delete.
 - Deal score computed from the check history (good deal, percent below the median), never stored.
 - New watch: type what you are waiting for and a link; "Create watch with on-device AI" fills a watch card you can edit.
-- Confirm value: highlights the price or status it found and you confirm it or pick another value. Main shows sample candidates for any link; the safe page reader (https only, address and size limits) is built and tested, and Check now and the daily run use it only when built with `--dart-define=LOOKOUT_LIVE_SOURCES=true`. A lost value is re-found the same way (Needs attention, then Confirm value).
+- Confirm value: highlights the price or status it found and you confirm it or pick another value. With the `firebase` backend it reads the real page (safe reader: https only, address and size limits); the default fake and emulator builds show sample candidates unless built with `--dart-define=LOOKOUT_LIVE_SOURCES=true` ([docs/features/live-sources.md](docs/features/live-sources.md)). A lost value is re-found the same way (Needs attention, then Confirm value).
 - On-device model: download it in Settings; it fills the watch card and re-finds a lost value, all on the phone ([docs/features/T08.md](docs/features/T08.md)).
 - Daily checks in the background (about every 24 h, on sample data by default) and Check now, with alerts only for a met condition or a real deal, quiet hours and repeat-after; tapping an alert opens the watch ([docs/demo/T09-emulator-steps.md](docs/demo/T09-emulator-steps.md)).
 - Boards: create a board or join one with a code, share the code, see targets and members; the owner adds and removes targets and members; members add their own daily check, and a board alert needs two different members.
@@ -45,7 +45,7 @@ Backends, chosen with `--dart-define=LOOKOUT_BACKEND=<value>`:
   `--dart-define=LOOKOUT_EMULATOR_HOST=...`, default `10.0.2.2`).
 - `firebase`: the real project (not enabled by default; see the T12a feature doc).
 
-`--dart-define=LOOKOUT_LIVE_SOURCES=true` lets the daily check read real pages.
+`--dart-define=LOOKOUT_LIVE_SOURCES=true` lets Confirm value and the daily check read real pages on the fake or emulator backend; the `firebase` backend always reads real pages.
 
 ## Test
 ```

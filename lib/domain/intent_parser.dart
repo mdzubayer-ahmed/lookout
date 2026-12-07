@@ -161,12 +161,18 @@ abstract final class IntentParser {
   );
   static final _comesBack = RegExp(r'comes? back');
   static final _pageCue = RegExp(
-    r'page changes|site changes|content changes|any change|changes\b|updated?\b|'
+    r'page changes|site changes|content changes|any change|changes\b|updat(?:e|es|ed)\b|'
     r'new post|\bposts?\b|(?:is|was|gets|been) posted|posted (?:on|about|when|if)|announce|new article|'
     r'new episode|blog',
   );
   static final _ticketCue = RegExp(
-    r'tickets?|concert|\bgigs?\b|festival|\bevent\b|\btour\b',
+    r'tickets?|concerts?|\bgigs?\b|festivals?|\bevents?\b|\btours?\b',
+  );
+  // Words that clearly mean tickets, including a singular "event". A bare
+  // plural "events" is not one of them, so "tell me when the city events page
+  // updates" stays a page watch.
+  static final _ticketStrong = RegExp(
+    r'tickets?|concerts?|\bgigs?\b|festivals?|\bevent\b|\btours?\b',
   );
   static final _priceCue = RegExp(
     r'price|cheaper|drop|deal|discount|less than|under|below|at most|cost|'
@@ -190,9 +196,10 @@ abstract final class IntentParser {
     } else if (_pageCue.hasMatch(t) &&
         money == null &&
         !_dealWords.hasMatch(t) &&
-        !_ticketCue.hasMatch(t)) {
+        !_ticketStrong.hasMatch(t)) {
       type = WatchType.page;
-    } else if (_ticketCue.hasMatch(t) ||
+    } else if (_ticketStrong.hasMatch(t) ||
+        (_ticketCue.hasMatch(t) && money == null && !_dealWords.hasMatch(t)) ||
         host.contains('ticketmaster') ||
         host.contains('eventbrite')) {
       type = WatchType.tickets;

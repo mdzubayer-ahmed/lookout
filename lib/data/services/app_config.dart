@@ -14,7 +14,9 @@ enum Backend {
 ///
 /// - `LOOKOUT_BACKEND=fake|emulator|firebase` (default `fake`; anything else
 ///   falls back to `fake`).
-/// - `LOOKOUT_LIVE_SOURCES=true` lets the daily check read real pages (D28).
+/// - `LOOKOUT_LIVE_SOURCES=true` lets Confirm value and the daily check read
+///   real pages on the fake or emulator backend (D28). The `firebase` backend
+///   always reads real pages, so a real account never sees sample prices (B84).
 /// - `LOOKOUT_EMULATOR_HOST` is the emulator host (default `10.0.2.2`, the
 ///   Android emulator's alias for the development machine).
 class AppConfig {
@@ -27,13 +29,21 @@ class AppConfig {
   static const defaultEmulatorHost = '10.0.2.2';
 
   /// The values this build was compiled with.
-  factory AppConfig.fromEnvironment() => AppConfig(
-    backend: parseBackend(const String.fromEnvironment('LOOKOUT_BACKEND')),
-    liveSources: const bool.fromEnvironment('LOOKOUT_LIVE_SOURCES'),
-    emulatorHost: _hostOrDefault(
-      const String.fromEnvironment('LOOKOUT_EMULATOR_HOST'),
-    ),
-  );
+  factory AppConfig.fromEnvironment() {
+    final backend = parseBackend(
+      const String.fromEnvironment('LOOKOUT_BACKEND'),
+    );
+    return AppConfig(
+      backend: backend,
+      liveSources: parseLiveSources(
+        const String.fromEnvironment('LOOKOUT_LIVE_SOURCES'),
+        backend,
+      ),
+      emulatorHost: _hostOrDefault(
+        const String.fromEnvironment('LOOKOUT_EMULATOR_HOST'),
+      ),
+    );
+  }
 
   /// `fake`, `emulator` or `firebase` (any case); everything else is `fake`.
   static Backend parseBackend(String? raw) {
@@ -45,6 +55,14 @@ class AppConfig {
       default:
         return Backend.fake;
     }
+  }
+
+  /// Live pages are always on for the real Firebase backend, so a real
+  /// account never sees sample prices (B84). For the fake and emulator
+  /// backends `true` turns them on; anything else leaves them off.
+  static bool parseLiveSources(String? raw, Backend backend) {
+    if (backend == Backend.firebase) return true;
+    return raw?.trim().toLowerCase() == 'true';
   }
 
   static String _hostOrDefault(String host) =>
