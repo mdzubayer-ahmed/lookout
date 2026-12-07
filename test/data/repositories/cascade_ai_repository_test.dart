@@ -292,6 +292,62 @@ void main() {
     expect(llm.calls.first.request, isNot(contains('\u202E')));
   });
 
+  group('type from the kind (issue #67 c)', () {
+    test('a kind alone fills the card with its implied type', () async {
+      final llm = FakeLlmService(
+        answers: [
+          {'condition_kind': 'pageChange'},
+        ],
+      );
+      final result = await CascadeAiRepository(llm)
+          .draftWatch(_vague, link: _link);
+      expect(result, isA<DraftFilled>());
+      expect((result as DraftFilled).usedModel, isTrue);
+      expect(result.card.type, WatchType.page);
+      expect(result.card.conditionKind, ConditionKind.pageChange);
+      expect(result.card.link, _link);
+      expect(llm.calls, hasLength(1));
+    });
+
+    test('Tier 0 type and kind never give way to a model kind', () async {
+      for (final (request, type, kind) in [
+        ('back in stock', WatchType.stock, ConditionKind.backInStock),
+        (
+          r'tell me when it is under $50',
+          WatchType.price,
+          ConditionKind.belowTarget,
+        ),
+      ]) {
+        final llm = FakeLlmService(
+          answers: [
+            {'condition_kind': 'pageChange', 'title': 'Lamp'},
+            {'condition_kind': 'pageChange', 'title': 'Lamp'},
+          ],
+        );
+        final result = await CascadeAiRepository(llm)
+            .draftWatch(request, link: 'https://');
+        expect(result.card.type, type, reason: request);
+        expect(result.card.conditionKind, kind, reason: request);
+      }
+    });
+
+    test('a consistent model type and kind are kept as given', () async {
+      // Tier 0 cannot type "released"; the model's own type is used.
+      final llm = FakeLlmService(
+        answers: [
+          {'type': 'stock', 'condition_kind': 'backInStock'},
+        ],
+      );
+      final result = await CascadeAiRepository(llm).draftWatch(
+        'tell me when the new zelda game is released',
+        link: 'https://www.bestbuy.ca/en-ca/product/zelda-game/17740001',
+      );
+      expect(result, isA<DraftFilled>());
+      expect(result.card.type, WatchType.stock);
+      expect(result.card.conditionKind, ConditionKind.backInStock);
+    });
+  });
+
   group('tiers (criterion 5)', () {
     test('arm64: Tier 1 fails validation, Tier 2 is asked once', () async {
       final llm = FakeLlmService(

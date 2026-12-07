@@ -11,6 +11,7 @@ import 'package:lookout/domain/models/enums.dart';
 import 'package:lookout/domain/models/watch_card.dart';
 import 'package:lookout/domain/watch_draft_validator.dart';
 import 'package:lookout/ui/core/pending_draft.dart';
+import 'package:lookout/ui/new_watch/new_watch_copy.dart';
 import 'package:lookout/ui/new_watch/view_models/new_watch_view_model.dart';
 
 const _bestBuy = 'https://www.bestbuy.ca/en-ca/product/sony-wh1000/17110555';
@@ -18,6 +19,14 @@ const _wireframe =
     'Tell me when these headphones drop under \$150 or are a real deal';
 
 void main() {
+  test('D56 the blank Link copy is exact', () {
+    expect(
+      NewWatchCopy.linkNeeded,
+      'Add the link to the page to watch. For events, use the venue, '
+      'Ticketmaster or city events page.',
+    );
+  });
+
   late FakeAiRepository ai;
 
   ProviderContainer make({

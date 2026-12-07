@@ -60,9 +60,13 @@ abstract final class ModelCardMerge {
       modelDecided = modelDecided || modelKind == kind;
     } else if (modelKind != null &&
         allowed.contains(modelKind) &&
-        (modelKind != ConditionKind.belowTarget || threshold != null)) {
+        (modelKind != ConditionKind.belowTarget ||
+            threshold != null ||
+            keywordType == null)) {
       // The model may choose among the kinds this type allows (for tickets:
-      // on sale or a good deal), but a target needs a number.
+      // on sale or a good deal). A target with no number written is kept
+      // only when the model alone typed the card: the card then asks the
+      // user for the number ("Fill this in").
       kind = modelKind;
       modelDecided = true;
     } else if (tier0Kind != null && allowed.contains(tier0Kind)) {

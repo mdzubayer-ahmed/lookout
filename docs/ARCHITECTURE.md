@@ -44,10 +44,11 @@ lib/
 ```
 
 ## Core flows
-**1. Plain-language watch (core 1).** `NewWatchViewModel.create(text, link)` -> `AiRepository.draftWatch`.
+**1. Plain-language watch (core 1).** `NewWatchViewModel.create()` -> `AiRepository.draftWatch(request, link:)`.
 The repository runs the cascade from ADR-0001: Tier 0 `IntentParser` fills what it can deterministically;
 only missing or ambiguous fields go to the on-device model through a single `fill_watch_card` tool call;
-`WatchDraftValidator` rejects anything out of schema. The user edits the card, then Next.
+`WatchDraftValidator` rejects anything out of schema. When the model names only a condition kind, the
+type is derived from it (`ConditionKind.impliedType`, ADR-0001 addendum). The user edits the card, then Next.
 
 **2. Confirm value / watch engine (core 2).** `SourceRepository.resolve(draft)` picks an adapter:
 Ticketmaster API (if a key is saved) -> schema.org JSON-LD/microdata -> learned locator. `PageFetchService`
@@ -63,6 +64,10 @@ Which source Confirm value uses: `sourceRepositoryProvider` returns the sample `
 live sources are off (fake and emulator backends by default); otherwise it returns `runnerSourceProvider`, the same
 Ticketmaster-then-page chain as the daily check. The `firebase` backend is always live
 ([docs/features/live-sources.md](features/live-sources.md)).
+
+**Ask Lookout follow-up link (#67).** In `ChatViewModel.send`, a card that waits only for its link is filled by
+`LinkRules.findLink(text)` (`lib/domain/link_rules.dart`), which also finds links typed without `https://` or `www.`.
+First messages still use https:// or www. only. Details: [features/chat-bare-links.md](features/chat-bare-links.md).
 
 **3. Daily checks and alerts (core 3).** `BackgroundService` registers one periodic WorkManager task
 (~24 h, network required, battery not low). The top-level dispatcher builds its own `ProviderContainer` (Firebase from T12) and runs

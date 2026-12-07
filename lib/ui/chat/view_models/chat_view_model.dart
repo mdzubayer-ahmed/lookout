@@ -129,15 +129,16 @@ class ChatViewModel extends Notifier<ChatState> {
     try {
       // A link with or without "https://" or "www." (D56).
       final link = LinkRules.findInText(text);
-      final rest = link == null ? text : text.replaceFirst(link, '').trim();
-      if (open != null &&
-          open.needsLinkOnly &&
-          link != null &&
-          rest.length < 25) {
-        // "here it is: https://..." fills the waiting card's link.
-        final card = open.card.copyWith(link: () => LinkRules.withScheme(link));
-        _reply(id, [CardMessage(card, WatchDraftValidator.errorsOf(card))]);
-        return;
+      if (open != null && open.needsLinkOnly) {
+        // "here it is: costco.ca" fills the waiting card's link, with or
+        // without https:// or www.
+        final found = LinkRules.findLink(text);
+        if (found != null &&
+            text.replaceFirst(found.raw, '').trim().length < 25) {
+          final card = open.card.copyWith(link: () => found.link);
+          _reply(id, [CardMessage(card, WatchDraftValidator.errorsOf(card))]);
+          return;
+        }
       }
       // A bare host in a question ("deals on my amazon.ca watches?") is
       // not a page to watch; only an https or www link turns it into one.

@@ -23,19 +23,13 @@ abstract final class LinkRules {
     caseSensitive: false,
   );
 
-  /// Every link in a text, as [findInText] reads them (for removing links
-  /// from a request before a title is made from it).
+  /// Links in a text (scheme, www. or a bare host on a common TLD), for
+  /// removing them from a request before a title is made from it.
   static RegExp get textLinks => _inText;
 
-  /// Sentence punctuation after a link ("here: costco.ca/p.").
-  static final _tail = RegExp(r'[.,;:!?)\]}]+$');
-
-  /// The first link in [text] as written, sentence punctuation cut off, or
-  /// null. [withScheme] turns a bare one into an https link.
-  static String? findInText(String text) {
-    final m = _inText.firstMatch(text)?.group(0)?.replaceFirst(_tail, '');
-    return m == null || m.isEmpty ? null : m;
-  }
+  /// The first link in [text] as written ([findLink]'s `raw`), or null.
+  /// [withScheme] turns a bare one into an https link.
+  static String? findInText(String text) => findLink(text)?.raw;
 
   /// [link] with "https://" put in front when it is a bare host such as
   /// "bestbuy.ca/en-ca/..." (the wireframe form). Anything else, including
@@ -45,6 +39,70 @@ abstract final class LinkRules {
     return !t.contains('://') && _bareHost.hasMatch(t.toLowerCase())
         ? 'https://$t'
         : link;
+  }
+
+  static final _trailing = RegExp('[.,;:!?)>\\]}"\']+\$');
+  static final _leading = RegExp('^["\'`(<\\[]+');
+  static final _word = RegExp(r'\S+');
+  static final _httpStart = RegExp(r'^https?://', caseSensitive: false);
+  static final _letters = RegExp(r'^[a-z]{2,}$');
+  static final _schemeInside = RegExp(r'https?://', caseSensitive: false);
+
+  /// Last host labels accepted for a scheme-less word that does not start
+  /// with "www." (so "Thanks.See" or "ok.thanks" are not links). Common
+  /// TLDs for shops, events and news pages; extend when a real page needs it.
+  static const _tlds = {
+    'ca', 'com', 'net', 'org', 'edu', 'gov', 'io', 'co', 'us', 'uk', 'info',
+    'biz', 'shop', 'store', 'app', 'dev', 'me', 'tv', 'ly', 'gg', 'ai', 'xyz',
+    'online', 'site', 'tech', 'news', 'live', 'events', 'tickets', //
+  };
+
+  static const _fileExtensions = {
+    'txt',
+    'pdf',
+    'jpg',
+    'jpeg',
+    'png',
+    'gif',
+    'doc',
+    'docx',
+    'csv',
+    'zip',
+    'html',
+    'md',
+    'json',
+    'js',
+  };
+
+  /// The first link typed in [text], with or without "https://" or "www."
+  /// ("costco.ca/p"). `raw` is the span as typed; `link` has the scheme put
+  /// in front. A typed http(s):// link (also glued to a label, as in
+  /// "link:https://x.ca/p") is returned as typed and [problem] judges it
+  /// later. Scheme-less words are links only when they look like a host
+  /// (not prices, "e.g.", file names, e-mail addresses, IPs) with a common
+  /// TLD (or "www."), and [problem] accepts them.
+  static ({String raw, String link})? findLink(String text) {
+    for (final m in _word.allMatches(text)) {
+      var w = m.group(0)!.replaceFirst(_leading, '');
+      w = w.replaceFirst(_trailing, '');
+      if (w.isEmpty) continue;
+      final inside = w.indexOf(_schemeInside);
+      if (inside > 0) w = w.substring(inside);
+      if (_httpStart.hasMatch(w)) return (raw: w, link: w);
+      if (w.contains('@') || w.startsWith(r'$')) continue;
+      final lower = w.toLowerCase();
+      if (!_bareHost.hasMatch(lower)) continue;
+      final cut = lower.indexOf(RegExp(r'[/?#]'));
+      final host = cut < 0 ? lower : lower.substring(0, cut);
+      final last = host.split('.').last;
+      if (!_letters.hasMatch(last)) continue;
+      if (!lower.startsWith('www.') && !_tlds.contains(last)) continue;
+      if (cut < 0 && _fileExtensions.contains(last)) continue;
+      final link = withScheme(w);
+      if (problem(link) != null) continue;
+      return (raw: w, link: link);
+    }
+    return null;
   }
 
   /// True for characters a link must never contain: controls, spaces, bidi

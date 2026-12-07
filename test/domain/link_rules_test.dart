@@ -134,6 +134,129 @@ void main() {
       expect(PriceText.parseAmount('12.5'), 12.5);
     });
   });
+
+  group('findLink', () {
+    final found = {
+      'bestbuy.ca/site/sony/123': 'https://bestbuy.ca/site/sony/123',
+      'costco.ca': 'https://costco.ca',
+      'here it is: costco.ca.': 'https://costco.ca',
+      'www.costco.ca': 'https://www.costco.ca',
+      'https://x.ca/p': 'https://x.ca/p',
+      '(costco.ca)': 'https://costco.ca',
+      'see "costco.ca/a?b=1", ok': 'https://costco.ca/a?b=1',
+    };
+    found.forEach((text, link) {
+      test('finds $text', () => expect(LinkRules.findLink(text)?.link, link));
+    });
+
+    test('raw is the span as typed', () {
+      expect(LinkRules.findLink('here it is: costco.ca.')?.raw, 'costco.ca');
+      expect(LinkRules.findLink('(Costco.CA)')?.raw, 'Costco.CA');
+    });
+
+    for (final text in [
+      r'$5.99',
+      'e.g. the sale one',
+      'it costs 3.50',
+      'i.e.',
+      'Thanks.',
+      'ok sure.',
+      'me@gmail.com',
+      'a@b.ca',
+      'U.S.',
+      'notes.txt',
+      '3.5mm jack',
+      '1.2.3.4',
+      '10.0.2.2',
+      'localhost/x',
+      '10.0.0.1/x',
+      'foo.local/x',
+    ]) {
+      test(
+        'does not find $text',
+        () => expect(LinkRules.findLink(text), isNull),
+      );
+    }
+  });
+
+  group('findLink adversarial', () {
+    test('uppercase host keeps raw and finds', () {
+      expect(LinkRules.findLink('COSTCO.CA')?.raw, 'COSTCO.CA');
+      expect(LinkRules.findLink('COSTCO.CA')?.link, 'https://COSTCO.CA');
+    });
+    test('mixed case path and query kept', () {
+      expect(
+        LinkRules.findLink('Costco.ca/Item?x=1')?.link,
+        'https://Costco.ca/Item?x=1',
+      );
+    });
+    test('comma mid sentence', () {
+      expect(LinkRules.findLink('try costco.ca, then')?.raw, 'costco.ca');
+    });
+    test('first of two links wins', () {
+      expect(LinkRules.findLink('a.ca and b.ca')?.raw, 'a.ca');
+    });
+    test('trailing paren stripped', () {
+      expect(LinkRules.findLink('(see costco.ca/p)')?.raw, 'costco.ca/p');
+    });
+    test('skips a non-link word before the link', () {
+      expect(LinkRules.findLink(r'$5.99 at costco.ca')?.raw, 'costco.ca');
+    });
+    test('a typed https word is returned and problem() flags a bad host', () {
+      final f = LinkRules.findLink('https://localhost/x');
+      expect(f?.link, 'https://localhost/x');
+      expect(
+        WatchDraftValidator.errorsOf(WatchCard(link: f!.link))[CardField.link],
+        isNotNull,
+      );
+    });
+    test('HTTPS://a@b.ca is returned and problem() refuses it', () {
+      final f = LinkRules.findLink('HTTPS://a@b.ca');
+      expect(f?.link, 'HTTPS://a@b.ca');
+      expect(LinkRules.problem(f!.link), isNotNull);
+    });
+    test('a link glued to a label or wrapped in <> is found', () {
+      expect(LinkRules.findLink('link:https://x.ca/p')?.link, 'https://x.ca/p');
+      expect(LinkRules.findLink('link:https://x.ca/p')?.raw, 'https://x.ca/p');
+      expect(LinkRules.findLink('here:https://x.ca/p')?.link, 'https://x.ca/p');
+      expect(LinkRules.findLink('<https://x.ca/p>')?.link, 'https://x.ca/p');
+      expect(LinkRules.findLink('<costco.ca>')?.link, 'https://costco.ca');
+    });
+    test('common TLDs are found', () {
+      expect(LinkRules.findLink('amazon.com/x')?.link, 'https://amazon.com/x');
+      expect(LinkRules.findLink('a.ca b.ca')?.raw, 'a.ca');
+    });
+    for (final t in [
+      'Thanks.See you',
+      'ok.thanks',
+      'node.js',
+      '0x7f.1',
+      '127.1',
+      '[::1]',
+      '[::1]/x',
+      'example.com:8080/x',
+      'metadata.google.internal/x',
+      'foo.localhost',
+      'cost\u200bco.ca',
+    ]) {
+      test('does not find ${t.replaceAll('\u200b', '<ZWSP>')}', () {
+        expect(LinkRules.findLink(t), isNull);
+      });
+    }
+    test('unicode host is not found as a bare link', () {
+      expect(LinkRules.findLink('bücher.ca'), isNull);
+    });
+    for (final t in [
+      '10.0.0.1',
+      '192.168.1.1/x',
+      'a..ca',
+      '.ca',
+      'x.c',
+      'v1.2',
+    ]) {
+      test('does not find $t', () => expect(LinkRules.findLink(t), isNull));
+    }
+  });
 }
 
 String? linkOf(String l) => IntentParser.parse('x', link: l).card.link;
