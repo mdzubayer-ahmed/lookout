@@ -7,8 +7,8 @@ background and notifies the user only when the condition is met or the price is 
 reason computed from the numbers. Student groups can share boards ("Textbooks, Winter 2027").
 Audience: MUN students and newcomers in St. John's. Course: COMP 4768 (Fall 2026) individual project.
 
-- Approved proposal: `docs/proposal/PROPOSAL.md` (PDF beside it). It is the contract we are graded on.
-- Course requirements and grading checklist: `docs/course/REQUIREMENTS.md`.
+- Approved proposal: `docs/proposal/PROPOSAL.md`. It is the contract we are graded on.
+- Public copy: the course documents, `docs/HUMAN_TASKS.md` and the agent skills are not in this repository.
 - Architecture: `docs/ARCHITECTURE.md`. Decisions: `docs/adr/`.
 - Delivery plan and dates: `docs/ROADMAP.md`. Live task board: `ops/BACKLOG.md`.
 
@@ -30,7 +30,7 @@ Alerts: `flutter_local_notifications`. Charts: `fl_chart`. No Firebase Storage.
 ## Workflow
 1. Spec: `SPEC.md` and `design/DESIGN.md` come from the approved proposal wireframes (no new screens
    without the owner's approval).
-2. build-from-spec skill: `PLAN.md`, then one slice at a time, fake data first, then Firebase, then rules.
+2. `PLAN.md`, then one slice at a time, fake data first, then Firebase, then rules.
 3. Every change goes through a feature branch and a pull request (see Git rules).
 
 ## Rules for agents
@@ -99,10 +99,9 @@ run after the limit resets. Owner-only tasks (Firebase console, emulator demo, v
 
 ## Run and test
 - Get packages: `flutter pub get`
-- Run on the Pixel 9a emulator: `flutter run -d emulator-5554` (see `flutter devices`). The app uses the real
-  Firebase project by default (T12b). Sample data: add `--dart-define=LOOKOUT_BACKEND=fake` and create an account
-  with any email and a password of 6+ characters.
-- Emulator backend (T12a): `firebase emulators:start --only firestore,auth --project demo-lookout`, then `flutter run -d emulator-5554 --dart-define=LOOKOUT_BACKEND=emulator` (debug only; `LOOKOUT_EMULATOR_HOST` defaults to `10.0.2.2`). The app defaults to `firebase`; tests (`AppConfig.fromEnvironment()`) default to `fake`.
+- Run on the Pixel 9a emulator: `flutter run -d emulator-5554` (see `flutter devices`). The app uses sample data
+  by default: create an account with any email and a password of 6+ characters. Real Firebase: see README.
+- Emulator backend (T12a): `firebase emulators:start --only firestore,auth --project demo-lookout`, then `flutter run -d emulator-5554 --dart-define=LOOKOUT_BACKEND=emulator` (debug only; `LOOKOUT_EMULATOR_HOST` defaults to `10.0.2.2`). The app and the tests default to `fake`.
 - Quality gate (what CI runs): `bash ops/scripts/gate.sh` (add `--rules` to also run the rules tests)
 - Unit and widget tests: `flutter test`
 - Performance budgets: `flutter test test/perf` (prints `PERF` median lines; part of the normal suite)

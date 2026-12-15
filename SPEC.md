@@ -1,7 +1,7 @@
 # Lookout: product spec
 
-Source of truth: the approved proposal (`docs/proposal/COMP4768_Project_Proposal_mzahmed.pdf`; text copy
-`docs/proposal/PROPOSAL.md`; wireframes on PDF page 3). This spec adds no screens or features. Open
+Source of truth: the approved proposal (text copy: `docs/proposal/PROPOSAL.md`; the PDF with the
+wireframes is not in this public copy). This spec adds no screens or features. Open
 product questions go to "Owner decisions" in `ops/state:STATE.md`, never into this file. Visual tokens and
 components: `design/DESIGN.md`. Build order, data model and access table: `PLAN.md`. This file is the
 only source of user-facing copy; DESIGN.md refers to it and never restates strings differently.

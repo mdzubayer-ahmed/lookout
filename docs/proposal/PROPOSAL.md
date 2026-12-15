@@ -1,7 +1,7 @@
 # Lookout: approved proposal (text copy)
 
-Text copy of `COMP4768_Project_Proposal_mzahmed.pdf` so agents can read it cheaply. The PDF is the
-source of truth; open it to see the wireframes (page 3). Do not change scope without the owner.
+Text copy of the approved proposal. The original PDF, with the wireframes on page 3, is not in this public
+copy. Do not change scope without the owner.
 
 - Student: Md. Zubayer Ahmed (MUN `mzahmed`, GitHub `mdzubayer-ahmed`)
 - Repository: `comp4768-project-mzahmed`

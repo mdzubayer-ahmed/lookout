@@ -119,7 +119,7 @@ elevation:
 
 # Lookout design
 
-Source: the 9 approved wireframes, PDF page 3 of `docs/proposal/COMP4768_Project_Proposal_mzahmed.pdf`.
+Source: the 9 approved wireframes, page 3 of the proposal PDF (not in this public copy).
 No storyboard exists, so the front matter is hand-written in the `export_tokens.py` format. For
 `scripts/gen_tokens.dart`: kebab-case keys become lowerCamel names, `-dark` keys fill the dark theme,
 sizes are dp, and `elevation` (dp) is an extra group that `export_tokens.py` does not write.
