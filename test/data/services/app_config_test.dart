@@ -19,16 +19,12 @@ void main() {
     expect(config.emulatorHost, AppConfig.defaultEmulatorHost);
   });
 
-  test(
-    'the app with no dart-define runs on the real Firebase project (T12b)',
-    () {
-      final config = AppConfig.forApp();
-      expect(config.backend, Backend.firebase);
-      expect(config.usesFirebase, isTrue);
-      // A real account never sees sample prices (B84).
-      expect(config.liveSources, isTrue);
-    },
-  );
+  test('the app with no dart-define runs on sample data', () {
+    final config = AppConfig.forApp();
+    expect(config.backend, Backend.fake);
+    expect(config.usesFirebase, isFalse);
+    expect(config.liveSources, isFalse);
+  });
 
   test('known values parse, anything else falls back', () {
     expect(AppConfig.parseBackend('fake'), Backend.fake);
@@ -40,7 +36,7 @@ void main() {
     expect(AppConfig.parseBackend(null), Backend.fake);
   });
 
-  test('with the app fallback, only an explicit "fake" picks sample data', () {
+  test('with a firebase fallback, only an explicit "fake" picks samples', () {
     const fb = Backend.firebase;
     expect(AppConfig.parseBackend('fake', fallback: fb), Backend.fake);
     expect(AppConfig.parseBackend(' FAKE ', fallback: fb), Backend.fake);
@@ -51,7 +47,7 @@ void main() {
   });
 
   test('main() and the background isolate both use the app config', () {
-    // Both must default to Firebase; a fake background run would check
+    // Both must use the same backend; otherwise a background run could check
     // sample data while the user's real watches go unchecked.
     for (final path in [
       'lib/main.dart',

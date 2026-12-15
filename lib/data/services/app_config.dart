@@ -1,23 +1,22 @@
 /// Which data backend the app talks to.
 enum Backend {
-  /// In-memory sample data: no network, no Firebase. The default for tests
-  /// and for `--dart-define=LOOKOUT_BACKEND=fake` builds.
+  /// In-memory sample data: no network, no Firebase. The default.
   fake,
 
   /// The local Firebase emulators (debug and profile builds only).
   emulator,
 
-  /// The real Firebase project.
+  /// Your own Firebase project (see "Use your own Firebase project" in the
+  /// README; this repository only has placeholder options).
   firebase,
 }
 
 /// Build-time switches, read once from `--dart-define` values.
 ///
 /// - `LOOKOUT_BACKEND=fake|emulator|firebase`. The app ([AppConfig.forApp],
-///   used by `main()` and the background isolate) defaults to `firebase`
-///   (T12b, owner decision 2026-12-07), so the release APK and a plain
-///   `flutter run` use the real project. `fake` gives in-memory sample data.
-///   [AppConfig.fromEnvironment] and the constructor default to `fake`, so
+///   used by `main()` and the background isolate) defaults to `fake`, the
+///   in-memory sample data, because this repository has no real Firebase
+///   project. [AppConfig.fromEnvironment] and the constructor do the same, so
 ///   tests never reach Firebase.
 /// - `LOOKOUT_LIVE_SOURCES=true` lets Confirm value and the daily check read
 ///   real pages on the fake or emulator backend (D28). The `firebase` backend
@@ -33,10 +32,9 @@ class AppConfig {
 
   static const defaultEmulatorHost = '10.0.2.2';
 
-  /// What the app runs on: the build's values, with the real Firebase
-  /// project when `LOOKOUT_BACKEND` is not set (or not a known value).
-  factory AppConfig.forApp() =>
-      AppConfig.fromEnvironment(fallback: Backend.firebase);
+  /// What the app runs on: the build's values, with sample data when
+  /// `LOOKOUT_BACKEND` is not set (or not a known value).
+  factory AppConfig.forApp() => AppConfig.fromEnvironment();
 
   /// The values this build was compiled with; [fallback] when
   /// `LOOKOUT_BACKEND` is not set or not a known value.
